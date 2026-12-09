@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback } from 'react'
+import { useState, useEffect, useCallback, useMemo } from 'react'
 import {
   Layers3,
   Download,
@@ -22,6 +22,7 @@ import {
 } from 'lucide-react'
 import { useDesigner } from '../editor/useDesigner'
 import { anchors, reconcile, valid } from '../editor/placement'
+import { importedPropFit } from '../editor/propFit'
 import { TileStudio } from '../components/TileStudio'
 import { Workspace } from '../viewport/Workspace'
 import {
@@ -128,6 +129,11 @@ export default function App() {
     [scale, setScale] = useState(false)
   const [mobile, setMobile] = useState<'parts' | 'tile' | null>(null)
   const kinds=Object.keys(LIBRARY) as Kind[]
+  const newestImport = (Object.keys(d.library ?? {}) as Kind[]).filter(k => k.startsWith('import-')).pop()
+  const [recentImport, setRecentImport] = useState<Kind | null>(null)
+  useEffect(() => { setRecentImport(newestImport ?? null) }, [newestImport])
+  const fitKind = recentImport ?? armed
+  const fit = useMemo(() => fitKind ? importedPropFit(t, fitKind) : null, [t, fitKind])
   const prop = t.props.find((p) => p.id === selected),
     empty = t.shape === 'No Man’s Land'
   const change = (patch: Partial<Tile>, slider = false) => {
@@ -141,6 +147,7 @@ export default function App() {
       if (!valid(t, k, a)) return
       const id = crypto.randomUUID()
       d.commit({ ...t, props: [...t.props, { ...a, kind: k, id }] })
+      setRecentImport(null)
       setSelected(id)
       setArmed(null)
     },
@@ -172,6 +179,7 @@ export default function App() {
         e.preventDefault()
         d.redo()
       } else if (e.key === 'Escape') {
+        setRecentImport(null)
         setArmed(null)
         setSelected(null)
         setMobile(null)
@@ -188,12 +196,17 @@ export default function App() {
     return () => window.removeEventListener('keydown', key)
   })
   const arm = (k: Kind) => {
+    setRecentImport(null)
     setArmed(k)
     setSelected(null)
-    setMobile(null)
+    // Keep the parts panel open when a mobile user needs the fit guidance.
+    if (mobile !== 'parts' || !(fitKind === k ? fit : importedPropFit(t, k))) setMobile(null)
     d.setMessage('')
   }
-  const choose = (id: string | null) => setSelected(id)
+  const choose = (id: string | null) => {
+    if (id) setRecentImport(null)
+    setSelected(id)
+  }
   const firstAnchor = () => {
     if (armed) {
       const spots = anchors(t, armed)
@@ -298,6 +311,16 @@ export default function App() {
             Pick a part, then click the tile to place it.
           </p>
           <ImportPanel busy={d.importing} submit={d.importFile}/>
+          <div aria-live="polite" aria-atomic="true">
+            {fit && fitKind && <p className="fit-warning" data-testid="prop-fit-warning">
+              <strong>{LIBRARY[fitKind].label}: no open snap position on {zoneLabels[fit.zone]}.</strong>{' '}
+              {fit.suggestedSizeMm !== null
+                ? `Re-import with the same mounting face and a longest dimension of ${fit.suggestedSizeMm} mm; that size has an open position on this tile.`
+                : fit.zone === 'FIRING_STEP' && !t.step
+                  ? 'Choose a trench tile with the firing step enabled, or re-import for a different snap surface.'
+                  : 'Try freeing space on this surface, or re-import the prop with a smaller longest dimension or a different snap surface.'}
+            </p>}
+          </div>
           <div className="card-grid">
             {kinds.map((k) => (
               <button
@@ -449,6 +472,7 @@ export default function App() {
                 aria-label="Select placed part"
                 value={prop?.id ?? ''}
                 onChange={(e) => {
+                  setRecentImport(null)
                   setSelected(e.target.value || null)
                   setArmed(null)
                 }}
