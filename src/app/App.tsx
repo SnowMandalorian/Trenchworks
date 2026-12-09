@@ -34,7 +34,8 @@ import {
   type Anchor,
 } from '../geometry/profile'
 import './styles.css'
-const kinds = Object.keys(LIBRARY) as Kind[]
+import {SurfacePanel} from './SurfacePanel'
+import {ImportPanel} from './ImportPanel'
 function Slider({
   label,
   value,
@@ -125,6 +126,7 @@ export default function App() {
     [selected, setSelected] = useState<string | null>(null),
     [scale, setScale] = useState(false)
   const [mobile, setMobile] = useState<'parts' | 'tile' | null>(null)
+  const kinds=Object.keys(LIBRARY) as Kind[]
   const prop = t.props.find((p) => p.id === selected),
     empty = t.shape === 'No Man’s Land'
   const change = (patch: Partial<Tile>, slider = false) => {
@@ -261,10 +263,10 @@ export default function App() {
           <button
             className="export"
             disabled={!d.ready || d.saving}
-            onClick={d.exportStl}
+            onClick={()=>d.exportStl(false)}
           >
             <Download size={16} />
-            {d.saving ? 'Exporting…' : 'Export STL'}
+            {d.saving ? 'Exporting…' : 'Export Fused STL'}
           </button>
         </div>
       </header>
@@ -289,11 +291,12 @@ export default function App() {
           <div className="panel-title">
             <Boxes />
             <h2>Parts library</h2>
-            <span className="count">05</span>
+            <span className="count">{String(kinds.length).padStart(2,'0')}</span>
           </div>
           <p className="panel-lead">
             Pick a part, then click the tile to place it.
           </p>
+          <ImportPanel busy={d.importing} submit={d.importFile}/>
           <div className="card-grid">
             {kinds.map((k) => (
               <button
@@ -398,6 +401,7 @@ export default function App() {
               end={d.endGesture}
             />
           </section>
+          <SurfacePanel tile={t} change={change} end={d.endGesture}/>
           <section className="ins-section features">
             <h3>
               Tile features <Layers3 />
@@ -469,6 +473,7 @@ export default function App() {
               <p>Click a part on the tile to edit it.</p>
             )}
           </section>
+          <button className="hybrid export" disabled={!d.ready||d.saving||!t.props.length} onClick={()=>d.exportStl(true)} title="Download both STL files as a ZIP"><Download size={15}/> Hybrid Export <small>0.4 base + 0.2 props</small></button>
           <button
             className="rotate-tile"
             onClick={() => change({ turn: (t.turn + 1) % 4 })}

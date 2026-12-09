@@ -1,5 +1,5 @@
 import {
-  EDGE_KEEP_OUT_MM as K,
+  EDGE_KEEP_OUT_MM as K, HYBRID_LOCATOR_CLEARANCE_MM,
   FLOOR_MM as B,
   STEP_DEPTH_MM as D,
   STEP_HEIGHT_MM,
@@ -98,7 +98,9 @@ export function zoneHeight(t: Tile, z: Zone) {
 }
 export function valid(t: Tile, kind: Kind, p: Anchor, ignore?: string) {
   const l = layout(t),
-    r = footprint(p, kind),
+    raw = footprint(p, kind),
+    pad=p.zone==='TRENCH_WALL'?0:HYBRID_LOCATOR_CLEARANCE_MM,
+    r=rect(raw.x0-pad,raw.x1+pad,raw.y0-pad,raw.y1+pad),
     h = t.size / 2 - K
   if (
     !LIBRARY[kind].allowedZones.includes(p.zone) ||
@@ -108,16 +110,16 @@ export function valid(t: Tile, kind: Kind, p: Anchor, ignore?: string) {
   if (t.props.some((o) => o.id !== ignore && overlaps(r, footprint(o, o.kind))))
     return false
   if (p.zone === 'TRENCH_WALL') {
-    if (l.step && overlaps(l.step, r)) return false
+    if ((kind!=='ladder'&&LIBRARY[kind].height>t.height) || (l.step && overlaps(l.step, r))) return false
     return l.walls.some((w) => {
       const [nx, ny] = dirs[w.q],
-        offset = LIBRARY.ladder.depth / 2 - LIBRARY.ladder.embedDepthMm
+        offset = LIBRARY[kind].depth / 2 - LIBRARY[kind].embedDepthMm
       const dx = p.x - w.x - nx * offset,
         dy = p.y - w.y - ny * offset
       return (
         p.q === w.q &&
         Math.abs(dx * nx + dy * ny) < 0.01 &&
-        Math.abs(dx * ny - dy * nx) + LIBRARY.ladder.width / 2 <=
+        Math.abs(dx * ny - dy * nx) + LIBRARY[kind].width / 2 <=
           w.length / 2 + 0.001
       )
     })
@@ -147,8 +149,8 @@ export function anchors(t: Tile, kind: Kind, q = 0): Anchor[] {
     if (zone === 'TRENCH_WALL') {
       for (const w of l.walls) {
         const [nx, ny] = dirs[w.q],
-          offset = LIBRARY.ladder.depth / 2 - LIBRARY.ladder.embedDepthMm
-        const count = Math.floor((w.length - LIBRARY.ladder.width) / 6)
+          offset = LIBRARY[kind].depth / 2 - LIBRARY[kind].embedDepthMm
+        const count = Math.floor((w.length - LIBRARY[kind].width) / 6)
         for (let i = 0; i <= count; i++) {
           const u = (i - count / 2) * 6
           add({

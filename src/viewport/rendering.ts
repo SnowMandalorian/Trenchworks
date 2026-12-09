@@ -2,7 +2,7 @@ import * as THREE from 'three'
 import type { Finish, MeshData } from '../geometry/buildTile'
 import type { Kind } from '../geometry/profile'
 const colors: Record<Finish, string> = {
-  earth: '#968769',
+  earth: '#857452',concrete:'#92938b',
   wood: '#987b58',
   canvas: '#999462',
   crate: '#998059',

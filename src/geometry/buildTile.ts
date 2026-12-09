@@ -1,5 +1,8 @@
 import type { Manifold, ManifoldToplevel, Vec2, Vec3 } from 'manifold-3d'
-import { layout, type Rect } from '../editor/placement'
+import {axis,gridSolid,TileTerrainField,smooth,distanceToRect} from './terrain'
+import {wallPanel} from './walls'
+import {CHAMFER_MM,HYBRID_LOCATOR_DEPTH_MM,HYBRID_LOCATOR_CLEARANCE_MM,NOZZLE_SPECS,type NozzleProfile} from './profile'
+import { layout, footprint,type Rect } from '../editor/placement'
 import {
   FLOOR_MM as B,
   EDGE_KEEP_OUT_MM as K,
@@ -13,7 +16,7 @@ import {
   type Tile,
 } from './profile'
 
-export type Finish = 'earth' | 'wood' | 'canvas' | 'metal' | 'crate'
+export type Finish = 'earth' | 'wood' | 'canvas' | 'metal' | 'crate' | 'concrete'
 export interface MeshData {
   positions: Float32Array
   indices: Uint32Array
@@ -22,7 +25,7 @@ export interface MeshData {
 type Label = { finish: Finish; owner?: string }
 
 // One scope per operation. Every intermediate WASM handle is released, including on failure.
-class Builder {
+export class Builder {
   handles: Manifold[] = []
   labels = new Map<number, Label>()
   constructor(readonly api: ManifoldToplevel) {}
@@ -94,7 +97,13 @@ function paddedBag(
   }
   return b.keep(b.api.Manifold.hull(points))
 }
-function propSolid(b: Builder, kind: Kind, wallHeight = 36) {
+export const importedMeshes=new Map<Kind,MeshData>()
+export function propSolid(b: Builder, kind: Kind, wallHeight = 36,nozzle:NozzleProfile='0.4mm') {
+  if(kind.startsWith('import-')){
+   const m=importedMeshes.get(kind);if(!m)throw Error('Imported prop is unavailable in this session.')
+   return b.keep(new b.api.Manifold(new b.api.Mesh({numProp:3,vertProperties:m.positions,triVerts:m.indices})))
+  }
+  const detail=NOZZLE_SPECS[nozzle]
   const box = b.box.bind(b),
     parts: Manifold[] = []
   if (kind === 'sandbags') {
@@ -107,7 +116,7 @@ function propSolid(b: Builder, kind: Kind, wallHeight = 36) {
     parts.push(box(-8, -6, 0, 16, 12, 10))
     for (const x of [-7.8, 5.6]) parts.push(box(x, -5.9, 9.7, 2.2, 11.8, 2.3))
     for (const y of [-5.7, -1.8, 2.1])
-      parts.push(box(-5.7, y, 9.8, 11.4, 3.6, 1))
+      parts.push(box(-5.7, y, 9.8, 11.4, 3.9-detail.plankGapMm, .2+detail.minGrooveMm))
   } else if (kind === 'boards') {
     parts.push(box(-12, -9, 0, 24, 18, 1.65))
     for (let i = 0; i < 5; i++)
@@ -152,7 +161,7 @@ const finishes: Record<Kind, Finish> = {
   crates: 'crate',
   picket: 'metal',
 }
-function extract(s: Manifold, b: Builder): MeshData {
+export function extract(s: Manifold, b: Builder): MeshData {
   if (s.status() !== 'NoError' || s.volume() <= 0)
     throw Error('The tile could not be built as a solid.')
   const mesh = s.getMesh(),
@@ -188,28 +197,47 @@ function socketTool(b: Builder) {
   poly.push([0, r * Math.SQRT2])
   return b.rot(b.prism(poly, MAGNET_SOCKET_DEPTH_MM + 0.1), [90, 0, 0])
 }
-export function buildTile(api: ManifoldToplevel, t: Tile): MeshData {
+export function buildTile(api: ManifoldToplevel, t: Tile, mode:'fused'|'base'='fused', draft=false): MeshData {
+  if(mode==='base')t={...t,nozzle:'0.4mm'}
+  const nozzle=t.nozzle??'0.4mm', spec=NOZZLE_SPECS[nozzle],field=new TileTerrainField(t)
   const b = new Builder(api),
     h = t.size / 2,
     l = layout(t)
   const boxRect = (r: Rect, z: number, d: number) =>
     b.box(r.x0, r.y0, z, r.x1 - r.x0, r.y1 - r.y0, d)
   try {
-    let base = b.union([
-      b.box(-h, -h, 0, t.size, t.size, B),
-      ...l.banks.map((r) => boxRect(r, B - 0.5, t.height + 0.5)),
-    ])
+    const pitch=draft?3.8:nozzle==='0.2mm'?1:1.55
+    const seats=t.props.map(p=>footprint(p,p.kind))
+    const boardBeds=l.floor.map(f=>{
+      const vertical=f.y0===t.width/2
+      return {x0:Math.max(-h+K,f.x0+(vertical?5:1)),x1:Math.min(h-K,f.x1-(vertical?5:1)),y0:Math.max(-h+K,f.y0+(vertical?1:5)),y1:Math.min(h-K,f.y1-(vertical?1:5))}
+    })
+    const rim:Vec3[]=[]
+    for(const z of [0,CHAMFER_MM,1.4]){const extent=z===0?h-CHAMFER_MM:h;for(const x of [-extent,extent])for(const y of [-extent,extent])rim.push([x,y,z])}
+    const solids=[b.keep(b.api.Manifold.hull(rim))]
+    for(const [regions,surfaceZ] of [[l.floor,B],[l.banks,B+t.height]] as [Rect[],number][]){
+     for(const region of regions){
+      const overlap=surfaceZ===B?.2:0
+      const r={x0:Math.max(-h,region.x0-overlap),x1:Math.min(h,region.x1+overlap),y0:Math.max(-h,region.y0-overlap),y1:Math.min(h,region.y1+overlap)}
+      const breaks=[-h+K,h-K],xs=axis(r.x0,r.x1,pitch,breaks),ys=axis(r.y0,r.y1,pitch,breaks)
+      const flat=[...seats,...(surfaceZ===B&&t.boards?boardBeds:[]),...(l.step?[l.step]:[])]
+      solids.push(b.keep(gridSolid(api,xs,ys,1.2,(x,y)=>{
+        const edge=Math.min(x-r.x0,r.x1-x,y-r.y0,r.y1-y)
+        const dist=Math.min(Infinity,...flat.map(a=>distanceToRect(x,y,a)))
+        // Padding by a cell diagonal keeps interpolation flat over the entire seat.
+        const seatMask=smooth((dist-1.5*pitch-HYBRID_LOCATOR_CLEARANCE_MM)/2)
+        const reserved=mode==='base'&&seats.some(a=>distanceToRect(x,y,a)<pitch*2+1)?HYBRID_LOCATOR_DEPTH_MM:0
+        return surfaceZ+field.displacement(x,y,surfaceZ,reserved)*seatMask*smooth((edge-1.6)/2)
+      })))
+     }
+    }
+    let base=b.union(solids)
     const additions: Manifold[] = [],
       recesses: Manifold[] = []
     if (t.boards)
       for (const floor of l.floor) {
-        const r = {
-          x0: Math.max(-h + K, floor.x0 + 1),
-          x1: Math.min(h - K, floor.x1 - 1),
-          y0: Math.max(-h + K, floor.y0 + 1),
-          y1: Math.min(h - K, floor.y1 - 1),
-        }
-        recesses.push(boxRect(r, B - 0.45, 1))
+        const r=boardBeds[l.floor.indexOf(floor)]
+        recesses.push(boxRect(r, B - spec.minGrooveMm, 1))
         const vertical = floor.y0 === t.width / 2
         const span = vertical ? r.y1 - r.y0 : r.x1 - r.x0,
           count = Math.max(1, Math.round(span / 6)),
@@ -218,81 +246,51 @@ export function buildTile(api: ManifoldToplevel, t: Tile): MeshData {
           const a = vertical
             ? {
                 ...r,
-                y0: r.y0 + i * pitch + 0.3,
-                y1: r.y0 + (i + 1) * pitch - 0.3,
+                y0: r.y0 + i * pitch + spec.plankGapMm/2,
+                y1: r.y0 + (i + 1) * pitch - spec.plankGapMm/2,
               }
             : {
                 ...r,
-                x0: r.x0 + i * pitch + 0.3,
-                x1: r.x0 + (i + 1) * pitch - 0.3,
+                x0: r.x0 + i * pitch + spec.plankGapMm/2,
+                x1: r.x0 + (i + 1) * pitch - spec.plankGapMm/2,
               }
           additions.push(b.mark(boxRect(a, B - 1.6, 1.6), 'wood'))
         }
       }
-    // Shallow timber scoring starts beyond the mating strip. The roof of each
-    // groove rises at 45 degrees so even the recessed inner walls print upright.
-    for (const w of l.walls) {
-      if (
-        (l.step && w.q === 0) ||
-        t.props.some((p) => p.kind === 'ladder' && p.q === w.q)
-      )
-        continue
-      const along = w.length / 2
-      const tangent = [
-        [1, 0],
-        [0, 1],
-        [-1, 0],
-        [0, -1],
-      ][w.q]
-      const ends = [-along, along].map((u) =>
-        Math.max(
-          Math.abs(w.x + tangent[0] * u),
-          Math.abs(w.y + tangent[1] * u),
-        ) >=
-        h - 0.001
-          ? K
-          : 1,
-      )
-      const length = w.length - ends[0] - ends[1]
-      for (let z = 6; z < t.height - 1; z += 6) {
-        const groove = b.prism(
-          [
-            [0.1, z - 0.8],
-            [0.1, z + 0.8],
-            [-0.65, z],
-          ],
-          length,
-        )
-        const cut = b.rot(b.rot(groove, [90, 0, 0]), [0, 0, 90])
-        recesses.push(
-          b.move(
-            b.rot(b.move(cut, [-along + ends[0], 0, B]), [0, 0, 90 * w.q]),
-            [w.x, w.y, 0],
-          ),
-        )
-      }
-    }
-    base = b.mark(b.cut(base, recesses), 'earth')
+    base=b.mark(b.cut(base,recesses),'earth')
+    const cuts=l.walls.map(w=>{
+      const panel=b.keep(wallPanel(api,t,w,l.step))
+      const finish=t.wallStyle==='Corrugated iron'?'metal':t.wallStyle==='Weathered concrete'?'concrete':'wood'
+      return b.mark(b.move(b.rot(b.rot(panel,[90,0,0]),[0,0,w.q*90]),[w.x,w.y,B]),finish)
+    })
+    base=b.cut(base,cuts)
     if (l.step)
       additions.push(
-        b.mark(boxRect(l.step, B - 0.6, STEP_HEIGHT_MM + 0.6), 'wood'),
+        b.mark(boxRect(l.step, B - 1.6, STEP_HEIGHT_MM + 1.6), 'wood'),
       )
-    for (const p of t.props) {
-      const footEmbed = 0.5
-      const z =
-        p.z - (p.kind === 'ladder' ? footEmbed : LIBRARY[p.kind].embedDepthMm)
-      additions.push(
-        b.mark(
-          b.move(
-            b.rot(propSolid(b, p.kind, t.height + footEmbed), [0, 0, p.q * 90]),
-            [p.x, p.y, z],
-          ),
-          finishes[p.kind],
-          p.id,
-        ),
-      )
+    if(t.boards)for(const p of t.props){
+      if(p.zone==='TRENCH_FLOOR'||p.zone==='TRENCH_WALL')additions.push(b.mark(boxRect(footprint(p,p.kind),B-1.6,1.6),'wood'))
     }
-    const cutters: Manifold[] = []
+    const cutters:Manifold[]=[]
+    for (const p of t.props) {
+      const wall=p.zone==='TRENCH_WALL',embed=wall?.8:LIBRARY[p.kind].embedDepthMm
+      const stock=propSolid(b,p.kind,t.height+(mode==='fused'?.8:0),nozzle)
+      if(mode==='fused'){
+        const placed=b.move(b.rot(stock,[0,0,p.q*90]),[p.x,p.y,p.z-embed])
+        additions.push(b.mark(placed,finishes[p.kind]??'crate',p.id))
+      }else if(!wall){
+        const box=stock.boundingBox(),depth=HYBRID_LOCATOR_DEPTH_MM
+        const slab=b.box(box.min[0]-1,box.min[1]-1,-1,box.max[0]-box.min[0]+2,box.max[1]-box.min[1]+2,depth+1)
+        const outline=b.keep(stock.intersect(slab)).project()
+        try{
+          const pocket=outline.offset(HYBRID_LOCATOR_CLEARANCE_MM,'Round',2,24)
+          try{
+            const tool=b.keep(pocket.extrude(depth+.2))
+            cutters.push(b.move(b.rot(tool,[0,0,p.q*90]),[p.x,p.y,p.z-depth]))
+          }finally{pocket.delete()}
+        }finally{outline.delete()}
+      }
+    }
     if (t.sockets) {
       const cutter = socketTool(b)
       for (let q = 0; q < 4; q++)
@@ -317,7 +315,7 @@ export function buildTile(api: ManifoldToplevel, t: Tile): MeshData {
     } finally {
       for (const p of pieces) p.delete()
     }
-    return extract(solid, b)
+    return extract(b.keep(solid.simplify(.001)), b)
   } finally {
     b.release()
   }
