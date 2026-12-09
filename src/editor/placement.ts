@@ -7,6 +7,7 @@ import {
   type Anchor,
   type Kind,
   type Prop,
+  type PropDefinition,
   type Tile,
   type Zone,
 } from '../geometry/profile'
@@ -79,9 +80,8 @@ export function layout(t: Tile) {
       : null
   return { floor, banks, walls, step }
 }
-export function footprint(p: Anchor, kind: Kind): Rect {
-  const d = LIBRARY[kind],
-    w = p.q % 2 ? d.depth : d.width,
+export function footprint(p: Anchor, kind: Kind, d = LIBRARY[kind]): Rect {
+  const w = p.q % 2 ? d.depth : d.width,
     h = p.q % 2 ? d.width : d.depth
   return rect(p.x - w / 2, p.x + w / 2, p.y - h / 2, p.y + h / 2)
 }
@@ -96,30 +96,30 @@ export function zoneHeight(t: Tile, z: Zone) {
     B + (z === 'BERM_TOP' ? t.height : z === 'FIRING_STEP' ? STEP_HEIGHT_MM : 0)
   )
 }
-export function valid(t: Tile, kind: Kind, p: Anchor, ignore?: string) {
+export function valid(t: Tile, kind: Kind, p: Anchor, ignore?: string, def: PropDefinition = LIBRARY[kind]) {
   const l = layout(t),
-    raw = footprint(p, kind),
+    raw = footprint(p, kind, def),
     pad=p.zone==='TRENCH_WALL'?0:HYBRID_LOCATOR_CLEARANCE_MM,
     r=rect(raw.x0-pad,raw.x1+pad,raw.y0-pad,raw.y1+pad),
     h = t.size / 2 - K
   if (
-    !LIBRARY[kind].allowedZones.includes(p.zone) ||
+    !def.allowedZones.includes(p.zone) ||
     !inside(r, rect(-h, h, -h, h))
   )
     return false
   if (t.props.some((o) => o.id !== ignore && overlaps(r, footprint(o, o.kind))))
     return false
   if (p.zone === 'TRENCH_WALL') {
-    if ((kind!=='ladder'&&LIBRARY[kind].height>t.height) || (l.step && overlaps(l.step, r))) return false
+    if ((kind!=='ladder'&&def.height>t.height) || (l.step && overlaps(l.step, r))) return false
     return l.walls.some((w) => {
       const [nx, ny] = dirs[w.q],
-        offset = LIBRARY[kind].depth / 2 - LIBRARY[kind].embedDepthMm
+        offset = def.depth / 2 - def.embedDepthMm
       const dx = p.x - w.x - nx * offset,
         dy = p.y - w.y - ny * offset
       return (
         p.q === w.q &&
         Math.abs(dx * nx + dy * ny) < 0.01 &&
-        Math.abs(dx * ny - dy * nx) + LIBRARY[kind].width / 2 <=
+        Math.abs(dx * ny - dy * nx) + def.width / 2 <=
           w.length / 2 + 0.001
       )
     })
@@ -137,20 +137,20 @@ export function valid(t: Tile, kind: Kind, p: Anchor, ignore?: string) {
   )
   return covered >= (r.x1 - r.x0) * (r.y1 - r.y0) - 0.001
 }
-export function anchors(t: Tile, kind: Kind, q = 0): Anchor[] {
+export function anchors(t: Tile, kind: Kind, q = 0, def: PropDefinition = LIBRARY[kind]): Anchor[] {
   const out: Anchor[] = [],
     h = t.size / 2,
     l = layout(t)
   const add = (p: Anchor) => {
-    if (valid(t, kind, p)) out.push(p)
+    if (valid(t, kind, p, undefined, def)) out.push(p)
   }
-  for (const zone of LIBRARY[kind].allowedZones) {
+  for (const zone of def.allowedZones) {
     const z = zoneHeight(t, zone)
     if (zone === 'TRENCH_WALL') {
       for (const w of l.walls) {
         const [nx, ny] = dirs[w.q],
-          offset = LIBRARY[kind].depth / 2 - LIBRARY[kind].embedDepthMm
-        const count = Math.floor((w.length - LIBRARY[kind].width) / 6)
+          offset = def.depth / 2 - def.embedDepthMm
+        const count = Math.floor((w.length - def.width) / 6)
         for (let i = 0; i <= count; i++) {
           const u = (i - count / 2) * 6
           add({
