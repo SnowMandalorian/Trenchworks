@@ -22,6 +22,7 @@ import {
 } from 'lucide-react'
 import { useDesigner } from '../editor/useDesigner'
 import { anchors, reconcile, valid } from '../editor/placement'
+import { TileStudio } from '../components/TileStudio'
 import { Workspace } from '../viewport/Workspace'
 import {
   SHAPES,
@@ -351,17 +352,20 @@ export default function App() {
             </div>
           </div>
         </aside>
-        <Workspace
-          tile={t}
-          mesh={d.mesh}
-          library={d.library}
-          armed={armed}
-          selected={selected}
-          scale={scale}
-          ready={d.ready}
-          onSelect={choose}
-          onPlace={place}
-        />
+        <div className="ts-workspace">
+          <Workspace
+            tile={t}
+            mesh={d.mesh}
+            library={d.library}
+            armed={armed}
+            selected={selected}
+            scale={scale}
+            ready={d.ready}
+            onSelect={choose}
+            onPlace={place}
+          />
+          {d.ready && d.mesh && <TileStudio mesh={d.mesh} />}
+        </div>
         <aside
           className={
             'inspector panel ' + (mobile === 'tile' ? 'mobile-open' : '')
