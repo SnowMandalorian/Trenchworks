@@ -17,7 +17,8 @@ export const SHAPES = [
 ] as const
 export type Shape = (typeof SHAPES)[number]
 export type Zone = 'BERM_TOP' | 'TRENCH_FLOOR' | 'TRENCH_WALL' | 'FIRING_STEP'
-export type Kind = 'sandbags' | 'boards' | 'ladder' | 'crates' | 'picket'
+export type BuiltinKind = 'sandbags' | 'boards' | 'ladder' | 'crates' | 'picket'
+export type Kind = BuiltinKind | `import-${string}`
 export interface PropDefinition {
   label: string
   allowedZones: Zone[]
@@ -91,7 +92,20 @@ export interface Prop extends Anchor {
   id: string
   kind: Kind
 }
+export const CHAMFER_MM = 0.4
+export const HYBRID_LOCATOR_DEPTH_MM = 0.6
+export const HYBRID_LOCATOR_CLEARANCE_MM = 0.15
+export const PLATE_SPACING_MM = 4
+export type NozzleProfile = '0.4mm' | '0.2mm'
+export interface NozzleSpecs {minGrooveMm:number;maxDisplacementMm:number;plankGapMm:number;corrugationAmplitudeMm:number;corrugationPitchMm:number;minPostWidthMm:number;generalClearancePerSideMm:number}
+export const NOZZLE_SPECS:Record<NozzleProfile,NozzleSpecs>={
+ '0.4mm':{minGrooveMm:.7,maxDisplacementMm:2.2,plankGapMm:.8,corrugationAmplitudeMm:1,corrugationPitchMm:6.5,minPostWidthMm:2,generalClearancePerSideMm:.15},
+ '0.2mm':{minGrooveMm:.35,maxDisplacementMm:2.2,plankGapMm:.4,corrugationAmplitudeMm:.7,corrugationPitchMm:4.5,minPostWidthMm:1,generalClearancePerSideMm:.10}
+}
+export type WallStyle='Timber revetment'|'Corrugated iron'|'Weathered concrete'
+export type Theme='Mud & earth'|'Shell-cratered earth'
 export interface Tile {
+  seed?:number;wear?:number;theme?:Theme;wallStyle?:WallStyle;nozzle?:NozzleProfile
   shape: Shape
   size: number
   width: number
@@ -103,6 +117,7 @@ export interface Tile {
   props: Prop[]
 }
 export const initialTile: Tile = {
+  seed:42,wear:.55,theme:'Shell-cratered earth',wallStyle:'Timber revetment',nozzle:'0.4mm',
   shape: 'Straight',
   size: 120,
   width: 58,

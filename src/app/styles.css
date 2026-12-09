@@ -917,3 +917,10 @@ footer svg {
     height: 60px;
   }
 }
+
+.surface-panel>label:not(.slider),.import-panel label{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:13px;margin:9px 0}
+.surface-panel select,.import-panel select,.import-panel input[type=number]{max-width:63%;border:1px solid #454e41;border-radius:5px;padding:5px 4px;background:#2b322b;color:inherit;font-size:12px}
+.seed-row,.import-file{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:10px 0}
+.seed-row code{color:#b9c9a3;font-size:11px;margin-left:4px}.seed-row button{border:1px solid #495342;border-radius:5px;padding:4px 8px}
+.import-panel{margin-bottom:14px}.import-panel form{padding:8px;background:#282f29;border:1px solid #45503f;border-radius:6px;margin-top:6px}.import-file{font-size:12px;overflow-wrap:anywhere}
+.import-panel small,.hybrid small{font-size:10px}.import-panel form>.export{margin-top:8px}.export.hybrid{width:100%;background:#3c4734;color:#dfebcc;margin:0 0 9px;font-size:12px}.surface-panel .slider{margin-top:12px}
