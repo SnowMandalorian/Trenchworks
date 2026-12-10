@@ -29,6 +29,19 @@ function draw(){
     }
     button.setAttribute('aria-label',`Column ${col+1}, row ${row+1}: ${label}`);button.title=button.getAttribute('aria-label')!
     button.setAttribute('aria-pressed',String(selected===i))
+    button.onkeydown=e=>{
+      if(e.altKey||e.ctrlKey||e.metaKey||e.shiftKey)return
+      let next=i
+      switch(e.key){
+        case 'ArrowLeft': if(col>0)next--;break
+        case 'ArrowRight': if(col<gridSize-1)next++;break
+        case 'ArrowUp': if(row>0)next-=gridSize;break
+        case 'ArrowDown': if(row<gridSize-1)next+=gridSize;break
+        default:return
+      }
+      e.preventDefault()
+      if(next!==i)(grid.children[next] as HTMLButtonElement).focus()
+    }
     button.onclick=()=>{selected=i;if(!c&&palette.value){invalidate();board.cards.push({col,row,key:palette.value,turn:0})};draw();(grid.children[i] as HTMLButtonElement).focus()}
     grid.append(button)
   }
