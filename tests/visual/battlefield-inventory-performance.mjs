@@ -22,7 +22,7 @@ try{
  const download=async id=>{const [d]=await Promise.all([page.waitForEvent('download',{timeout:180000}),$(id).click()]);return readFile(await d.path())}
  const exported=async()=>Object.fromEntries(Object.entries(unzipSync(await download('export3d'))).map(([k,v])=>[k,hash(v)]))
  const states=[]
- async function check(label){const bytes=await download('save'),board=loadBoard(bytes.toString()),lines=await $('inventory').locator('li').allTextContents()
+ async function check(label){await page.waitForFunction(()=>document.querySelector('#inventory').getAttribute('aria-busy')!=='true');const bytes=await download('save'),board=loadBoard(bytes.toString()),lines=await $('inventory').locator('li').allTextContents()
  assert.deepEqual(lines,inventory(board).map(g=>printLine(board,g)),label)
  states.push([label,hash(bytes),lines]);return bytes}
  await open(original);assert.deepEqual(await check('large-open'),original)

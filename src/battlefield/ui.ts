@@ -1,5 +1,6 @@
+import {inventoryDisplay} from './inventoryDisplay'
 import {customize,frontierOutskirts,styles} from './customize'
-import {duplicate,displayInventory,ironFrontier,printLine} from './frontier'
+import {duplicate,ironFrontier} from './frontier'
 import {assembly,paintScene} from './assembly'
 import {initialTile,SHAPES,type Shape} from '../geometry/profile'
 import {parseProject,MAX_PROJECT_BYTES} from '../editor/projectFile'
@@ -8,7 +9,15 @@ const el=<T extends HTMLElement>(id:string)=>document.getElementById(id) as T
 let board:Board={sources:SHAPES.map((shape,i)=>({key:'default-'+i,label:shape,project:{tile:{...initialTile,shape:shape as Shape,props:[]},assets:[]}})),cards:[]}
 let selected=-1
 const palette=el<HTMLSelectElement>('palette'),grid=el('grid')
-const display=displayInventory()
+const display=inventoryDisplay((status,lines)=>{
+  const list=el('inventory');list.setAttribute('aria-busy',String(status==='pending'))
+  const text=status==='pending'?['Updating print inventory…']:status==='unavailable'?['Display inventory unavailable. Export still uses the board itself.']:lines
+  list.replaceChildren(...text.map(line=>{const li=document.createElement('li');li.textContent=line;return li}))
+  if(status==='unavailable'){
+    const retry=document.createElement('button');retry.type='button';retry.textContent='Retry display inventory'
+    retry.onclick=()=>display.retry(board);list.firstElementChild?.append(' ',retry)
+  }
+})
 function refreshPalette(){display.clear();palette.replaceChildren(...board.sources.map(s=>new Option(s.label,s.key)))}
 const glyphs=['■','╵','╶','└','╷','│','┌','├','╴','┘','─','┴','┐','┤','┬','┼']
 let ctrl:AbortController|undefined,dispose:(()=>void)|undefined,dirty=false
@@ -47,7 +56,7 @@ function draw(){
     grid.append(button)
   }
   el('report').textContent=seamReport(board)
-  el('inventory').replaceChildren(...display.rows(board).map(g=>{const li=document.createElement('li');li.textContent=printLine(board,g);return li}))
+  display.update(board)
   el<HTMLButtonElement>('duplicate').disabled=board.cards.length===64||!board.cards.some(c=>c.col+8*c.row===selected)
   el<HTMLButtonElement>('rotate').disabled=el<HTMLButtonElement>('remove').disabled=!board.cards.some(c=>c.col+c.row*8===selected)
 }
