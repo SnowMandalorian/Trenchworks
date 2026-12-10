@@ -15,6 +15,7 @@ try {
    await page.getByRole('button',{name:/Export Fused STL/}).waitFor()
    return page
  }
+ for(const pair of [[['Cable reel',14],['Survey cairn',16]],[['Louver box',16],['Kiln stack',14]]]) {
  let p=await editor()
  const btn=name=>p.getByRole('button',{name,exact:typeof name==='string'})
  async function download(name){
@@ -23,6 +24,16 @@ try {
  }
  const errors=[]
  p.on('pageerror',e=>errors.push(String(e)))
+ const filter=p.getByText('Filter samples',{exact:true})
+ await filter.focus();await filter.press('Enter')
+ const search=p.getByLabel('Search samples'),category=p.getByLabel('Sample category')
+ for(const [label,name] of [['spool','Cable reel · 14 mm'],['marker','Survey cairn · 16 mm'],['vent','Louver box · 16 mm'],['chimney','Kiln stack · 14 mm']]){
+   await search.fill(label);await btn(name).waitFor()
+   assert.equal(await p.getByRole('button',{name:/ · (14|16) mm/}).count(),1)
+ }
+ await search.fill('');await category.selectOption('Industrial')
+ assert.equal(await p.getByRole('button',{name:/ · (14|16) mm/}).count(),3)
+ await filter.press('Enter');await btn('Survey cairn · 16 mm').waitFor()
  // Failure while opening a second sample must retain the previously staged file.
  await btn('Cable reel · 14 mm').click();await p.getByText('Cable reel.stl',{exact:true}).waitFor()
  await p.evaluate(()=>{
@@ -32,7 +43,7 @@ try {
  await btn('Survey cairn · 16 mm').click()
  await p.getByRole('alert').filter({hasText:'Could not open this sample'}).waitFor()
  await p.getByText('Cable reel.stl',{exact:true}).waitFor()
- for(const [name,size] of [['Cable reel',14],['Survey cairn',16]]){
+ for(const [name,size] of pair){
    await btn(name+' · '+size+' mm').click()
    await p.getByText(name+'.stl',{exact:true}).waitFor()
    assert.equal(await p.getByLabel('Longest dimension (mm)').inputValue(),String(size))
@@ -43,7 +54,7 @@ try {
    await btn('Auto-place part').click()
  }
  const saved=await download('Save project'), data=JSON.parse(saved)
- assert.deepEqual(data.assets.map(a=>a.def.label).sort(),['Cable reel','Survey cairn'])
+ assert.deepEqual(data.assets.map(a=>a.def.label).sort(),pair.map(([name])=>name).sort())
  assert(data.assets.every(a=>data.tile.props.some(p=>p.kind===a.kind)))
  const zip=()=>download(/Hybrid Export/).then(unzipSync)
  const parts=await zip()
@@ -61,5 +72,7 @@ try {
    assert(verifyStl(bytes.buffer.slice(bytes.byteOffset,bytes.byteOffset+bytes.byteLength),shells)>10)
  }
  assert.deepEqual(errors,[])
- console.log('PASS: editor loads original packed samples, recovers from failure, places both, round-trips assets and placements, exports identical manifold hybrid geometry after reopen.')
+ await p.context().close()
+ }
+ console.log('PASS: four original samples are browsable by keyword/category, both industrial models place and round-trip with identical hybrid geometry; failed read preserves the earlier staged file.')
 }finally{await browser.close()}
