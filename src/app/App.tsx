@@ -232,7 +232,7 @@ function Editor({d}:{d:ReturnType<typeof useDesigner>}) {
           <span className="brandmark">
             <Layers3 size={24} strokeWidth={2.6} />
           </span>
-          <strong>Trenchworks</strong>
+          <strong>Trenchworks <small style={{fontSize:10,opacity:.7}} title="Integration candidate; print qualification pending">v0.2 RC</small></strong>
           <a href="./src/battlefield/index.html" target="_blank" rel="noopener noreferrer" style={{color:"inherit",fontSize:12}}>Battlefield Designer</a>
         </div>
         <div className="shape-control">
