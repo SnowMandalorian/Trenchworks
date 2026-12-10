@@ -1,0 +1,106 @@
+[
+  {
+    "id": "sl-tile-timber",
+    "watertight": true,
+    "winding": true,
+    "components": 1,
+    "triangles": 187182,
+    "minimum_floor_mm": 3.414760112762451,
+    "dimensions_mm": [
+      120.0,
+      120.0,
+      46.41793441772461
+    ],
+    "strict_45_degree_downward_faces": 0,
+    "volume_mm3": 351943.09723339585,
+    "sha256": "b3dd36da6a3bd895bb6c087c766ad043b5943be180eb75ee653c8fe922edd2a3",
+    "exact_float32_edge_winding": true,
+    "edge_face_symmetric_difference_mm2": {
+      "0:-1": 1.6933849699246296e-05,
+      "0:1": 1.6933849699246296e-05,
+      "1:-1": 1.6933849699248047e-05,
+      "1:1": 1.6933849699248047e-05
+    },
+    "socket_back_caps_pass": true,
+    "conservative_wall_clearance_z9_to_39_mm": 43.66619110107422,
+    "minimum_floor_basis": "interior trench floor vertices from float32 STL"
+  },
+  {
+    "id": "sl-tile-iron",
+    "watertight": true,
+    "winding": true,
+    "components": 1,
+    "triangles": 187182,
+    "minimum_floor_mm": 2.746227979660034,
+    "dimensions_mm": [
+      120.0,
+      120.0,
+      46.72712707519531
+    ],
+    "strict_45_degree_downward_faces": 0,
+    "volume_mm3": 348689.06325243023,
+    "sha256": "1239365a25ceeac38ab15cfe812913085c0edf83973cdbb2accb1b02903e94f3",
+    "exact_float32_edge_winding": true,
+    "edge_face_symmetric_difference_mm2": {
+      "0:-1": 1.6933849699246296e-05,
+      "0:1": 1.6933849699246296e-05,
+      "1:-1": 1.6933849699248047e-05,
+      "1:1": 1.6933849699248047e-05
+    },
+    "socket_back_caps_pass": true,
+    "conservative_wall_clearance_z9_to_39_mm": 44.39975357055664,
+    "minimum_floor_basis": "interior trench floor vertices from float32 STL"
+  },
+  {
+    "id": "sl-tile-breach",
+    "watertight": true,
+    "winding": true,
+    "components": 1,
+    "triangles": 187182,
+    "minimum_floor_mm": 3.375565767288208,
+    "dimensions_mm": [
+      120.0,
+      120.0,
+      54.52360534667969
+    ],
+    "strict_45_degree_downward_faces": 0,
+    "volume_mm3": 351284.0450246742,
+    "sha256": "ee8a301e05c58d6e6c9f5593f6d3e3513eee4371f92c2b3ff7041ea971b251a5",
+    "exact_float32_edge_winding": true,
+    "edge_face_symmetric_difference_mm2": {
+      "0:-1": 1.6933849699246296e-05,
+      "0:1": 1.6933849699246296e-05,
+      "1:-1": 1.6933849699248047e-05,
+      "1:1": 1.6933849699248047e-05
+    },
+    "socket_back_caps_pass": true,
+    "conservative_wall_clearance_z9_to_39_mm": 44.075592041015625,
+    "minimum_floor_basis": "interior trench floor vertices from float32 STL"
+  },
+  {
+    "id": "sl-tile-dugout",
+    "watertight": true,
+    "winding": true,
+    "components": 1,
+    "triangles": 187182,
+    "minimum_floor_mm": 3.403916120529175,
+    "dimensions_mm": [
+      120.0,
+      120.0,
+      55.21999740600586
+    ],
+    "strict_45_degree_downward_faces": 0,
+    "volume_mm3": 355248.99377666024,
+    "sha256": "0bcfdd37ea7fddb0924ccc6680c3cc8aa3dab0816d733d837c35f6233da1a45f",
+    "exact_float32_edge_winding": true,
+    "edge_face_symmetric_difference_mm2": {
+      "0:-1": 1.6933849699246296e-05,
+      "0:1": 1.6933849699246296e-05,
+      "1:-1": 1.6933849699248047e-05,
+      "1:1": 1.6933849699248047e-05
+    },
+    "socket_back_caps_pass": true,
+    "conservative_wall_clearance_z9_to_39_mm": 40.3720703125,
+    "minimum_floor_basis": "interior trench floor vertices from float32 STL"
+  }
+]
