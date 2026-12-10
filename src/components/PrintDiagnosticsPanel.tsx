@@ -39,10 +39,14 @@ export function PrintDiagnosticsPanel() {
     <label>STL to inspect <input type="file" accept=".stl" onChange={e=>{const f=e.currentTarget.files?.[0];e.currentTarget.value='';if(f)inspect(f)}} /></label>
     <p role="status">{state.kind==='busy'?'Inspecting '+state.name+'…':state.kind==='done'?'Analysis completed: '+state.name:state.kind==='idle'?'Ready for a local file.':''}</p>
     {state.kind==='busy'&&<button type="button" onClick={()=>{stop();setState({kind:'idle'})}}>Cancel inspection</button>}
-    {state.kind==='error'&&<p role="alert">{state.reason}</p>}
+    {state.kind==='error'&&<p role="alert">{state.reason} Geometric volume: unknown.</p>}
     {r&&<>
       <h3>Model measurements</h3>
       <dl><dt>Size (X × Y × Z)</dt><dd>{r.bounds.sizeMm.map(x=>Number(x.toFixed(3))).join(' × ')} mm</dd>
+      <dt>Geometric volume (estimate)</dt>
+      <dd>{r.modeledVolume.kind==='estimate'
+        ? <>{r.modeledVolume.cubicMillimeters.toLocaleString(undefined,{maximumSignificantDigits:6})} mm³. {r.modeledVolume.assumption}</>
+        : <>Unknown. {r.modeledVolume.reason}</>}</dd>
       <dt>Faces</dt><dd>{r.triangleCount.toLocaleString()}</dd>
       <dt>Edge-connected components</dt><dd>{r.edgeConnectedComponents}</dd></dl>
       <p>{r.units} Compared by span only to the {BED_MM} mm cube used as the reference volume, not a configured printer profile.</p>
