@@ -4,13 +4,27 @@ import {zoneLabels,type Zone} from '../geometry/profile'
 import type {ImportSettings} from '../geometry/importProp'
 import reelUrl from '../../examples/scenic-props/cable-reel.stl?url&inline'
 import cairnUrl from '../../examples/scenic-props/survey-cairn.stl?url&inline'
-const scenery = [
- {name:'Cable reel', url:reelUrl, mm:14},
- {name:'Survey cairn', url:cairnUrl, mm:16},
+import louverUrl from '../../examples/industrial-scenery/louver-box.stl?url&inline'
+import kilnUrl from '../../examples/industrial-scenery/kiln-stack.stl?url&inline'
+// Display metadata only; project serialization still uses the regular imported STL definition.
+interface ScenicSample {name:string;url:string;mm:number;category:string;keywords:string[]}
+const scenery:readonly ScenicSample[] = [
+ {name:'Cable reel', url:reelUrl, mm:14, category:'Industrial', keywords:['spool','cable','winding']},
+ {name:'Survey cairn', url:cairnUrl, mm:16, category:'Landmarks', keywords:['stones','rock','marker']},
+ {name:'Louver box', url:louverUrl, mm:16, category:'Industrial', keywords:['vent','ventilation','cooling','louvered']},
+ {name:'Kiln stack', url:kilnUrl, mm:14, category:'Industrial', keywords:['chimney','kiln','brick','flue']},
 ]
+const categories=Array.from(new Set(scenery.map(s=>s.category)))
 export function ImportPanel({busy,submit}:{busy:boolean;submit:(file:File,settings:ImportSettings)=>Promise<void>}){
  const input=useRef<HTMLInputElement>(null),[file,setFile]=useState<File|null>(null),[zone,setZone]=useState<Zone>('BERM_TOP'),[size,setSize]=useState('24'),[face,setFace]=useState<ImportSettings['face']>('-Z'),[error,setError]=useState('')
  const [loading,setLoading]=useState(false)
+ const [query,setQuery]=useState(''),[category,setCategory]=useState('')
+ const words=query.toLowerCase().trim().split(/\s+/).filter(Boolean)
+ const matches=scenery.filter(s=>{
+   const text=[s.name,s.category,...s.keywords].join(' ').toLowerCase()
+   return (!category||category===s.category)&&words.every(w=>text.includes(w))
+ })
+ function resetFilters(){setQuery('');setCategory('')}
  const locked=busy||loading
  async function chooseSample(sample:typeof scenery[number]) {
    setLoading(true);setError('')
@@ -27,7 +41,15 @@ export function ImportPanel({busy,submit}:{busy:boolean;submit:(file:File,settin
  return <div className="import-panel"><input hidden ref={input} type="file" aria-label="Prop mesh file" accept=".stl,.glb" onChange={e=>{const f=e.target.files?.[0];setFile(f??null);setError('');e.target.value=''}}/>
  <button className="rotate-tile" disabled={locked} onClick={()=>input.current?.click()}><Upload size={14}/>{busy?'Checking mesh…':'Import prop'}</button>
  <fieldset disabled={locked} style={{border:0,padding:0,margin:0}}><legend>Try a scenic prop</legend>
- {scenery.map(sample=><button type="button" className="rotate-tile" key={sample.name} onClick={()=>void chooseSample(sample)}>{sample.name} · {sample.mm} mm</button>)}</fieldset>
+ <details onToggle={e=>{if(!e.currentTarget.open)resetFilters()}}>
+   <summary>Filter samples</summary>
+   <label>Search samples<input type="search" value={query} onChange={e=>setQuery(e.target.value)} placeholder="Name or description" /></label>
+   <label>Sample category<select value={category} onChange={e=>setCategory(e.target.value)}><option value="">All categories</option>{categories.map(c=><option key={c}>{c}</option>)}</select></label>
+   {(query||category)&&<button type="button" onClick={resetFilters}>Reset filters</button>}
+ </details>
+ {!matches.length&&<small role="status">No matching samples. Reset the filters or try another word.</small>}
+ {matches.map(sample=><button type="button" className="rotate-tile" key={sample.name} aria-describedby={sample.name==='Kiln stack'?'kiln-export-note':undefined} onClick={()=>void chooseSample(sample)}>{sample.name} · {sample.mm} mm</button>)}
+ {matches.some(s=>s.name==='Kiln stack')&&<p id="kiln-export-note">Auto-placing the 14 mm Kiln stack on the default Straight tile? Use Hybrid Export for separate tile and prop STLs. Fused export blocks this placement at its 45° overhang check.</p>}</fieldset>
  {loading&&<small role="status">Opening sample…</small>}
  {error&&<p role="alert">{error}</p>}
  {file&&<form onSubmit={e=>{e.preventDefault();if(file.size>24*1024*1024){setError('Choose a file under 24 MB.');return}submit(file,{name:file.name,zone,sizeMm:Number(size),face});setFile(null)}}>
