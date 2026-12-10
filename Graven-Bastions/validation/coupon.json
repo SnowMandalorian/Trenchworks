@@ -1,0 +1,23 @@
+{
+  "official_validator": {
+    "returncode": 0,
+    "stdout": "{\"triangles\":508,\"pass\":true}\n",
+    "stderr": "(node:6272) ExperimentalWarning: Type Stripping is an experimental feature and might change at any time\n(Use `node --trace-warnings ...` to show where the warning was created)\n"
+  },
+  "sha256": "8b829d1a88c6338685d992c37bee3f20fdc2b3fc60d24e4101d00ad2839a0c5e",
+  "dimensions_mm": [
+    12.0,
+    120.0,
+    40.0
+  ],
+  "analytic_face_difference_mm2": 1.6933849699245598e-05,
+  "socket_cap_difference_mm2": 1.621859396457383e-05,
+  "reference_differences_mm2": [],
+  "release_pass": false,
+  "topology": {
+    "watertight_manifold": true,
+    "connected_shells": 1,
+    "degenerate_triangles": 0,
+    "overhang_triangles_gt_45deg": 0
+  }
+}

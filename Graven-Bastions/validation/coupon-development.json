@@ -1,0 +1,54 @@
+{
+  "stl_file": "neon-gb-coupon-04mm.stl",
+  "file_size_bytes": 25484,
+  "triangles": 508,
+  "unique_vertices": 256,
+  "watertight_manifold": true,
+  "non_manifold_edges": 0,
+  "winding_errors": 0,
+  "degenerate_triangles": 0,
+  "connected_shells": 1,
+  "volume_mm3": 32378.64,
+  "volume_cm3": 32.38,
+  "bbox_min_mm": [
+    -60.0,
+    -60.0,
+    0.0
+  ],
+  "bbox_max_mm": [
+    -48.0,
+    60.0,
+    40.0
+  ],
+  "dimensions_mm": [
+    12.0,
+    120.0,
+    40.0
+  ],
+  "west_mating_opening_mm": 83.7,
+  "perimeter_5mm_max_z_mm": 40.0,
+  "perimeter_protected_ok": true,
+  "overhang_triangles_gt_45deg": 0,
+  "overhang_area_mm2": 0.0,
+  "max_overhang_angle_deg": 45.0,
+  "min_trench_floor_mm": 4.0,
+  "min_corridor_clear_width_mm": 58.0,
+  "mini_32mm_clearance_ok": true,
+  "magnet_sockets_verified": 0,
+  "bottom_chamfer_z0_max_xy_mm": 59.6,
+  "bottom_chamfer_ok": true,
+  "trenchworks_binaryStl_compatible": true,
+  "sha256": "8b829d1a88c6338685d992c37bee3f20fdc2b3fc60d24e4101d00ad2839a0c5e",
+  "backend": "manifold-3d WASM development backend; not native Python release",
+  "analytic_mating_face_errors_mm2": [
+    1.6933849699245598e-05
+  ],
+  "analytic_socket_cap_errors_mm2": [
+    1.621859396457383e-05
+  ],
+  "direct_reference_compare_in_local_runtime": "not run; reference connector check is separate",
+  "release_pass": false,
+  "official_typescript_validator_pass": true,
+  "official_typescript_validator_triangles": 508,
+  "reference_difference_upper_bound_mm2": 3.315244852941001e-05
+}
