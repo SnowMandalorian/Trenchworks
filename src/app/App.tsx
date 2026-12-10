@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback, useMemo } from 'react'
+import { useState, useEffect, useCallback, useMemo, useRef } from 'react'
 import {
   Layers3,
   Download,
@@ -122,8 +122,12 @@ function Switch({
   )
 }
 export default function App() {
-  const d = useDesigner(),
-    t = d.tile,
+  const d = useDesigner()
+  return <Editor key={d.session} d={d}/>
+}
+function Editor({d}:{d:ReturnType<typeof useDesigner>}) {
+  const fileInput=useRef<HTMLInputElement>(null)
+  const t = d.tile,
     [armed, setArmed] = useState<Kind | null>(null),
     [selected, setSelected] = useState<string | null>(null),
     [scale, setScale] = useState(false)
@@ -131,7 +135,10 @@ export default function App() {
   const kinds=Object.keys(LIBRARY) as Kind[]
   const newestImport = (Object.keys(d.library ?? {}) as Kind[]).filter(k => k.startsWith('import-')).pop()
   const [recentImport, setRecentImport] = useState<Kind | null>(null)
-  useEffect(() => { setRecentImport(newestImport ?? null) }, [newestImport])
+  const lastImport=useRef(newestImport)
+  useEffect(() => {
+    if(lastImport.current!==newestImport){lastImport.current=newestImport;setRecentImport(newestImport ?? null)}
+  }, [newestImport])
   const fitKind = recentImport ?? armed
   const fit = useMemo(() => fitKind ? importedPropFit(t, fitKind) : null, [t, fitKind])
   const prop = t.props.find((p) => p.id === selected),
@@ -168,6 +175,9 @@ export default function App() {
   }
   useEffect(() => {
     const key = (e: KeyboardEvent) => {
+      // Inert controls do not suppress key events on window; consult the
+      // synchronous lock so even a key arriving before React renders is ignored.
+      if (d.isOpening()) return
       const typing =
         e.target instanceof HTMLInputElement ||
         e.target instanceof HTMLSelectElement
@@ -217,7 +227,7 @@ export default function App() {
   }
   return (
     <div className="shell">
-      <header className="top">
+      <header className="top" inert={d.opening}>
         <div className="brand">
           <span className="brandmark">
             <Layers3 size={24} strokeWidth={2.6} />
@@ -284,7 +294,7 @@ export default function App() {
           </button>
         </div>
       </header>
-      <div className="mobile-tabs">
+      <div className="mobile-tabs" inert={d.opening}>
         <button
           onClick={() => setMobile((m) => (m === 'parts' ? null : 'parts'))}
         >
@@ -296,7 +306,7 @@ export default function App() {
           <SlidersHorizontal /> Tile inspector
         </button>
       </div>
-      <main className="workbench">
+      <main className="workbench" inert={d.opening}>
         <aside
           className={
             'library panel ' + (mobile === 'parts' ? 'mobile-open' : '')
@@ -398,6 +408,15 @@ export default function App() {
             <SlidersHorizontal />
             <h2>Tile inspector</h2>
           </div>
+          <section className="ins-section">
+            <h3>Editable project</h3>
+            <p>Save your tile and all imported parts together. Open the file to keep editing later.</p>
+            <button className="rotate-tile" onClick={d.saveProject} disabled={!d.ready||!d.library||d.opening||d.importing||d.saving}>Save project</button>
+            <button className="rotate-tile" onClick={()=>fileInput.current?.click()} disabled={!d.library||d.opening||d.importing||d.saving}>Open project…</button>
+            <input ref={fileInput} hidden type="file" accept=".json,.trenchworks" aria-label="Editable project file" onChange={e=>{
+              const file=e.target.files?.[0]; e.target.value=''; if(file)void d.openProject(file)
+            }}/>
+          </section>
           <section className="ins-section">
             <h3>
               Dimensions <Ruler />
