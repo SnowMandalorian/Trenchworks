@@ -1,0 +1,5 @@
+.tw-print-diagnostics {max-width:48rem;overflow-wrap:anywhere;line-height:1.5}
+.tw-print-diagnostics dl {display:grid;grid-template-columns:max-content 1fr;gap:.25rem .75rem}
+.tw-print-diagnostics dd {margin:0}
+.tw-print-diagnostics [role=alert] {font-weight:600}
+.tw-print-diagnostics input {max-width:100%}
