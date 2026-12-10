@@ -23,6 +23,7 @@ import {
 import { useDesigner } from '../editor/useDesigner'
 import { anchors, reconcile, valid } from '../editor/placement'
 import { importedPropFit } from '../editor/propFit'
+import { PrintDiagnosticsDialog } from '../components/PrintDiagnosticsDialog'
 import { TileStudio } from '../components/TileStudio'
 import { Workspace } from '../viewport/Workspace'
 import {
@@ -409,6 +410,7 @@ function Editor({d}:{d:ReturnType<typeof useDesigner>}) {
             <SlidersHorizontal />
             <h2>Tile inspector</h2>
           </div>
+          <PrintDiagnosticsDialog/>
           <section className="ins-section">
             <h3>Editable project</h3>
             <p>Save your tile and all imported parts together. Open the file to keep editing later.</p>
