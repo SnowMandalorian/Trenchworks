@@ -1,5 +1,5 @@
 import {customize,frontierOutskirts,styles} from './customize'
-import {duplicate,inventory,ironFrontier,printLine} from './frontier'
+import {duplicate,displayInventory,ironFrontier,printLine} from './frontier'
 import {assembly,paintScene} from './assembly'
 import {initialTile,SHAPES,type Shape} from '../geometry/profile'
 import {parseProject,MAX_PROJECT_BYTES} from '../editor/projectFile'
@@ -8,7 +8,8 @@ const el=<T extends HTMLElement>(id:string)=>document.getElementById(id) as T
 let board:Board={sources:SHAPES.map((shape,i)=>({key:'default-'+i,label:shape,project:{tile:{...initialTile,shape:shape as Shape,props:[]},assets:[]}})),cards:[]}
 let selected=-1
 const palette=el<HTMLSelectElement>('palette'),grid=el('grid')
-function refreshPalette(){palette.replaceChildren(...board.sources.map(s=>new Option(s.label,s.key)))}
+const display=displayInventory()
+function refreshPalette(){display.clear();palette.replaceChildren(...board.sources.map(s=>new Option(s.label,s.key)))}
 const glyphs=['■','╵','╶','└','╷','│','┌','├','╴','┘','─','┴','┐','┤','┬','┼']
 let ctrl:AbortController|undefined,dispose:(()=>void)|undefined,dirty=false
 function invalidate(){ctrl?.abort();ctrl=undefined;dispose?.();dispose=undefined;el('meshstatus').textContent='';dirty=true}
@@ -46,7 +47,7 @@ function draw(){
     grid.append(button)
   }
   el('report').textContent=seamReport(board)
-  el('inventory').replaceChildren(...inventory(board).map(g=>{const li=document.createElement('li');li.textContent=printLine(board,g);return li}))
+  el('inventory').replaceChildren(...display.rows(board).map(g=>{const li=document.createElement('li');li.textContent=printLine(board,g);return li}))
   el<HTMLButtonElement>('duplicate').disabled=board.cards.length===64||!board.cards.some(c=>c.col+8*c.row===selected)
   el<HTMLButtonElement>('rotate').disabled=el<HTMLButtonElement>('remove').disabled=!board.cards.some(c=>c.col+c.row*8===selected)
 }
