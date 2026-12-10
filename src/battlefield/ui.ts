@@ -1,3 +1,4 @@
+import {customize,frontierOutskirts,styles} from './customize'
 import {duplicate,inventory,ironFrontier,printLine} from './frontier'
 import {assembly,paintScene} from './assembly'
 import {initialTile,SHAPES,type Shape} from '../geometry/profile'
@@ -11,7 +12,11 @@ function refreshPalette(){palette.replaceChildren(...board.sources.map(s=>new Op
 const glyphs=['■','╵','╶','└','╷','│','┌','├','╴','┘','─','┴','┐','┤','┬','┼']
 let ctrl:AbortController|undefined,dispose:(()=>void)|undefined,dirty=false
 function invalidate(){ctrl?.abort();ctrl=undefined;dispose?.();dispose=undefined;el('meshstatus').textContent='';dirty=true}
+for(const style of styles)el<HTMLSelectElement>('artwall').add(new Option(style,style))
 function draw(){
+  const current=board.cards.find(c=>c.col+8*c.row===selected)
+  el<HTMLFieldSetElement>('custom').disabled=!current
+  if(current){const t=tileFor(board,current);el<HTMLInputElement>('artseed').value=String(t.seed??42);el<HTMLInputElement>('artwear').value=String(t.wear??.55);el<HTMLSelectElement>('artwall').value=t.wallStyle??'Timber revetment'}
   grid.replaceChildren()
   for(let i=0;i<gridSize**2;i++){
     const col=i%8,row=Math.floor(i/8),c=board.cards.find(c=>c.col===col&&c.row===row),button=document.createElement('button')
@@ -50,7 +55,13 @@ for(const id of ['tile','open'])el<HTMLInputElement>(id).onchange=async e=>{
     draw();el('message').textContent=id==='open'?'Board opened.':'Project copied to board library.'
   }catch(e){el('message').textContent=String(e)}finally{input.value=''}
 }
-el('example').onclick=()=>{if(dirty&&board.cards.length&&!confirm('Replace the current board with Iron Frontier? Save it first to keep changes.'))return;invalidate();board=ironFrontier();selected=-1;refreshPalette();draw();el('message').textContent='Iron Frontier · six scenic tiles.'}
+for(const [id,factory,label] of [['example',ironFrontier,'Iron Frontier · six scenic tiles.'],['outskirts',frontierOutskirts,'Iron Frontier Outskirts · eight scenic tiles.']] as const)el(id).onclick=()=>{if(dirty&&board.cards.length&&!confirm('Replace the current board? Save it first to keep changes.'))return;invalidate();board=factory();selected=-1;refreshPalette();draw();el('message').textContent=label}
+el('applyart').onclick=()=>{
+ const c=board.cards.find(c=>c.col+8*c.row===selected);if(!c)return
+ try{const f=el<HTMLSelectElement>('artwall');const next=customize(board,c,{seed:el<HTMLInputElement>('artseed').valueAsNumber,wear:el<HTMLInputElement>('artwear').valueAsNumber,wallStyle:styles.find(s=>s===f.value)!})
+ if(next!==board){invalidate();board=next;refreshPalette();draw();el('message').textContent='Updated this cell only. Rebuild the 3D view to see it.'}else el('message').textContent='No appearance changes.'
+ }catch(e){el('message').textContent=String(e)}
+}
 el('duplicate').onclick=()=>{const c=board.cards.find(c=>c.col+8*c.row===selected);if(!c)return;const copy=duplicate(board,c);if(copy){invalidate();selected=copy.col+8*copy.row;draw()}}
 for(const name of ['view3d','export3d'])el(name).onclick=async()=>{
  ctrl?.abort();const mine=new AbortController();ctrl=mine
