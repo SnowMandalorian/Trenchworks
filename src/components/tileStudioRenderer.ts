@@ -26,7 +26,7 @@ export function studioCamera(bounds: THREE.Box3, view: View) {
 
 /** Explicit, one-shot offscreen capture; does not share or modify the live workspace. */
 export function renderTileStudio(
-  mesh: MeshData, style: 'ember'|'moon', view: View, size: StudioSize = 'standard',
+  mesh: MeshData, style: 'ember'|'moon'|'overcast', view: View, size: StudioSize = 'standard',
   createRenderer = () => new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true }),
 ): { clay: string; styled: string; width: number; height: number } {
   if (!mesh.positions.length || !mesh.indices.length) throw new Error('Build a tile before rendering it.')
@@ -99,6 +99,13 @@ export function renderTileStudio(
     hemi.groundColor.setHex(warm ? 0x7c655c : 0x596789)
     key.color.setHex(warm ? 0xffb674 : 0xbdd9ff)
     const rim = new THREE.DirectionalLight(warm ? 0xaacaff : 0xc4acff, 1.7)
+    // A soft neutral sky and subdued olive bounce, without tinting the clay reference.
+    if (style === 'overcast') {
+      hemi.color.setHex(0xe4edf0); hemi.groundColor.setHex(0x928b72); hemi.intensity = 2.3
+      key.color.setHex(0xfff5e6); key.intensity = 1.25
+      rim.color.setHex(0xdbe9ea); rim.intensity = .6
+      floor.material.color.setHex(0x59615d)
+    }
     rim.position.copy(center).addScaledVector(new THREE.Vector3(1,.7,-1), r * 2)
     rim.target.position.copy(center)
     scene.add(rim,rim.target)

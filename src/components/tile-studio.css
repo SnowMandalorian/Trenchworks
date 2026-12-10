@@ -39,3 +39,10 @@
   .ts-dialog .ts-controls { display:grid;grid-template-columns:repeat(2,minmax(0,1fr)); }
   .ts-dialog :is(select,button,.ts-save) { min-height:44px; }
 }
+
+.ts-recipe { margin:0 0 1rem;border-block:1px solid #495249;padding:.6rem .15rem;color:#dbe2d5; }
+.ts-recipe summary { cursor:pointer;width:fit-content;font-weight:600; }
+.ts-recipe p { margin:.5rem 0;line-height:1.4; }
+.ts-recipe label { display:grid;gap:.25rem; }
+.ts-recipe input { min-width:0;background:#141914;color:inherit;border:1px solid #687466;border-radius:.4rem;padding:.6rem;font-family:monospace; }
+.ts-recipe-buttons { display:flex;flex-wrap:wrap;gap:.4rem;margin:.5rem 0; }
