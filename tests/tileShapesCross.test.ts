@@ -78,3 +78,26 @@ for (const sockets of [false,true]) test('cross matches straight mating contour 
     if(sockets&&q===0) assert.deepEqual(Buffer.from(stl),readFileSync(new URL('../examples/tile-shapes/four-way-cross.stl',import.meta.url)))
   }
 })
+
+test('production Cross exports the same four mating faces as the plain prototype with decorated surfaces', () => {
+  for (let turn = 0; turn < 4; turn++) {
+    const tile = {...initialTile,shape:'Four-Way Cross' as const, turn, props:[],
+      sockets:turn % 2 === 0, nozzle:turn % 2 === 0 ? '0.2mm' as const : '0.4mm' as const, step:true}
+    const expected = faceLoops(binaryStl(fourWayCross(api,tile.sockets)),60)
+    const bytes = binaryStl(buildTile(api,tile))
+    verifyStl(bytes)
+    for (const axis of [0,1]) for (const face of [-60,60]) assert.deepEqual(faceLoops(bytes,face,axis),expected)
+  }
+})
+
+test('Cross keeps existing shape outputs byte-identical to production baseline', async () => {
+  const {createHash} = await import('node:crypto')
+  const gold = {
+    'Straight': '82c6d0fd03e33d67238df2fef06e7706e34cd336fb257d17137c8b3e66ea02ba',
+    '90° Corner': '749b9873836447915f314863c872fbaecc2505699437f064b2b923763940f8a3',
+    'T-Junction': '39e4f4ccc61e79f4cdb9a105fe4965814d2f2d26f03d3e260cb76caf939f3081',
+    'No Man’s Land': '55e613dcae5c9f66c2a5d0b11680d72a3d52588cfadd8aab4b073768f13e8d99',
+  }
+  for (const shape of Object.keys(gold) as (keyof typeof gold)[])
+    assert.equal(createHash('sha256').update(Buffer.from(binaryStl(buildTile(api,{...initialTile,shape,props:[]})))).digest('hex'),gold[shape])
+})

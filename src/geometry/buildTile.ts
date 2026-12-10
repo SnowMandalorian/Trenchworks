@@ -209,7 +209,7 @@ export function buildTile(api: ManifoldToplevel, t: Tile, mode:'fused'|'base'='f
     const pitch=draft?3.8:nozzle==='0.2mm'?1:1.55
     const seats=t.props.map(p=>footprint(p,p.kind))
     const boardBeds=l.floor.map(f=>{
-      const vertical=f.y0===t.width/2
+      const vertical=f.y0===t.width/2 || (t.shape==='Four-Way Cross' && f.y1===-t.width/2)
       return {x0:Math.max(-h+K,f.x0+(vertical?5:1)),x1:Math.min(h-K,f.x1-(vertical?5:1)),y0:Math.max(-h+K,f.y0+(vertical?1:5)),y1:Math.min(h-K,f.y1-(vertical?1:5))}
     })
     const rim:Vec3[]=[]
@@ -238,7 +238,7 @@ export function buildTile(api: ManifoldToplevel, t: Tile, mode:'fused'|'base'='f
       for (const floor of l.floor) {
         const r=boardBeds[l.floor.indexOf(floor)]
         recesses.push(boxRect(r, B - spec.minGrooveMm, 1))
-        const vertical = floor.y0 === t.width / 2
+        const vertical = floor.y0 === t.width / 2 || (t.shape==='Four-Way Cross' && floor.y1===-t.width/2)
         const span = vertical ? r.y1 - r.y0 : r.x1 - r.x0,
           count = Math.max(1, Math.round(span / 6)),
           pitch = span / count
