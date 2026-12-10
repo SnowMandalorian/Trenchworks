@@ -1,11 +1,11 @@
 import { useId, useRef, useState } from 'react'
 import type { MeshData } from '../geometry/buildTile'
-import { renderTileStudio } from './tileStudioRenderer'
+import { renderTileStudio, studioSizes, type StudioSize } from './tileStudioRenderer'
 import './tile-studio.css'
 
 type Lighting = 'ember' | 'moon'
 type View = 'isometric' | 'top'
-type Capture = { mesh: MeshData; lighting: Lighting; view: View; clay: string; styled: string }
+type Capture = { mesh: MeshData; lighting: Lighting; view: View; size: StudioSize } & ReturnType<typeof renderTileStudio>
 
 export function TileStudio({ mesh }: { mesh: MeshData }) {
   const dialog = useRef<HTMLDialogElement>(null)
@@ -13,16 +13,17 @@ export function TileStudio({ mesh }: { mesh: MeshData }) {
   const titleId = useId()
   const [lighting, setLighting] = useState<Lighting>('ember')
   const [view, setView] = useState<View>('isometric')
+  const [size, setSize] = useState<StudioSize>('standard')
   const [split, setSplit] = useState(50)
   const [capture, setCapture] = useState<Capture | null>(null)
   const [failure, setFailure] = useState(false)
-  const current = capture?.mesh === mesh && capture.lighting === lighting && capture.view === view ? capture : null
+  const current = capture?.mesh === mesh && capture.lighting === lighting && capture.view === view && capture.size === size ? capture : null
 
   function photograph() {
     setFailure(false)
     try {
-      const pair = renderTileStudio(mesh, lighting, view)
-      setCapture({ ...pair, mesh, lighting, view })
+      const pair = renderTileStudio(mesh, lighting, view, size)
+      setCapture({ ...pair, mesh, lighting, view, size })
     } catch {
       setCapture(null)
       setFailure(true)
@@ -51,6 +52,9 @@ export function TileStudio({ mesh }: { mesh: MeshData }) {
         <label>Camera<select value={view} onChange={e => { setView(e.target.value as View); setFailure(false) }}>
           <option value="isometric">Isometric</option><option value="top">Top down</option>
         </select></label>
+        <label>PNG size<select value={size} onChange={e => { setSize(e.target.value as StudioSize); setFailure(false) }}>
+          {Object.entries(studioSizes).map(([key, value]) => <option key={key} value={key}>{value.width} × {value.height}</option>)}
+        </select></label>
         <button type="button" className="ts-primary" onClick={photograph}>Take snapshot</button>
       </div>
       {current ? <>
@@ -62,8 +66,12 @@ export function TileStudio({ mesh }: { mesh: MeshData }) {
         <label className="ts-split"><span>All styled</span><span>All clay</span>
           <input type="range" min="0" max="100" step="1" value={split} aria-label="Clay and styled comparison" aria-valuetext={`${split}% clay, ${100-split}% styled`} onChange={e => setSplit(Number(e.target.value))} />
         </label>
-        <a className="ts-save" href={current.styled} download={`trenchworks-${lighting}-${view}.png`}>Save styled PNG</a>
-      </> : <div className="ts-placeholder"> {failure ? 'Snapshot unavailable. Try again in a browser with WebGL enabled.' : capture ? 'The tile or photo settings changed. Take a new snapshot to compare finishes.' : 'Choose your lighting and camera, then take a snapshot.'} </div>}
+        <p className="ts-caption">{current.width} × {current.height} pixels · Both downloads use the full frame, not the comparison slider.</p>
+        <div className="ts-downloads">
+          <a className="ts-save" href={current.styled} download={`trenchworks-${lighting}-${view}-${current.width}w.png`}>Save styled PNG</a>
+          <a className="ts-save" href={current.clay} download={`trenchworks-clay-${view}-${current.width}w.png`}>Save clay PNG</a>
+        </div>
+      </> : <div className="ts-placeholder"> {failure ? 'Snapshot unavailable. Try the smaller PNG size or a browser with WebGL enabled.' : capture ? 'The tile or photo settings changed. Take a new snapshot to compare finishes.' : 'Choose your lighting and camera, then take a snapshot.'} </div>}
       <span className="ts-sr" role="status">{failure ? 'Snapshot failed.' : current ? 'Snapshot ready to compare or save.' : 'No current snapshot.'}</span>
     </dialog>
   </>
