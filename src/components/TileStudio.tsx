@@ -1,16 +1,59 @@
-import { useId, useRef, useState } from 'react'
+import { useEffect, useId, useRef, useState } from 'react'
 import type { MeshData } from '../geometry/buildTile'
 import { renderTileStudio, studioSizes, type StudioSize } from './tileStudioRenderer'
 import './tile-studio.css'
 
 type Lighting = 'ember' | 'moon' | 'overcast'
 type View = 'isometric' | 'top'
-type Capture = { mesh: MeshData; lighting: Lighting; view: View; size: StudioSize } & ReturnType<typeof renderTileStudio>
+type Capture = { serial: number; mesh: MeshData; lighting: Lighting; view: View; size: StudioSize } & ReturnType<typeof renderTileStudio>
+
+/** Separate keyed instance per capture; a late encoder completion never revives a stale download. */
+function ContactSheet({ capture }: { capture: Capture }) {
+  const [state, setState] = useState<'idle' | 'working' | 'ready' | 'failed'>('idle')
+  const [url, setUrl] = useState('')
+  const lifetime = useRef({ active: true, url: '' })
+  const help = useId()
+  useEffect(() => {
+    const run = lifetime.current
+    run.active = true
+    return () => { run.active = false; if (run.url) URL.revokeObjectURL(run.url) }
+  }, [])
+  async function prepare() {
+    if (state === 'working' || state === 'ready') return
+    setState('working')
+    const run = lifetime.current
+    try {
+      const load = async (src: string) => {
+        const image = new Image(); image.src = src; await image.decode()
+        if (image.naturalWidth !== capture.width || image.naturalHeight !== capture.height) throw Error()
+        return image
+      }
+      const [clay, styled] = await Promise.all([load(capture.clay), load(capture.styled)])
+      if (!run.active) return
+      const canvas = document.createElement('canvas')
+      canvas.width = capture.width * 2; canvas.height = capture.height
+      const context = canvas.getContext('2d')
+      if (!context) throw Error()
+      context.drawImage(clay, 0, 0); context.drawImage(styled, capture.width, 0)
+      const blob = await new Promise<Blob | null>(resolve => canvas.toBlob(resolve, 'image/png'))
+      if (!run.active) return
+      if (!blob) throw Error()
+      run.url = URL.createObjectURL(blob); setUrl(run.url); setState('ready')
+    } catch { if (run.active) setState('failed') }
+  }
+  return <div className="ts-contact">
+    <p id={help}>Side by side: clay on the left, styled on the right. {capture.width * 2} × {capture.height} pixels, no cropping.</p>
+    <button type="button" onClick={prepare} aria-disabled={state === 'working' || state === 'ready'} aria-describedby={help}>Prepare contact sheet</button>
+    {state === 'ready' && <a className="ts-save" href={url} download={`trenchworks-clay-${capture.lighting}-${capture.view}-${capture.width * 2}w.png`}>Save contact sheet PNG</a>}
+    <span role="status">{state === 'failed' ? 'Could not prepare the sheet. Try again or save the individual PNGs.' : state === 'working' ? 'Preparing sheet…' : state === 'ready' ? 'Contact sheet ready to save.' : ''}</span>
+  </div>
+}
 
 export function TileStudio({ mesh }: { mesh: MeshData }) {
   const dialog = useRef<HTMLDialogElement>(null)
   const trigger = useRef<HTMLButtonElement>(null)
   const titleId = useId()
+  const serial = useRef(0)
   const [lighting, setLighting] = useState<Lighting>('ember')
   const [view, setView] = useState<View>('isometric')
   const [size, setSize] = useState<StudioSize>('standard')
@@ -39,7 +82,7 @@ export function TileStudio({ mesh }: { mesh: MeshData }) {
     setFailure(false)
     try {
       const pair = renderTileStudio(mesh, lighting, view, size)
-      setCapture({ ...pair, mesh, lighting, view, size })
+      setCapture({ ...pair, serial: ++serial.current, mesh, lighting, view, size })
     } catch {
       setCapture(null)
       setFailure(true)
@@ -96,6 +139,7 @@ export function TileStudio({ mesh }: { mesh: MeshData }) {
           <a className="ts-save" href={current.styled} download={`trenchworks-${lighting}-${view}-${current.width}w.png`}>Save styled PNG</a>
           <a className="ts-save" href={current.clay} download={`trenchworks-clay-${view}-${current.width}w.png`}>Save clay PNG</a>
         </div>
+        <ContactSheet key={current.serial} capture={current} />
       </> : <div className="ts-placeholder"> {failure ? 'Snapshot unavailable. Try the smaller PNG size or a browser with WebGL enabled.' : capture ? 'The tile or photo settings changed. Take a new snapshot to compare finishes.' : 'Choose your lighting and camera, then take a snapshot.'} </div>}
       <span className="ts-sr" role="status">{failure ? 'Snapshot failed.' : current ? 'Snapshot ready to compare or save.' : 'No current snapshot.'}</span>
     </dialog>
