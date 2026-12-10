@@ -28,6 +28,7 @@ export function useDesigner() {
   const projectJob=useRef<{requestId:number;revision:number}|null>(null), sequence=useRef(0)
   const restoredTile=useRef<Tile|null>(null), assets=useRef(new Map<Kind, ProjectAsset>())
   const builtinLibrary=useRef<Record<Kind,MeshData>|null>(null)
+  const exportJob=useRef<{revision:number;hybrid:boolean}|null>(null)
   const operation=useRef<'import'|'export'|null>(null)
   const worker = useRef<Worker | null>(null)
   const pending=useRef<Extract<Request,{action:'build'}>|null>(null),busy=useRef(false)
@@ -126,20 +127,30 @@ export function useDesigner() {
         m.action === 'error' &&
         (m.revision === revision.current || m.source !== 'build')
       ) {
-        setMessage(m.message)
+        if(m.source==='export'){
+          if(exportJob.current?.revision!==m.revision)return
+          exportJob.current=null
+        }
+        setMessage(m.source==='export' && m.revision!==revision.current
+          ? 'Earlier version: '+m.message : m.message)
         if (m.source === 'export'||m.source === 'import') operation.current=null
         if (m.source === 'export') setSaving(false)
         if(m.source==='import')setImporting(false)
       }
       if (m.action === 'export') {
-        operation.current=null
-        download(new Blob([m.bytes],{type:m.hybrid?'application/zip':'model/stl'}),m.name)
-        setSaving(false)
-        setMessage(m.hybrid?'Hybrid base and prop plate downloaded.':'Verified STL downloaded.')
+        const job=exportJob.current
+        if(!job||m.revision!==job.revision||m.hybrid!==job.hybrid)return
+        exportJob.current=null;operation.current=null;setSaving(false)
+        try{
+          download(new Blob([m.bytes],{type:m.hybrid?'application/zip':'model/stl'}),m.name)
+          setMessage(m.revision!==revision.current
+            ? 'Download started for an earlier version. Current edits haven’t been checked.'
+            : (m.hybrid?'Hybrid ZIP: base and parts plate passed geometry checks.':'Fused STL: one closed shell passed geometry checks.')+' Download started.')
+        }catch{setMessage('Could not start the download. Try exporting again.')}
       }
     }
     w.onerror = () => {
-      projectJob.current=null;operation.current=null;setOpening(false);busy.current=false;setImporting(false)
+      projectJob.current=null;exportJob.current=null;operation.current=null;setOpening(false);busy.current=false;setImporting(false)
       setSaving(false)
       setMessage(
         'Geometry worker could not load. Reload the designer to retry.',
@@ -168,8 +179,9 @@ export function useDesigner() {
   }
   const exportStl = (hybrid=false) => {
     if(operation.current||projectJob.current||!ready)return
+    exportJob.current={revision:revision.current,hybrid}
     operation.current='export';setSaving(true)
-    setMessage('')
+    setMessage(hybrid?'Checking hybrid export…':'Checking fused export…')
     worker.current?.postMessage({
       action: 'export', hybrid,
       revision: revision.current,

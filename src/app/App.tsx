@@ -520,7 +520,11 @@ function Editor({d}:{d:ReturnType<typeof useDesigner>}) {
               <p>Click a part on the tile to edit it.</p>
             )}
           </section>
-          <button className="hybrid export" disabled={!d.ready||d.saving||!t.props.length} onClick={()=>d.exportStl(true)} title="Download both STL files as a ZIP"><Download size={15}/> Hybrid Export <small>0.4 base + 0.2 props</small></button>
+          <div id="export-check-hint">
+            <small>STL geometry is checked on export. Test physical fit on your printer.</small>
+            {!t.props.length && <p>Place a part on the tile to enable Hybrid Export.</p>}
+          </div>
+          <button aria-describedby="export-check-hint" className="hybrid export" disabled={!d.ready||d.saving||!t.props.length} onClick={()=>d.exportStl(true)} title="Download both STL files as a ZIP"><Download size={15}/> Hybrid Export <small>0.4 base + 0.2 props</small></button>
           <button
             className="rotate-tile"
             onClick={() => change({ turn: (t.turn + 1) % 4 })}
@@ -532,7 +536,7 @@ function Editor({d}:{d:ReturnType<typeof useDesigner>}) {
       <footer>
         <span role="status">
           <i className={'live-dot ' + (!d.ready ? 'busy' : '')} />
-          {d.message || (d.ready ? 'Geometry ready' : 'Building geometry…')}
+          {d.message || (d.ready ? 'Preview ready' : 'Building preview…')}
         </span>
         <span className="footer-info">
           <Box />
