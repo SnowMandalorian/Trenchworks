@@ -233,6 +233,7 @@ function Editor({d}:{d:ReturnType<typeof useDesigner>}) {
             <Layers3 size={24} strokeWidth={2.6} />
           </span>
           <strong>Trenchworks</strong>
+          <a href="./src/battlefield/index.html" target="_blank" rel="noopener noreferrer" style={{color:"inherit",fontSize:12}}>Battlefield Designer</a>
         </div>
         <div className="shape-control">
           <span className="shape-icon">
