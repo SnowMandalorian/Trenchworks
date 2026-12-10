@@ -29,3 +29,13 @@
 .ts-dialog .ts-save:focus-visible { outline:2px solid white;outline-offset:3px; }
 .ts-dialog .ts-placeholder { padding:2rem 1rem;text-align:center;color:#bdc7bb;border:1px dashed #505a4d;border-radius:.65rem; }
 .ts-dialog .ts-sr { position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap; }
+
+.ts-dialog .ts-caption { margin:0 0 .6rem;color:#c6cfc1;font-size:.9rem; }
+.ts-dialog .ts-downloads { display:flex;flex-wrap:wrap;gap:.55rem; }
+.ts-dialog .ts-downloads .ts-save:last-child { background:#2b312c;color:#eef1e7;border-color:#687466; }
+.ts-dialog :is(button,select,input,a):focus-visible { outline:2px solid #e2eeae;outline-offset:2px; }
+@media (max-width:480px) {
+  .ts-dialog { box-sizing:border-box; }
+  .ts-dialog .ts-controls { display:grid;grid-template-columns:repeat(2,minmax(0,1fr)); }
+  .ts-dialog :is(select,button,.ts-save) { min-height:44px; }
+}

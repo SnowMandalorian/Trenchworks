@@ -3,11 +3,16 @@ import type { MeshData } from '../geometry/buildTile'
 import { geometryFor, materialFor } from '../viewport/rendering'
 import { fitTileStudio, type StudioView as View } from './tileStudioFrame'
 
-const WIDTH = 960, HEIGHT = 720
+// All presets are 4:3 so selecting more pixels never alters the composition.
+export const studioSizes = {
+  standard: { width: 960, height: 720 },
+  large: { width: 1920, height: 1440 },
+} as const
+export type StudioSize = keyof typeof studioSizes
 
 /** Input bounds are in Three world space after the tile's Z-up to Y-up rotation. */
 export function studioCamera(bounds: THREE.Box3, view: View) {
-  const aspect = WIDTH / HEIGHT
+  const aspect = studioSizes.standard.width / studioSizes.standard.height
   const { center, direction, up, radius, half } = fitTileStudio(bounds.min, bounds.max, view, aspect)
   const camera = new THREE.OrthographicCamera(-half * aspect, half * aspect, half, -half, radius * .1, radius * 8)
   camera.position.set(center.x + direction.x * radius * 3, center.y + direction.y * radius * 3,
@@ -21,9 +26,9 @@ export function studioCamera(bounds: THREE.Box3, view: View) {
 
 /** Explicit, one-shot offscreen capture; does not share or modify the live workspace. */
 export function renderTileStudio(
-  mesh: MeshData, style: 'ember'|'moon', view: View,
+  mesh: MeshData, style: 'ember'|'moon', view: View, size: StudioSize = 'standard',
   createRenderer = () => new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true }),
-): { clay: string; styled: string } {
+): { clay: string; styled: string; width: number; height: number } {
   if (!mesh.positions.length || !mesh.indices.length) throw new Error('Build a tile before rendering it.')
   let renderer: THREE.WebGLRenderer
   try {
@@ -34,7 +39,13 @@ export function renderTileStudio(
   const resources: {dispose(): void}[] = []
   const own = <T extends {dispose(): void}>(r: T): T => { resources.push(r); return r }
   try {
-    renderer.setSize(WIDTH, HEIGHT, false)
+    const { width, height } = studioSizes[size]
+    renderer.setPixelRatio(1) // Export pixels, never the device pixel ratio.
+    renderer.setSize(width, height, false)
+    const gl = renderer.getContext()
+    if (gl.drawingBufferWidth !== width || gl.drawingBufferHeight !== height) {
+      throw new Error('The device cannot capture the selected dimensions.')
+    }
     renderer.setClearColor(0x30343a)
     renderer.shadowMap.enabled = true
     renderer.shadowMap.type = THREE.PCFSoftShadowMap
@@ -91,7 +102,7 @@ export function renderTileStudio(
     rim.position.copy(center).addScaledVector(new THREE.Vector3(1,.7,-1), r * 2)
     rim.target.position.copy(center)
     scene.add(rim,rim.target)
-    return { clay: first, styled: shot() }
+    return { clay: first, styled: shot(), width, height }
   } finally {
     try { for (const r of resources.reverse()) r.dispose() }
     finally { try { renderer.dispose() } finally { renderer.forceContextLoss() } }
