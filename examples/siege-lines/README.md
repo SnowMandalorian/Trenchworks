@@ -1,0 +1,31 @@
+# Siege Lines — Wave 01
+Original Trenchworks candidate scenery, 28–32 mm scale. 16 distinct assets, 20 binary STLs, 20 neutral clay mesh previews, two illustrative Straight-tile arrangements. Files are in millimeters, Z-up, XY-centered and flat at Z=0. Four alternative fine-detail variants adjust geometry (wrinkles, seams, grain and hardware) without wholesale rescaling. Shared variants are standard-detail candidates for either nozzle; print fidelity is untested.
+
+## Use now
+1. Extract ZIP. Open `previews/contact-sheet.jpg` to choose an asset.
+2. In Trenchworks use **Import prop** with the `stl/` file. Choose a candidate surface from `manifest.json`, mounting face **-Z**, and the listed `import_longest_dimension_mm` to retain scale. Placement zones are candidate zones only; editor validation is authoritative. Avoid the outer 5 mm strip; 0.15 mm locator clearance per side remains in force. Prefer separately sliced props until hybrid and fused export are verified.
+3. In Bambu Studio open a standalone STL at 100% scale. Begin with the correct A1/nozzle profile, plain PLA, 0.12–0.16 mm layer height for 0.4 mm, 0.08–0.10 mm for 0.2 mm (suggested trial settings, not validated). Inspect every layer for missing relief, unsupported starts, bridges and isolated islands. The duckboard model has runners and bridging; pump, pipework, fabric undersides and door canopy may need support. Do not disable a guard to force export.
+4. The `examples/` images use the exact shipped asset meshes on a simplified dimensional Straight tile proxy, not a Trenchworks-produced tile. Their JSON records contain rectangular fit checks against the 120 mm tile, 58 mm trench, 5 mm keep-out and 0.15 mm footprint padding. They are placement recipes, not loadable project files. The disk is a 32 mm miniature-base scale marker, not geometry to print. No socket or mating-face changes are proposed.
+
+## Reproduce
+Python 3 + numpy, scikit-image, trimesh. Optional VTK and Pillow for renders. From this directory:
+```
+python source/generate.py
+python source/render.py
+python source/verify.py
+```
+The generator may take several minutes. It builds implicit fields and extracts surfaces, rejecting candidates with invalid STL topology or more than 180,000 triangles; microscopic detached debris under 2 mm³ is removed deliberately (not meaningful parts), and a small deterministic iso-surface offset is tried to avoid near-zero facets. Fine geometry uses a 0.20 mm grid and standard uses 0.22 mm. `--only` regenerates selected models and writes a partial manifest; keep a backup of the full manifest if using it. These grids are numerical sampling resolution, not printer resolution. The full package manifest includes post-run compatibility annotations and hashes of the actual delivered binaries. Exact reproducibility across library versions/platforms is unverified.
+
+## Verification and limitations
+- Each shipped STL was reloaded from binary and checked for closed topology, coherent winding, positive signed volume, one edge-connected component, absence of near-zero-area faces (<1e-10 mm²), Z=0 underside, and <=180,000 facets. The script `verify.py` independently checks these properties and file hashes.
+- All 20 have some downward-facing area exceeding 45° from vertical above 0.25 mm. The metric is a screening measure; bridges and small facets are not distinguished from unsupported regions. Trenchworks' fused guard may refuse any of these. No claim of support-free fused export.
+- No actual Manifold WASM import, save/reopen, app export, slicer toolpath review, minimum thickness analysis, explicit self-intersection test, physical printing, or physical fit test was completed. One connected watertight mesh is necessary, not sufficient, for these other checks. The direct clone failed due to unavailable network/DNS; repository source was read via connected GitHub. No subagent review was available.
+- This is an isolated candidate package and does not change Trenchworks application code, protected branches, magnet sockets, geometry constants, or the owner's installation.
+- Art review: sandbag wrinkles and wall breakage, asymmetric arrangement, distinct industrial silhouettes and layered occupation vignettes are strengths. Surface wear on metal/stone remains restrained; base texture is shallow; the shrine needs additional masonry joints and chipped tracery before a premium art claim. Several reliefs may disappear with 0.4 mm line widths. Further mesh complexity reduction without visual loss is desirable before a built-in palette. The pack is a first wave, below the requested 30–50 initial target.
+
+## Eva integration handoff
+AGENTS.md and profile.ts on main, PRs #7/#12/#16/#27/#32, the #32 branch importer, placement rules, and the Project Orchestration Register were inspected. The register identifies Grimforge Wave 3 as a separately delivered private preview; its exact asset geometry was not available, so verify visual overlap before merging. Distinct from existing cable reel, cairn, louver box, kiln stack and orchard skid. Existing importer limits 24 MiB and 180,000 faces; use stock dimensions, per-asset zone, -Z. Keep as optional import samples initially. Prefer lazy file loading over inlining these relatively large files into Vite. Do not alter shared ImportPanel without coordination.
+
+Integration acceptance: verify each import with actual Manifold WASM; preserve one-shell validation; test stock scale and auto/manual placement, 90° rotation, collision/keep-out, save/reopen, separate STL export, fused guard, hybrid locator/recess geometry; run tests/build with locked pnpm. Slicer-test both nozzle profiles and record actual layer screenshots and support settings. Prioritize `sl-stump-04` and `sl-stove-04` as low-complexity test candidates, then parapet, revetment and dugout. High-detail assets are natural hybrid candidates but hybrid compatibility remains unconfirmed. Add thumbnails, searchable category tags, nozzle badges and explicit workflow warnings only after results.
+
+No third-party meshes, textures, logos or copyrighted commercial assets were incorporated. Original procedural source and geometry are provided for the owner to integrate, modify and reproduce as part of Trenchworks. No third-party asset license is required; project license terms remain the owner's decision. See `REFERENCES.md`.
