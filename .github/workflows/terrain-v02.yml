@@ -1,0 +1,66 @@
+name: Trenchworks v0.2 candidate
+on:
+  push:
+    branches: ['release/terrain-designer-v0.2']
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: terrain-v02-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  build:
+    if: github.ref == 'refs/heads/release/terrain-designer-v0.2'
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 10
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: pnpm
+      - run: python -m pip install -r examples/siege-lines/source/requirements.txt
+      - run: sudo apt-get update && sudo apt-get install -y xvfb libgl1 libegl1
+      - run: xvfb-run -a python scripts/prepare-siege-lines.py
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm test
+      - run: pnpm build
+      - uses: actions/upload-artifact@v4
+        with:
+          name: trenchworks-v02-build-unqualified
+          path: dist/
+      - uses: actions/upload-artifact@v4
+        with:
+          name: siege-lines-generated-assets
+          path: src/assets/siege-lines/
+      - run: |
+          npm install --prefix /tmp/trenchworks-browser playwright
+          /tmp/trenchworks-browser/node_modules/.bin/playwright install --with-deps chromium
+      - name: Production browser tests
+        env:
+          PLAYWRIGHT_MODULE: /tmp/trenchworks-browser/node_modules/playwright/index.mjs
+          TRENCHWORKS_URL: http://127.0.0.1:4198/
+          FRONTIER_SCREENSHOT: frontier.png
+          SIEGE_SCREENSHOT: siege.png
+        run: |
+          pnpm exec vite preview --host 127.0.0.1 --port 4198 > /tmp/vite.log 2>&1 &
+          trap 'cat /tmp/vite.log' EXIT
+          for i in $(seq 1 30); do curl -fsS "$TRENCHWORKS_URL" >/dev/null && break; sleep 1; done
+          node --import tsx tests/tileShapesCross.browser.mjs "$TRENCHWORKS_URL"
+          node --import tsx tests/visual/scenic-palette.mjs "$TRENCHWORKS_URL"
+          node --import tsx tests/visual/siege-lines-catalog.mjs "$TRENCHWORKS_URL"
+          node --import tsx tests/battlefield-frontier-browser.mjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: v02-browser-evidence
+          path: |
+            siege.png
+            frontier.png
+          if-no-files-found: ignore
