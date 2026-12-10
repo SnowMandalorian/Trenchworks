@@ -1,0 +1,18 @@
+<!DOCTYPE html><html lang="en"><meta charset="utf-8"><title>Weathering relief swatch</title>
+<style>body{font:16px system-ui;color:#ede7d5;background:#211f1b;max-width:42rem;margin:2rem auto}canvas{width:min(96%,32rem);display:block;margin:1rem 0}input{vertical-align:middle}</style>
+<h1>Weathering relief swatch</h1><p>Raked light reveals the grooves, scoops and rounded fragments. The flat rectangle is a protected prop seat.</p>
+<label>Seed <input id="seed" value="55" type="number" step="1"></label>
+<label>Wear <input id="wear" value="1" min="0" max="1" step=".01" type="range"></label>
+<canvas width="240" height="240" aria-label="Terrain height field shaded from the upper left"></canvas>
+<p>Prototype only. No changes to project data or STL output.</p>
+<script type="module">
+import {createWeathering} from './index.ts'
+const canvas=document.querySelector('canvas'),ctx=canvas.getContext('2d'),seed=document.querySelector('#seed'),wear=document.querySelector('#wear');
+function draw(){const f=createWeathering({seed:Math.trunc(Number(seed.value)||0),wear:Number(wear.value),halfTileMm:60,surfaceZMm:4,nozzle:'0.4mm',seats:[{x0:-22,x1:-8,y0:2,y1:17}]});
+const img=ctx.createImageData(240,240);
+for(let j=0;j<240;j++)for(let i=0;i<240;i++){
+const x=(i+.5)/2-60,y=60-(j+.5)/2,h=f(x,y),dx=(f(x+.5,y)-h)*2,dy=(f(x,y+.5)-h)*2,k=1+.95*(dx-dy)+.13*h,n=(j*240+i)*4;
+img.data.set([151*k,122*k,87*k,255],n)}
+ctx.putImageData(img,0,0)}
+document.addEventListener('input',draw);draw()
+</script></html>
