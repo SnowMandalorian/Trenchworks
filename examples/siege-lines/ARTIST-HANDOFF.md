@@ -1,6 +1,6 @@
 # Siege Lines — Wave 01 (asset candidate handoff)
 
-Owner-requested original trench scenery, 28–32 mm. A downloadable archive delivered in the assignment conversation contains 16 distinct designs, 20 STLs, 20 actual mesh renders, 2 illustrative tile layouts, source/generate.py, source/render.py, source/verify.py, requirements.txt, manifest.json and references. This branch records the handoff; the binaries and generator are currently in the separate archive rather than in GitHub.
+Owner-requested original trench scenery, 28–32 mm. A downloadable archive delivered in the assignment conversation contains 16 distinct designs, 20 STLs, 20 actual mesh renders, 2 illustrative tile layouts, source/generate.py, source/render.py, source/verify.py, requirements.txt, manifest.json and references. This branch now contains the original geometry generator, delivered manifest, verification script, pinned Python dependencies and handoff. The large STL binaries, rendering script, contact sheet, and tile images remain in the separate owner archive.
 
 Assets: Sapper's Parapet, The Breach, Last Stand Corner, Splintered Revetment, Broken Duckboards, Sapper's Dugout Portal, Quartermaster's Cache, Empty Bedroll Station, Sump Pump No. 4, Pressure Manifold, Shattered Ash, Shellfall Rubble, Silent Telephone Post, Bent Iron Repair Wall, Memorial of the Fallen, Cold Field Stove. Four 0.2-mm-oriented variants (parapet, revetment, duckboards, portal) adapt geometry detail rather than scaling. All original; no third-party meshes.
 
@@ -16,4 +16,4 @@ Integration:
 - Test Shattered Ash and Cold Field Stove first, then parapet, timber and portal. The two layouts are actual asset meshes on simplified tile proxies with rectangular fit checks; not loadable project files or production tile exports.
 - Next artistic improvements: masonry joints and chipped tracery, thinner but printable detail, more distinctive metal wear, stronger occupation storytelling, reduced mesh complexity with verified topology.
 
-No application code or installed build changed. Draft handoff only; Eva owns integration. The full pack is delivered separately in the owner conversation.
+No application code or installed build changed. Draft source and handoff only; Eva owns integration. The full pack is delivered separately in the owner conversation.
