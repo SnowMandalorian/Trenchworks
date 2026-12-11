@@ -8,7 +8,7 @@ try {
  const errors=[]
  page.on('pageerror',e=>errors.push(String(e)))
  await page.goto(process.argv[2])
- await page.getByText(/Siege Lines collection · 20 mesh variants/).click()
+ await page.getByText(/Siege Lines collection · 22 mesh variants/).click()
  await page.getByLabel('Search Siege Lines').fill('Cold Field Stove')
  const sample=page.getByRole('button',{name:/Cold Field Stove.*nozzle/})
  await sample.waitFor()
@@ -19,7 +19,7 @@ try {
  assert.ok(Math.abs(Number(await page.getByLabel('Longest dimension (mm)').inputValue())-22.42)<0.2)
  await page.getByRole('button',{name:'Add to library',exact:true}).click()
  await page.getByRole('status').filter({hasText:'Cold Field Stove added'}).waitFor()
- await page.getByText(/Siege Lines collection · 20 mesh variants/).click()
+ await page.getByText(/Siege Lines collection · 22 mesh variants/).click()
  const card=page.getByRole('button',{name:/^Cold Field Stove/})
  if(await card.getAttribute('aria-pressed')!=='true')await card.click()
  await page.getByRole('button',{name:'Auto-place part'}).click()
