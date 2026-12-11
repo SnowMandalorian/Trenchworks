@@ -1,0 +1,8 @@
+.tw-plate-view figure {margin:.5rem 0}
+.tw-plate-view svg {display:block;width:min(100%,17rem);height:auto}
+.tw-plate-view svg text {fill:currentColor;font-size:11px}
+.tw-plate-bed {fill:#899ba21a;stroke:currentColor;stroke-width:2}
+.tw-plate-model {fill:#2f9f9238;stroke:#29786b;stroke-width:2;stroke-dasharray:6 4}
+.tw-plate-model.oversized {fill:#cf8d2044;stroke:#945400}
+.tw-plate-view figcaption {font-size:.875em}
+.tw-plate-view select {max-width:100%}
