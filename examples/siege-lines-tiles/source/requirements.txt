@@ -3,3 +3,4 @@ trimesh==4.11.1
 shapely==2.1.2
 vtk==9.6.2
 Pillow==12.3.0
+scipy==1.16.3
