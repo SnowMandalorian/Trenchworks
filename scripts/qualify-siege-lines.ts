@@ -23,9 +23,10 @@ type Stage={status:'pass'|'fail'|'blocked',detail?:unknown}
 function stage(f:()=>unknown):Stage {try{return {status:'pass',detail:f()}}catch(e){return {status:'fail',detail:String(e)}}}
 const blocked:Stage={status:'blocked',detail:'Prerequisite failed'}
 const save=(name:string,b:ArrayBuffer)=>{writeFileSync(join(out,name),new Uint8Array(b));return {triangles:verifyStl(b),sha256:hash(new Uint8Array(b))}}
-if(mode==='scenic'){
- const root='src/assets/siege-lines', catalog=JSON.parse(readFileSync(join(root,'catalog.json'),'utf8'))
- assert.equal(catalog.length,20);assert.equal(new Set(catalog.map((c:any)=>c.id)).size,20)
+if(mode==='scenic'||mode==='corrections'){
+ const expected=mode==='corrections'?2:20
+ const root=mode==='corrections'?'examples/siege-lines-corrections/generated':'src/assets/siege-lines', catalog=JSON.parse(readFileSync(join(root,'catalog.json'),'utf8'))
+ assert.equal(catalog.length,expected);assert.equal(new Set(catalog.map((c:any)=>c.id)).size,expected)
  const records:any[]=[]
  for(const c of catalog){
   const rec:any={id:c.id,nozzle:c.nozzle,stockMm:c.mm,zones:c.zones,import:blocked,placement:blocked,persistence:blocked,fused:blocked,hybrid:blocked,standalone:blocked}
@@ -73,7 +74,7 @@ if(mode==='scenic'){
   }catch(e){rec.error=String(e)}
   finally{writeFileSync(join(out,'results.json'),JSON.stringify(records,null,2));console.log(JSON.stringify(rec))}
  }
- assert.equal(records.length,20)
+ assert.equal(records.length,expected)
  const stages=['import','placement','persistence','fused','hybrid','standalone']
  const summary=Object.fromEntries(stages.map(s=>[s,Object.fromEntries(['pass','fail','blocked'].map(k=>[k,records.filter(r=>r[s].status===k).length]))]))
  writeFileSync(join(out,'summary.json'),JSON.stringify(summary,null,2));console.log(summary)
@@ -87,4 +88,4 @@ if(mode==='scenic'){
  save('reference-straight.stl',binaryStl(buildTile(api,base)))
  save('reference-corner-90.stl',binaryStl(buildTile(api,{...base,shape:'90° Corner',turn:1})))
  if(rows.some(r=>r.productionValidator.status!=='pass'))process.exitCode=1
-}else throw Error('Choose scenic or tiles')
+}else throw Error('Choose scenic, corrections or tiles')
