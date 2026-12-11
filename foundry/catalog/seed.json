@@ -1,0 +1,327 @@
+{
+  "schemaVersion": 1,
+  "checkedOn": "2026-12-11",
+  "purpose": "Personal local library; listing evidence only. Open-priced, indexed and reported items require confirmation. Counts describe listings or advertised files, not qualified meshes. No third-party binaries stored here.",
+  "entries": [
+    {
+      "id": "udo-seamless",
+      "title": "Trench Terrain – Seamless",
+      "sourceUrl": "https://cults3d.com/en/3d-model/game/trench-terrain-seamless",
+      "category": "trench-system",
+      "availability": "open-priced",
+      "creator": "Udos3DWorld",
+      "notes": "Priority A; basic, area and separated archives; prefer latest version.",
+      "status": "discovered",
+      "meshVerified": false,
+      "downloaded": false
+    },
+    {
+      "id": "udo-fortified",
+      "title": "Fortified Sandbag Position",
+      "sourceUrl": "https://cults3d.com/en/3d-model/game/trench-terrain-fortified-sandbag-position-openlock-seamless-28-32mm",
+      "category": "fortifications",
+      "availability": "free-or-open-priced",
+      "creator": "Udos3DWorld",
+      "notes": "Four variants; matching seamless system.",
+      "status": "discovered",
+      "meshVerified": false,
+      "downloaded": false
+    },
+    {
+      "id": "cikki-trench",
+      "title": "Sci-Fi Modular Trench System",
+      "sourceUrl": "https://cults3d.com/en/3d-model/architecture/sci-fi-modular-trench-system",
+      "category": "trench-system",
+      "availability": "free",
+      "creator": "Cikkirock",
+      "notes": "8 STL files; native dimensions differ from Trenchworks.",
+      "status": "discovered",
+      "meshVerified": false,
+      "downloaded": false
+    },
+    {
+      "id": "dj-trench",
+      "title": "Trench System",
+      "sourceUrl": "https://cults3d.com/en/3d-model/game/trench-system-djandersoncfc",
+      "category": "trench-system",
+      "availability": "free",
+      "creator": null,
+      "notes": "15 STL files.",
+      "status": "discovered",
+      "meshVerified": false,
+      "downloaded": false
+    },
+    {
+      "id": "prototype-trench",
+      "title": "Prototype Modular Trenches 30mm",
+      "sourceUrl": "https://cults3d.com/en/3d-model/game/prototype-modular-trenches-30mm",
+      "category": "trench-system",
+      "availability": "free",
+      "creator": null,
+      "notes": "10 STL files; prototype, verify quality.",
+      "status": "discovered",
+      "meshVerified": false,
+      "downloaded": false
+    },
+    {
+      "id": "imperial-line",
+      "title": "Imperial Defence Line Demo",
+      "sourceUrl": "https://cults3d.com/en/3d-model/game/imperial-defence-line-demo",
+      "category": "fortifications",
+      "availability": "free",
+      "creator": null,
+      "notes": "12 STL files.",
+      "status": "discovered",
+      "meshVerified": false,
+      "downloaded": false
+    },
+    {
+      "id": "religious-bunker",
+      "title": "Religious Bunker",
+      "sourceUrl": "https://cults3d.com/en/3d-model/game/religious-bunker",
+      "category": "fortifications",
+      "availability": "free",
+      "creator": null,
+      "notes": "4 STL files; two-piece design.",
+      "status": "discovered",
+      "meshVerified": false,
+      "downloaded": false
+    },
+    {
+      "id": "gothic-emplacements",
+      "title": "SciFi Gothic Emplacements",
+      "sourceUrl": "https://cults3d.com/en/3d-model/game/scifi-gothic-emplacements",
+      "category": "fortifications",
+      "availability": "free-or-open-priced",
+      "creator": "Udos3DWorld",
+      "notes": "Sandbags and ruins; inspect individual files.",
+      "status": "discovered",
+      "meshVerified": false,
+      "downloaded": false
+    },
+    {
+      "id": "bone-sandbags",
+      "title": "Trench Sandbags",
+      "sourceUrl": "https://cults3d.com/en/3d-model/game/trench-sandbags",
+      "category": "scatter",
+      "availability": "free",
+      "creator": "WorldofBloodgods",
+      "notes": "4 STL files; bone-filled bags; select unsupported version.",
+      "status": "discovered",
+      "meshVerified": false,
+      "downloaded": false
+    },
+    {
+      "id": "keep-sandbags",
+      "title": "Sandbags",
+      "sourceUrl": "https://cults3d.com/en/3d-model/game/sandbags-keep-design",
+      "category": "scatter",
+      "availability": "free",
+      "creator": null,
+      "notes": "4 STL files.",
+      "status": "discovered",
+      "meshVerified": false,
+      "downloaded": false
+    },
+    {
+      "id": "body-sandbags",
+      "title": "Body Sandbags, Bodybags, Barricades",
+      "sourceUrl": "https://cults3d.com/en/3d-model/game/body-sandbags-bodybags-barricades",
+      "category": "scatter",
+      "availability": "free",
+      "creator": null,
+      "notes": "Horror scatter; archive contents need review.",
+      "status": "discovered",
+      "meshVerified": false,
+      "downloaded": false
+    },
+    {
+      "id": "legend-shrine",
+      "title": "Forsaken Trench Crusades Shrine",
+      "sourceUrl": "https://cults3d.com/en/3d-model/game/legendgames-trench-crusade-shrine-free",
+      "category": "gothic",
+      "availability": "open-priced",
+      "creator": "LegendGames",
+      "notes": "Shrine focal point.",
+      "status": "discovered",
+      "meshVerified": false,
+      "downloaded": false
+    },
+    {
+      "id": "legend-shrine-round",
+      "title": "40mm Round Forsaken Trench Shrine",
+      "sourceUrl": "https://cults3d.com/en/3d-model/game/40mm-round-forsaken-trench-shrine-free-legendgames",
+      "category": "gothic",
+      "availability": "open-priced",
+      "creator": "LegendGames",
+      "notes": "Potential variant of shrine; check duplicates and base removal.",
+      "status": "discovered",
+      "meshVerified": false,
+      "downloaded": false
+    },
+    {
+      "id": "dropzone-pack3",
+      "title": "Dropzone Manufactorum Free Terrain Pack 3",
+      "sourceUrl": "https://cults3d.com/en/3d-model/game/dropzone-manufactorum-free-terrain-pack-3",
+      "category": "mixed-scenery",
+      "availability": "free",
+      "creator": null,
+      "notes": "Stone archway and sandbag emplacement.",
+      "status": "discovered",
+      "meshVerified": false,
+      "downloaded": false
+    },
+    {
+      "id": "udo-bases",
+      "title": "Trench Bases",
+      "sourceUrl": "https://www.printables.com/model/1151930-trench-bases",
+      "category": "surface-detail",
+      "availability": "free",
+      "creator": "Udos3DWorld",
+      "notes": "Sample selection; full collection linked by author.",
+      "status": "discovered",
+      "meshVerified": false,
+      "downloaded": false
+    },
+    {
+      "id": "terrain4print-ruin",
+      "title": "Gothic Sci-Fi Ruin",
+      "sourceUrl": "https://www.printables.com/model/176242-gothic-sci-fi-ruin",
+      "category": "gothic",
+      "availability": "free",
+      "creator": "Terrain4Print",
+      "notes": "Ruin silhouette and wall extraction.",
+      "status": "discovered",
+      "meshVerified": false,
+      "downloaded": false
+    },
+    {
+      "id": "nygaard-supplies",
+      "title": "Barrel and Crate (Terrain)",
+      "sourceUrl": "https://www.printables.com/model/853234-barrel-and-crate-terrain",
+      "category": "logistics",
+      "availability": "free",
+      "creator": "Nygaard Design",
+      "notes": "Supply scatter.",
+      "status": "discovered",
+      "meshVerified": false,
+      "downloaded": false
+    },
+    {
+      "id": "vogman-gate",
+      "title": "Modular Medieval Castle Gatehouse",
+      "sourceUrl": "https://www.printables.com/model/1119797-modular-medieval-castle-gatehouse-28mm-wargaming-t",
+      "category": "gothic",
+      "availability": "free",
+      "creator": "VogMan",
+      "notes": "Free sample; potentially useful wall components.",
+      "status": "discovered",
+      "meshVerified": false,
+      "downloaded": false
+    },
+    {
+      "id": "vinish-terrain",
+      "title": "Free Tabletop Terrain",
+      "sourceUrl": "https://vinish.dev/free-3d-models/tabletop-terrain",
+      "category": "mixed-scenery",
+      "availability": "free",
+      "creator": "Vinish.Dev",
+      "notes": "12 models; no login advertised. Trial first, evaluate artistic quality.",
+      "status": "discovered",
+      "meshVerified": false,
+      "downloaded": false
+    },
+    {
+      "id": "cmm-markers",
+      "title": "Cross / grave marker terrain",
+      "sourceUrl": "https://customminiaturemaker.co.uk/pages/free-files",
+      "category": "gothic",
+      "availability": "free-reported",
+      "creator": "Custom Miniature Maker",
+      "notes": "18-piece pack announced by creator; confirm current availability and exact download.",
+      "status": "discovered",
+      "meshVerified": false,
+      "downloaded": false
+    },
+    {
+      "id": "makers-anvil",
+      "title": "Wargame Terrain Trenches",
+      "sourceUrl": "https://3dfinder.io/model/makerworld/2646972-wargame-terrain-trenches?lang=en",
+      "category": "trench-system",
+      "availability": "free-indexed",
+      "creator": "MakersAnvil",
+      "notes": "Third-party index; verify original MakerWorld listing and formats.",
+      "status": "discovered",
+      "meshVerified": false,
+      "downloaded": false
+    },
+    {
+      "id": "hexbrick-base",
+      "title": "32mm trench base and topper",
+      "sourceUrl": "https://api.thinger.rocks/3dmodel/37589-free-32mm-base-and-topper-trench-crusade-trenches",
+      "category": "surface-detail",
+      "availability": "free-indexed",
+      "creator": "HexBrick",
+      "notes": "Third-party index; verify original listing.",
+      "status": "discovered",
+      "meshVerified": false,
+      "downloaded": false
+    },
+    {
+      "id": "terrain4print-hills",
+      "title": "Modular Gaming Hills",
+      "sourceUrl": "https://www.printables.com/model/176260-modular-gaming-hills",
+      "category": "natural",
+      "availability": "free",
+      "creator": "Terrain4Print",
+      "notes": "Optional slopes and natural scenery.",
+      "status": "discovered",
+      "meshVerified": false,
+      "downloaded": false
+    },
+    {
+      "id": "udo-objectives",
+      "title": "Fantasy Objective Markers",
+      "sourceUrl": "https://www.printables.com/model/1558845-fantasy-objective-markers",
+      "category": "scatter",
+      "availability": "free",
+      "creator": "Udos3DWorld",
+      "notes": "Optional decoration; filter irrelevant models.",
+      "status": "discovered",
+      "meshVerified": false,
+      "downloaded": false
+    }
+  ],
+  "discoveryFeeds": [
+    {
+      "name": "Trench Crusade: Terrain and Tools",
+      "url": "https://cults3d.com/en/design-collections/SkeleMans/trench-crusade-terrain-and-tools",
+      "reportedListings": 318
+    },
+    {
+      "name": "Trench Crusade (Fimbultyr)",
+      "url": "https://cults3d.com/en/design-collections/Fimbultyr/trench-crusade",
+      "reportedListings": 102
+    },
+    {
+      "name": "Trench Crusade (kyledean2)",
+      "url": "https://cults3d.com/en/design-collections/kyledean2/trench-crusade",
+      "reportedListings": 50
+    },
+    {
+      "name": "Trench Crusade Terrain (krimdar)",
+      "url": "https://cults3d.com/en/design-collections/krimdar/trench-crusade-terrain",
+      "reportedListings": 62
+    },
+    {
+      "name": "Graveyards and burial sites",
+      "url": "https://cults3d.com/en/design-collections/Scavvon/terrain-graveyards-burial-sites",
+      "reportedListings": 19
+    },
+    {
+      "name": "Printables trench tag",
+      "url": "https://www.printables.com/tag/trench",
+      "reportedListings": null
+    }
+  ]
+}
