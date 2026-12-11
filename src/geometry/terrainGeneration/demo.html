@@ -1,0 +1,28 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Scenic tile generator</title><style>body{background:#282622;color:#fff5de;font:16px system-ui;max-width:40rem;margin:2rem auto;padding:0 1rem}label{display:block;margin:.5em 0}canvas{width:min(100%,23rem);background:#544a3b}button{padding:.6em}input{vertical-align:middle}</style>
+<h1>Scenic tile generator</h1><p>Generate a layout, then open the downloaded project in Trenchworks to edit or export it.</p>
+<label>Preset <select id="preset"><option value="grimdark-industrial">Grimdark Industrial</option><option value="forgotten-battlefield">Forgotten Battlefield</option></select></label>
+<label>Seed <input id="seed" type="number" min="0" max="4294967295" step="1"></label>
+<label>Wear <input id="wear" type="range" min="0" max="1" step=".01"></label>
+<label>Scenery density <input id="density" type="range" min="0" max="1" step=".01"></label>
+<canvas width="360" height="360" aria-label="Top-down schematic of generated tile"></canvas>
+<p id="summary"></p><button id="download">Download editable project</button>
+<p>Seed, wear, density and preset are remembered in this browser when storage is available. The project saves the actual tile and placements. Schematic colors distinguish props, not printed materials.</p>
+<script type="module">
+import {generateScenicTile,normalizeScenicRecipe} from './index.ts'
+import {serializeProject} from '../../editor/projectFile.ts'
+import {footprint} from '../../editor/placement.ts'
+const $=s=>document.getElementById(s), fields=['preset','seed','wear','density'], key='trenchworks.scenicRecipe.v1'
+let initial={};try{initial=JSON.parse(localStorage.getItem(key)||'{}')||{}}catch{}
+const recipe=normalizeScenicRecipe(initial);for(const field of fields)$(field).value=recipe[field]
+const ctx=document.querySelector('canvas').getContext('2d');let tile
+function render(){const r=normalizeScenicRecipe(Object.fromEntries(fields.map(k=>[k,k==='preset'?$(k).value:Number($(k).value)])))
+  try{localStorage.setItem(key,JSON.stringify(r))}catch{}
+  tile=generateScenicTile(r);ctx.fillStyle=r.preset==='grimdark-industrial'?'#79746b':'#887869';ctx.fillRect(0,0,360,360)
+  ctx.fillStyle='#493f38';ctx.fillRect(0,(60-29)*3,360,58*3)
+  const colors={boards:'#cfaf78',sandbags:'#b1ac7d',picket:'#cfc9b9',crates:'#a76b49'}
+  for(const p of tile.props){const r=footprint(p,p.kind);ctx.fillStyle=colors[p.kind];ctx.fillRect((60+r.x0)*3,(60-r.y1)*3,(r.x1-r.x0)*3,(r.y1-r.y0)*3)}
+  $('summary').textContent=tile.wallStyle+' · '+tile.props.length+' editable props · wear '+r.wear.toFixed(2)}
+document.addEventListener('input',render);render()
+$('download').onclick=()=>{const blob=new Blob([serializeProject({tile,assets:[]})],{type:'application/json'}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='scenic-'+tile.seed+'.trenchworks.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000)}
+</script></html>
