@@ -1,0 +1,933 @@
+[
+  {
+    "id": "sl-parapet",
+    "name": "Sapper\u2019s Parapet",
+    "category": "defense",
+    "tags": [
+      "siege-lines",
+      "28-32mm",
+      "defense"
+    ],
+    "placement_candidates": [
+      "BERM_TOP"
+    ],
+    "seed": 11,
+    "source": "source/generate.py",
+    "orientation": "flat underside at Z=0",
+    "provenance": "Original procedural geometry; no third-party mesh",
+    "profiles": [
+      {
+        "file": "stl/sl-parapet-04.stl",
+        "nozzle_mm": 0.4,
+        "geometry_grid_mm": 0.22,
+        "sha256": "899ee06c019f9e460699f9ea1a5aec04632929e481e17e367e06a69fe31a05fc",
+        "validation": {
+          "watertight": true,
+          "consistent_winding": true,
+          "positive_volume": true,
+          "components": 1,
+          "degenerate_triangles": 0,
+          "triangles": 114060,
+          "volume_mm3": 2900.44,
+          "dimensions_mm": [
+            43.08,
+            15.49,
+            12.01
+          ],
+          "bottom_z_mm": 0.0,
+          "steep_downward_area_mm2": 57.03,
+          "steep_downward_faces": 3508
+        },
+        "import_longest_dimension_mm": 43.08,
+        "size_bytes": 5703084
+      },
+      {
+        "file": "stl/sl-parapet-02.stl",
+        "nozzle_mm": 0.2,
+        "geometry_grid_mm": 0.2,
+        "sha256": "b6a21353905d0e07cd85980eddc76a56add733660790ab9fe18b81e119b14a84",
+        "validation": {
+          "watertight": true,
+          "consistent_winding": true,
+          "positive_volume": true,
+          "components": 1,
+          "degenerate_triangles": 0,
+          "triangles": 139072,
+          "volume_mm3": 2902.04,
+          "dimensions_mm": [
+            43.08,
+            15.46,
+            12.04
+          ],
+          "bottom_z_mm": 0.0,
+          "steep_downward_area_mm2": 60.98,
+          "steep_downward_faces": 4602
+        },
+        "import_longest_dimension_mm": 43.08,
+        "size_bytes": 6953684
+      }
+    ],
+    "compatibility": {
+      "standalone": "mesh checks passed; slicing pending",
+      "trenchworks_import": "candidate; actual WASM import not run",
+      "fused": "unverified; steep downward faces detected",
+      "hybrid": "candidate; actual export not run"
+    },
+    "support": "Review slicer preview; no blanket support-free claim. Duckboards have underside bridges; pipework and portal may need localized supports."
+  },
+  {
+    "id": "sl-breach",
+    "name": "The Breach",
+    "category": "defense",
+    "tags": [
+      "siege-lines",
+      "28-32mm",
+      "defense"
+    ],
+    "placement_candidates": [
+      "BERM_TOP",
+      "TRENCH_FLOOR"
+    ],
+    "seed": 12,
+    "source": "source/generate.py",
+    "orientation": "flat underside at Z=0",
+    "provenance": "Original procedural geometry; no third-party mesh",
+    "profiles": [
+      {
+        "file": "stl/sl-breach-04.stl",
+        "nozzle_mm": 0.4,
+        "geometry_grid_mm": 0.22,
+        "sha256": "c3517dc8096b2d946c55b726de6c57430fc64c25b81fca6daac0d8efd63da2a4",
+        "validation": {
+          "watertight": true,
+          "consistent_winding": true,
+          "positive_volume": true,
+          "components": 1,
+          "degenerate_triangles": 0,
+          "triangles": 118180,
+          "volume_mm3": 2672.25,
+          "dimensions_mm": [
+            39.59,
+            21.36,
+            11.37
+          ],
+          "bottom_z_mm": 0.0,
+          "steep_downward_area_mm2": 41.74,
+          "steep_downward_faces": 2597
+        },
+        "import_longest_dimension_mm": 39.59,
+        "size_bytes": 5909084
+      }
+    ],
+    "compatibility": {
+      "standalone": "mesh checks passed; slicing pending",
+      "trenchworks_import": "candidate; actual WASM import not run",
+      "fused": "unverified; steep downward faces detected",
+      "hybrid": "candidate; actual export not run"
+    },
+    "support": "Review slicer preview; no blanket support-free claim. Duckboards have underside bridges; pipework and portal may need localized supports."
+  },
+  {
+    "id": "sl-corner",
+    "name": "Last Stand Corner",
+    "category": "defense",
+    "tags": [
+      "siege-lines",
+      "28-32mm",
+      "defense"
+    ],
+    "placement_candidates": [
+      "TRENCH_FLOOR"
+    ],
+    "seed": 13,
+    "source": "source/generate.py",
+    "orientation": "flat underside at Z=0",
+    "provenance": "Original procedural geometry; no third-party mesh",
+    "profiles": [
+      {
+        "file": "stl/sl-corner-04.stl",
+        "nozzle_mm": 0.4,
+        "geometry_grid_mm": 0.22,
+        "sha256": "12b88242b2afc5e6573232b8bce90533d2f0c5d59304075322d9844875a5cc78",
+        "validation": {
+          "watertight": true,
+          "consistent_winding": true,
+          "positive_volume": true,
+          "components": 1,
+          "degenerate_triangles": 0,
+          "triangles": 142340,
+          "volume_mm3": 3225.73,
+          "dimensions_mm": [
+            29.25,
+            29.34,
+            11.44
+          ],
+          "bottom_z_mm": 0.0,
+          "steep_downward_area_mm2": 55.13,
+          "steep_downward_faces": 3530
+        },
+        "import_longest_dimension_mm": 29.34,
+        "size_bytes": 7117084
+      }
+    ],
+    "compatibility": {
+      "standalone": "mesh checks passed; slicing pending",
+      "trenchworks_import": "candidate; actual WASM import not run",
+      "fused": "unverified; steep downward faces detected",
+      "hybrid": "candidate; actual export not run"
+    },
+    "support": "Review slicer preview; no blanket support-free claim. Duckboards have underside bridges; pipework and portal may need localized supports."
+  },
+  {
+    "id": "sl-revetment",
+    "name": "Splintered Revetment",
+    "category": "construction",
+    "tags": [
+      "siege-lines",
+      "28-32mm",
+      "construction"
+    ],
+    "placement_candidates": [
+      "BERM_TOP",
+      "TRENCH_FLOOR"
+    ],
+    "seed": 14,
+    "source": "source/generate.py",
+    "orientation": "flat underside at Z=0",
+    "provenance": "Original procedural geometry; no third-party mesh",
+    "profiles": [
+      {
+        "file": "stl/sl-revetment-04.stl",
+        "nozzle_mm": 0.4,
+        "geometry_grid_mm": 0.22,
+        "sha256": "a24d98cc84bf07a958ec86977d21acf9ead39babb60f253053a0c7cb8eaabe4e",
+        "validation": {
+          "watertight": true,
+          "consistent_winding": true,
+          "positive_volume": true,
+          "components": 1,
+          "degenerate_triangles": 0,
+          "triangles": 87356,
+          "volume_mm3": 2164.37,
+          "dimensions_mm": [
+            32.43,
+            9.34,
+            17.09
+          ],
+          "bottom_z_mm": 0.0,
+          "steep_downward_area_mm2": 51.63,
+          "steep_downward_faces": 2715
+        },
+        "import_longest_dimension_mm": 32.43,
+        "size_bytes": 4367884
+      },
+      {
+        "file": "stl/sl-revetment-02.stl",
+        "nozzle_mm": 0.2,
+        "geometry_grid_mm": 0.2,
+        "sha256": "d6c562d7c8292ba14f75c1bb4cfab742d37c07193402f5d3940937743e25581c",
+        "validation": {
+          "watertight": true,
+          "consistent_winding": true,
+          "positive_volume": true,
+          "components": 1,
+          "degenerate_triangles": 0,
+          "triangles": 108412,
+          "volume_mm3": 2148.49,
+          "dimensions_mm": [
+            32.47,
+            9.34,
+            17.09
+          ],
+          "bottom_z_mm": 0.0,
+          "steep_downward_area_mm2": 46.56,
+          "steep_downward_faces": 3177
+        },
+        "import_longest_dimension_mm": 32.47,
+        "size_bytes": 5420684
+      }
+    ],
+    "compatibility": {
+      "standalone": "mesh checks passed; slicing pending",
+      "trenchworks_import": "candidate; actual WASM import not run",
+      "fused": "unverified; steep downward faces detected",
+      "hybrid": "candidate; actual export not run"
+    },
+    "support": "Review slicer preview; no blanket support-free claim. Duckboards have underside bridges; pipework and portal may need localized supports."
+  },
+  {
+    "id": "sl-duckboards",
+    "name": "Broken Duckboards",
+    "category": "construction",
+    "tags": [
+      "siege-lines",
+      "28-32mm",
+      "construction"
+    ],
+    "placement_candidates": [
+      "TRENCH_FLOOR"
+    ],
+    "seed": 15,
+    "source": "source/generate.py",
+    "orientation": "flat underside at Z=0",
+    "provenance": "Original procedural geometry; no third-party mesh",
+    "profiles": [
+      {
+        "file": "stl/sl-duckboards-04.stl",
+        "nozzle_mm": 0.4,
+        "geometry_grid_mm": 0.22,
+        "sha256": "20122b8dbf5b9ef7d9f95aafb905aee67696273b3aad2871b3fd334e46ca9af0",
+        "validation": {
+          "watertight": true,
+          "consistent_winding": true,
+          "positive_volume": true,
+          "components": 1,
+          "degenerate_triangles": 0,
+          "triangles": 70232,
+          "volume_mm3": 767.39,
+          "dimensions_mm": [
+            27.34,
+            18.24,
+            3.79
+          ],
+          "bottom_z_mm": 0.0,
+          "steep_downward_area_mm2": 201.61,
+          "steep_downward_faces": 10966
+        },
+        "import_longest_dimension_mm": 27.34,
+        "size_bytes": 3511684
+      },
+      {
+        "file": "stl/sl-duckboards-02.stl",
+        "nozzle_mm": 0.2,
+        "geometry_grid_mm": 0.2,
+        "sha256": "2b9a434894cb3b928e9c3cede8ee067ac8251cda81b28bb7d16e7d07fe240f03",
+        "validation": {
+          "watertight": true,
+          "consistent_winding": true,
+          "positive_volume": true,
+          "components": 1,
+          "degenerate_triangles": 0,
+          "triangles": 87108,
+          "volume_mm3": 754.23,
+          "dimensions_mm": [
+            27.34,
+            18.25,
+            3.79
+          ],
+          "bottom_z_mm": 0.0,
+          "steep_downward_area_mm2": 196.81,
+          "steep_downward_faces": 13436
+        },
+        "import_longest_dimension_mm": 27.34,
+        "size_bytes": 4355484
+      }
+    ],
+    "compatibility": {
+      "standalone": "mesh checks passed; slicing pending",
+      "trenchworks_import": "candidate; actual WASM import not run",
+      "fused": "unverified; steep downward faces detected",
+      "hybrid": "candidate; actual export not run"
+    },
+    "support": "Review slicer preview; no blanket support-free claim. Duckboards have underside bridges; pipework and portal may need localized supports."
+  },
+  {
+    "id": "sl-dugout",
+    "name": "Sapper\u2019s Dugout Portal",
+    "category": "construction",
+    "tags": [
+      "siege-lines",
+      "28-32mm",
+      "construction"
+    ],
+    "placement_candidates": [
+      "TRENCH_FLOOR"
+    ],
+    "seed": 16,
+    "source": "source/generate.py",
+    "orientation": "flat underside at Z=0",
+    "provenance": "Original procedural geometry; no third-party mesh",
+    "profiles": [
+      {
+        "file": "stl/sl-dugout-04.stl",
+        "nozzle_mm": 0.4,
+        "geometry_grid_mm": 0.22,
+        "sha256": "6e586429a588cb966bc5dd35110cc8d09d23416e137f574c9e1bcaa7cd0db524",
+        "validation": {
+          "watertight": true,
+          "consistent_winding": true,
+          "positive_volume": true,
+          "components": 1,
+          "degenerate_triangles": 0,
+          "triangles": 132816,
+          "volume_mm3": 5107.32,
+          "dimensions_mm": [
+            26.91,
+            15.35,
+            24.33
+          ],
+          "bottom_z_mm": 0.0,
+          "steep_downward_area_mm2": 117.83,
+          "steep_downward_faces": 6099
+        },
+        "import_longest_dimension_mm": 26.91,
+        "size_bytes": 6640884
+      },
+      {
+        "file": "stl/sl-dugout-02.stl",
+        "nozzle_mm": 0.2,
+        "geometry_grid_mm": 0.2,
+        "sha256": "8196b3693dcd0830a86cfff8cae174bd016185de9ce6ce359b346d949837dcab",
+        "validation": {
+          "watertight": true,
+          "consistent_winding": true,
+          "positive_volume": true,
+          "components": 1,
+          "degenerate_triangles": 0,
+          "triangles": 164072,
+          "volume_mm3": 5140.37,
+          "dimensions_mm": [
+            27.01,
+            15.38,
+            24.4
+          ],
+          "bottom_z_mm": 0.0,
+          "steep_downward_area_mm2": 115.68,
+          "steep_downward_faces": 7468
+        },
+        "import_longest_dimension_mm": 27.01,
+        "size_bytes": 8203684
+      }
+    ],
+    "compatibility": {
+      "standalone": "mesh checks passed; slicing pending",
+      "trenchworks_import": "candidate; actual WASM import not run",
+      "fused": "unverified; steep downward faces detected",
+      "hybrid": "candidate; actual export not run"
+    },
+    "support": "Review slicer preview; no blanket support-free claim. Duckboards have underside bridges; pipework and portal may need localized supports."
+  },
+  {
+    "id": "sl-ammo",
+    "name": "Quartermaster\u2019s Cache",
+    "category": "logistics",
+    "tags": [
+      "siege-lines",
+      "28-32mm",
+      "logistics"
+    ],
+    "placement_candidates": [
+      "TRENCH_FLOOR"
+    ],
+    "seed": 17,
+    "source": "source/generate.py",
+    "orientation": "flat underside at Z=0",
+    "provenance": "Original procedural geometry; no third-party mesh",
+    "profiles": [
+      {
+        "file": "stl/sl-ammo-04.stl",
+        "nozzle_mm": 0.4,
+        "geometry_grid_mm": 0.22,
+        "sha256": "769b352f7d7313e4ac1c0726f81b31f8e4ba14ac75db5550af68a85104bcf680",
+        "validation": {
+          "watertight": true,
+          "consistent_winding": true,
+          "positive_volume": true,
+          "components": 1,
+          "degenerate_triangles": 0,
+          "triangles": 105728,
+          "volume_mm3": 2484.93,
+          "dimensions_mm": [
+            24.35,
+            23.39,
+            14.05
+          ],
+          "bottom_z_mm": 0.0,
+          "steep_downward_area_mm2": 49.68,
+          "steep_downward_faces": 2890
+        },
+        "import_longest_dimension_mm": 24.35,
+        "size_bytes": 5286484
+      }
+    ],
+    "compatibility": {
+      "standalone": "mesh checks passed; slicing pending",
+      "trenchworks_import": "candidate; actual WASM import not run",
+      "fused": "unverified; steep downward faces detected",
+      "hybrid": "candidate; actual export not run"
+    },
+    "support": "Review slicer preview; no blanket support-free claim. Duckboards have underside bridges; pipework and portal may need localized supports."
+  },
+  {
+    "id": "sl-rest",
+    "name": "Empty Bedroll Station",
+    "category": "occupation",
+    "tags": [
+      "siege-lines",
+      "28-32mm",
+      "occupation"
+    ],
+    "placement_candidates": [
+      "TRENCH_FLOOR"
+    ],
+    "seed": 18,
+    "source": "source/generate.py",
+    "orientation": "flat underside at Z=0",
+    "provenance": "Original procedural geometry; no third-party mesh",
+    "profiles": [
+      {
+        "file": "stl/sl-rest-04.stl",
+        "nozzle_mm": 0.4,
+        "geometry_grid_mm": 0.22,
+        "sha256": "981912507e6d70ced15f48edfda1bebeefd1b153a21482a04f8da9e45807d352",
+        "validation": {
+          "watertight": true,
+          "consistent_winding": true,
+          "positive_volume": true,
+          "components": 1,
+          "degenerate_triangles": 0,
+          "triangles": 82856,
+          "volume_mm3": 1843.46,
+          "dimensions_mm": [
+            23.28,
+            21.31,
+            10.68
+          ],
+          "bottom_z_mm": 0.0,
+          "steep_downward_area_mm2": 36.4,
+          "steep_downward_faces": 2286
+        },
+        "import_longest_dimension_mm": 23.28,
+        "size_bytes": 4142884
+      }
+    ],
+    "compatibility": {
+      "standalone": "mesh checks passed; slicing pending",
+      "trenchworks_import": "candidate; actual WASM import not run",
+      "fused": "unverified; steep downward faces detected",
+      "hybrid": "candidate; actual export not run"
+    },
+    "support": "Review slicer preview; no blanket support-free claim. Duckboards have underside bridges; pipework and portal may need localized supports."
+  },
+  {
+    "id": "sl-pump",
+    "name": "Sump Pump No. 4",
+    "category": "industrial",
+    "tags": [
+      "siege-lines",
+      "28-32mm",
+      "industrial"
+    ],
+    "placement_candidates": [
+      "TRENCH_FLOOR"
+    ],
+    "seed": 19,
+    "source": "source/generate.py",
+    "orientation": "flat underside at Z=0",
+    "provenance": "Original procedural geometry; no third-party mesh",
+    "profiles": [
+      {
+        "file": "stl/sl-pump-04.stl",
+        "nozzle_mm": 0.4,
+        "geometry_grid_mm": 0.22,
+        "sha256": "2491e61d363090492cff4606e2b9e3a289f754d83ef9fca9cf78b3a46c427528",
+        "validation": {
+          "watertight": true,
+          "consistent_winding": true,
+          "positive_volume": true,
+          "components": 1,
+          "degenerate_triangles": 0,
+          "triangles": 87236,
+          "volume_mm3": 2952.41,
+          "dimensions_mm": [
+            24.38,
+            22.39,
+            17.57
+          ],
+          "bottom_z_mm": 0.0,
+          "steep_downward_area_mm2": 21.73,
+          "steep_downward_faces": 1023
+        },
+        "import_longest_dimension_mm": 24.38,
+        "size_bytes": 4361884
+      }
+    ],
+    "compatibility": {
+      "standalone": "mesh checks passed; slicing pending",
+      "trenchworks_import": "candidate; actual WASM import not run",
+      "fused": "unverified; steep downward faces detected",
+      "hybrid": "candidate; actual export not run"
+    },
+    "support": "Review slicer preview; no blanket support-free claim. Duckboards have underside bridges; pipework and portal may need localized supports."
+  },
+  {
+    "id": "sl-pipework",
+    "name": "Pressure Manifold",
+    "category": "industrial",
+    "tags": [
+      "siege-lines",
+      "28-32mm",
+      "industrial"
+    ],
+    "placement_candidates": [
+      "TRENCH_FLOOR"
+    ],
+    "seed": 20,
+    "source": "source/generate.py",
+    "orientation": "flat underside at Z=0",
+    "provenance": "Original procedural geometry; no third-party mesh",
+    "profiles": [
+      {
+        "file": "stl/sl-pipework-04.stl",
+        "nozzle_mm": 0.4,
+        "geometry_grid_mm": 0.22,
+        "sha256": "de3ee3641bc1b35f5f2b287ba3d59fe52e9f0b0acd47c6fe06e98d0e562f4ad2",
+        "validation": {
+          "watertight": true,
+          "consistent_winding": true,
+          "positive_volume": true,
+          "components": 1,
+          "degenerate_triangles": 0,
+          "triangles": 102424,
+          "volume_mm3": 2785.64,
+          "dimensions_mm": [
+            19.36,
+            24.49,
+            19.27
+          ],
+          "bottom_z_mm": 0.0,
+          "steep_downward_area_mm2": 84.73,
+          "steep_downward_faces": 4042
+        },
+        "import_longest_dimension_mm": 24.49,
+        "size_bytes": 5121284
+      }
+    ],
+    "compatibility": {
+      "standalone": "mesh checks passed; slicing pending",
+      "trenchworks_import": "candidate; actual WASM import not run",
+      "fused": "unverified; steep downward faces detected",
+      "hybrid": "candidate; actual export not run"
+    },
+    "support": "Review slicer preview; no blanket support-free claim. Duckboards have underside bridges; pipework and portal may need localized supports."
+  },
+  {
+    "id": "sl-stump",
+    "name": "Shattered Ash",
+    "category": "destruction",
+    "tags": [
+      "siege-lines",
+      "28-32mm",
+      "destruction"
+    ],
+    "placement_candidates": [
+      "BERM_TOP",
+      "TRENCH_FLOOR"
+    ],
+    "seed": 21,
+    "source": "source/generate.py",
+    "orientation": "flat underside at Z=0",
+    "provenance": "Original procedural geometry; no third-party mesh",
+    "profiles": [
+      {
+        "file": "stl/sl-stump-04.stl",
+        "nozzle_mm": 0.4,
+        "geometry_grid_mm": 0.22,
+        "sha256": "7a46594720ddf6cd52f64c2715d3b7642fa86f694a40e59062e2fe324fabc90c",
+        "validation": {
+          "watertight": true,
+          "consistent_winding": true,
+          "positive_volume": true,
+          "components": 1,
+          "degenerate_triangles": 0,
+          "triangles": 85474,
+          "volume_mm3": 1609.08,
+          "dimensions_mm": [
+            25.37,
+            23.39,
+            19.16
+          ],
+          "bottom_z_mm": 0.0,
+          "steep_downward_area_mm2": 0.15,
+          "steep_downward_faces": 14
+        },
+        "import_longest_dimension_mm": 25.37,
+        "size_bytes": 4273784
+      }
+    ],
+    "compatibility": {
+      "standalone": "mesh checks passed; slicing pending",
+      "trenchworks_import": "candidate; actual WASM import not run",
+      "fused": "unverified; steep downward faces detected",
+      "hybrid": "candidate; actual export not run"
+    },
+    "support": "Review slicer preview; no blanket support-free claim. Duckboards have underside bridges; pipework and portal may need localized supports."
+  },
+  {
+    "id": "sl-rubble",
+    "name": "Shellfall Rubble",
+    "category": "destruction",
+    "tags": [
+      "siege-lines",
+      "28-32mm",
+      "destruction"
+    ],
+    "placement_candidates": [
+      "BERM_TOP",
+      "TRENCH_FLOOR"
+    ],
+    "seed": 22,
+    "source": "source/generate.py",
+    "orientation": "flat underside at Z=0",
+    "provenance": "Original procedural geometry; no third-party mesh",
+    "profiles": [
+      {
+        "file": "stl/sl-rubble-04.stl",
+        "nozzle_mm": 0.4,
+        "geometry_grid_mm": 0.22,
+        "removed_micro_islands": 8,
+        "iso_level": -0.057,
+        "sha256": "5dc95e5d78bd642e55697d6a5939f50f78f8ab35bf525f4e4477d80de4ea6885",
+        "validation": {
+          "watertight": true,
+          "consistent_winding": true,
+          "positive_volume": true,
+          "components": 1,
+          "degenerate_triangles": 0,
+          "triangles": 85726,
+          "volume_mm3": 1743.45,
+          "dimensions_mm": [
+            29.38,
+            20.38,
+            7.41
+          ],
+          "bottom_z_mm": 0.0,
+          "steep_downward_area_mm2": 28.52,
+          "steep_downward_faces": 1756
+        },
+        "import_longest_dimension_mm": 29.38,
+        "size_bytes": 4286384
+      }
+    ],
+    "compatibility": {
+      "standalone": "mesh checks passed; slicing pending",
+      "trenchworks_import": "candidate; actual WASM import not run",
+      "fused": "unverified; steep downward faces detected",
+      "hybrid": "candidate; actual export not run"
+    },
+    "support": "Review slicer preview; no blanket support-free claim. Duckboards have underside bridges; pipework and portal may need localized supports."
+  },
+  {
+    "id": "sl-comms",
+    "name": "Silent Telephone Post",
+    "category": "occupation",
+    "tags": [
+      "siege-lines",
+      "28-32mm",
+      "occupation"
+    ],
+    "placement_candidates": [
+      "TRENCH_FLOOR"
+    ],
+    "seed": 23,
+    "source": "source/generate.py",
+    "orientation": "flat underside at Z=0",
+    "provenance": "Original procedural geometry; no third-party mesh",
+    "profiles": [
+      {
+        "file": "stl/sl-comms-04.stl",
+        "nozzle_mm": 0.4,
+        "geometry_grid_mm": 0.22,
+        "removed_micro_islands": 0,
+        "iso_level": -0.029,
+        "sha256": "3dd93a328eb98895499e67cae18c291c63eb3061497dc0eb8680b5c6f90db9e6",
+        "validation": {
+          "watertight": true,
+          "consistent_winding": true,
+          "positive_volume": true,
+          "components": 1,
+          "degenerate_triangles": 0,
+          "triangles": 93754,
+          "volume_mm3": 2388.16,
+          "dimensions_mm": [
+            24.32,
+            23.36,
+            13.76
+          ],
+          "bottom_z_mm": 0.0,
+          "steep_downward_area_mm2": 46.31,
+          "steep_downward_faces": 2451
+        },
+        "import_longest_dimension_mm": 24.32,
+        "size_bytes": 4687784
+      }
+    ],
+    "compatibility": {
+      "standalone": "mesh checks passed; slicing pending",
+      "trenchworks_import": "candidate; actual WASM import not run",
+      "fused": "unverified; steep downward faces detected",
+      "hybrid": "candidate; actual export not run"
+    },
+    "support": "Review slicer preview; no blanket support-free claim. Duckboards have underside bridges; pipework and portal may need localized supports."
+  },
+  {
+    "id": "sl-corrugated",
+    "name": "Bent Iron Repair Wall",
+    "category": "construction",
+    "tags": [
+      "siege-lines",
+      "28-32mm",
+      "construction"
+    ],
+    "placement_candidates": [
+      "BERM_TOP",
+      "TRENCH_FLOOR"
+    ],
+    "seed": 24,
+    "source": "source/generate.py",
+    "orientation": "flat underside at Z=0",
+    "provenance": "Original procedural geometry; no third-party mesh",
+    "profiles": [
+      {
+        "file": "stl/sl-corrugated-04.stl",
+        "nozzle_mm": 0.4,
+        "geometry_grid_mm": 0.22,
+        "removed_micro_islands": 12,
+        "iso_level": -0.013,
+        "sha256": "e43b281abee06e75342dd2788d4bbda1aea218db35cb8796e8125c9d4506ab5e",
+        "validation": {
+          "watertight": true,
+          "consistent_winding": true,
+          "positive_volume": true,
+          "components": 1,
+          "degenerate_triangles": 0,
+          "triangles": 89126,
+          "volume_mm3": 2392.91,
+          "dimensions_mm": [
+            33.08,
+            12.37,
+            15.57
+          ],
+          "bottom_z_mm": 0.0,
+          "steep_downward_area_mm2": 31.92,
+          "steep_downward_faces": 1819
+        },
+        "import_longest_dimension_mm": 33.08,
+        "size_bytes": 4456384
+      }
+    ],
+    "compatibility": {
+      "standalone": "mesh checks passed; slicing pending",
+      "trenchworks_import": "candidate; actual WASM import not run",
+      "fused": "unverified; steep downward faces detected",
+      "hybrid": "candidate; actual export not run"
+    },
+    "support": "Review slicer preview; no blanket support-free claim. Duckboards have underside bridges; pipework and portal may need localized supports."
+  },
+  {
+    "id": "sl-shrine",
+    "name": "Memorial of the Fallen",
+    "category": "gothic",
+    "tags": [
+      "siege-lines",
+      "28-32mm",
+      "gothic"
+    ],
+    "placement_candidates": [
+      "TRENCH_FLOOR"
+    ],
+    "seed": 25,
+    "source": "source/generate.py",
+    "orientation": "flat underside at Z=0",
+    "provenance": "Original procedural geometry; no third-party mesh",
+    "profiles": [
+      {
+        "file": "stl/sl-shrine-04.stl",
+        "nozzle_mm": 0.4,
+        "geometry_grid_mm": 0.22,
+        "removed_micro_islands": 0,
+        "iso_level": -0.041,
+        "sha256": "44ac3b3b2decd9ecf1ee3b3972e94e7dbcff155868496b53f6dcccd6966df242",
+        "validation": {
+          "watertight": true,
+          "consistent_winding": true,
+          "positive_volume": true,
+          "components": 1,
+          "degenerate_triangles": 0,
+          "triangles": 110240,
+          "volume_mm3": 4262.88,
+          "dimensions_mm": [
+            25.4,
+            19.34,
+            27.64
+          ],
+          "bottom_z_mm": 0.0,
+          "steep_downward_area_mm2": 12.27,
+          "steep_downward_faces": 564
+        },
+        "import_longest_dimension_mm": 27.64,
+        "size_bytes": 5512084
+      }
+    ],
+    "compatibility": {
+      "standalone": "mesh checks passed; slicing pending",
+      "trenchworks_import": "candidate; actual WASM import not run",
+      "fused": "unverified; steep downward faces detected",
+      "hybrid": "candidate; actual export not run"
+    },
+    "support": "Review slicer preview; no blanket support-free claim. Duckboards have underside bridges; pipework and portal may need localized supports."
+  },
+  {
+    "id": "sl-stove",
+    "name": "Cold Field Stove",
+    "category": "occupation",
+    "tags": [
+      "siege-lines",
+      "28-32mm",
+      "occupation"
+    ],
+    "placement_candidates": [
+      "TRENCH_FLOOR"
+    ],
+    "seed": 26,
+    "source": "source/generate.py",
+    "orientation": "flat underside at Z=0",
+    "provenance": "Original procedural geometry; no third-party mesh",
+    "profiles": [
+      {
+        "file": "stl/sl-stove-04.stl",
+        "nozzle_mm": 0.4,
+        "geometry_grid_mm": 0.22,
+        "removed_micro_islands": 1,
+        "iso_level": -0.013,
+        "sha256": "14862f9d973c14b0cf733010a28f627e9a6722dc3ed9525b953462853f46fc13",
+        "validation": {
+          "watertight": true,
+          "consistent_winding": true,
+          "positive_volume": true,
+          "components": 1,
+          "degenerate_triangles": 0,
+          "triangles": 66020,
+          "volume_mm3": 1630.72,
+          "dimensions_mm": [
+            22.42,
+            19.39,
+            14.92
+          ],
+          "bottom_z_mm": 0.0,
+          "steep_downward_area_mm2": 21.86,
+          "steep_downward_faces": 1132
+        },
+        "import_longest_dimension_mm": 22.42,
+        "size_bytes": 3301084
+      }
+    ],
+    "compatibility": {
+      "standalone": "mesh checks passed; slicing pending",
+      "trenchworks_import": "candidate; actual WASM import not run",
+      "fused": "unverified; steep downward faces detected",
+      "hybrid": "candidate; actual export not run"
+    },
+    "support": "Review slicer preview; no blanket support-free claim. Duckboards have underside bridges; pipework and portal may need localized supports."
+  }
+]

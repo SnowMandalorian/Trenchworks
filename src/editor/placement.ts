@@ -43,15 +43,26 @@ export function layout(t: Tile) {
   const h = t.size / 2,
     a = t.width / 2,
     end = t.shape === '90° Corner' ? a : h
-  const north = t.shape === '90° Corner' || t.shape === 'T-Junction'
+  const cross = t.shape === 'Four-Way Cross'
+  const north = cross || t.shape === '90° Corner' || t.shape === 'T-Junction'
   const floor: Rect[] = [],
     banks: Rect[] = [],
     walls: Wall[] = []
   if (t.shape === 'No Man’s Land') banks.push(rect(-h, h, -h, h))
   else {
     floor.push(rect(-h, end, -a, a))
-    banks.push(rect(-h, h, -h, -a))
-    walls.push({ x: (end - h) / 2, y: -a, length: end + h, q: 0 })
+    if (cross) {
+      floor.push(rect(-a, a, -h, -a))
+      for (const sign of [-1, 1]) {
+        const mid = sign * (h + a) / 2
+        banks.push(sign < 0 ? rect(-h, -a, -h, -a) : rect(a, h, -h, -a))
+        walls.push({ x: mid, y: -a, length: h-a, q: 0 },
+          { x: sign*a, y: -(h+a)/2, length: h-a, q: sign < 0 ? 3 : 1 })
+      }
+    } else {
+      banks.push(rect(-h, h, -h, -a))
+      walls.push({ x: (end - h) / 2, y: -a, length: end + h, q: 0 })
+    }
     if (north) {
       floor.push(rect(-a, a, a, h))
       banks.push(rect(-h, -a, a, h))
@@ -76,7 +87,7 @@ export function layout(t: Tile) {
   }
   const step =
     t.step && floor.length
-      ? rect(-h + K, Math.min(end, h - K), -a, -a + D)
+      ? rect(-h + K, cross ? -a : Math.min(end, h - K), -a, -a + D)
       : null
   return { floor, banks, walls, step }
 }

@@ -13,6 +13,7 @@ export const SHAPES = [
   'Straight',
   '90° Corner',
   'T-Junction',
+  'Four-Way Cross',
   'No Man’s Land',
 ] as const
 export type Shape = (typeof SHAPES)[number]

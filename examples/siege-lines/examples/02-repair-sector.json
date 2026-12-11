@@ -1,0 +1,99 @@
+{
+  "kind": "illustrative placement recipe, not app project file",
+  "tile": {
+    "shape": "Straight",
+    "size": 120,
+    "width": 58,
+    "height": 36,
+    "step": false,
+    "boards": false
+  },
+  "placements": [
+    {
+      "id": "sl-breach",
+      "x": -25,
+      "y": 43,
+      "z": 40,
+      "q": 0,
+      "zone": "BERM_TOP",
+      "rect": [
+        -44.945,
+        32.17,
+        -5.054999999999998,
+        53.83
+      ]
+    },
+    {
+      "id": "sl-stump",
+      "x": 34,
+      "y": 43,
+      "z": 40,
+      "q": 0,
+      "zone": "BERM_TOP",
+      "rect": [
+        21.165,
+        31.155,
+        46.835,
+        54.845
+      ]
+    },
+    {
+      "id": "sl-rubble",
+      "x": -35,
+      "y": -43,
+      "z": 40,
+      "q": 0,
+      "zone": "BERM_TOP",
+      "rect": [
+        -49.839999999999996,
+        -53.339999999999996,
+        -20.160000000000004,
+        -32.660000000000004
+      ]
+    },
+    {
+      "id": "sl-pump",
+      "x": -35,
+      "y": -16,
+      "z": 4,
+      "q": 2,
+      "zone": "TRENCH_FLOOR",
+      "rect": [
+        -47.339999999999996,
+        -27.345,
+        -22.660000000000004,
+        -4.654999999999999
+      ]
+    },
+    {
+      "id": "sl-pipework",
+      "x": -4,
+      "y": -15,
+      "z": 4,
+      "q": 2,
+      "zone": "TRENCH_FLOOR",
+      "rect": [
+        -13.83,
+        -27.394999999999996,
+        5.83,
+        -2.605000000000001
+      ]
+    },
+    {
+      "id": "sl-rest",
+      "x": 28,
+      "y": -16,
+      "z": 4,
+      "q": 2,
+      "zone": "TRENCH_FLOOR",
+      "rect": [
+        16.21,
+        -26.805,
+        39.79,
+        -5.195
+      ]
+    }
+  ],
+  "rectangular_fit_check": "pass",
+  "scale_disk_mm": 32
+}
