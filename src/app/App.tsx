@@ -39,6 +39,7 @@ import {
 import './styles.css'
 import {SurfacePanel} from './SurfacePanel'
 import {ImportPanel} from './ImportPanel'
+import {CompleteTileLibrary} from './CompleteTileLibrary'
 function Slider({
   label,
   value,
@@ -322,6 +323,7 @@ function Editor({d}:{d:ReturnType<typeof useDesigner>}) {
           <p className="panel-lead">
             Pick a part, then click the tile to place it.
           </p>
+          <CompleteTileLibrary/>
           <ImportPanel busy={d.importing} submit={d.importFile}/>
           <div aria-live="polite" aria-atomic="true">
             {fit && fitKind && <p className="fit-warning" data-testid="prop-fit-warning">
