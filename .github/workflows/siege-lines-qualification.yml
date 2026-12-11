@@ -1,0 +1,75 @@
+name: Siege Lines production qualification
+on:
+  push:
+    branches: ['art/siege-lines-production-qualification']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  scenic:
+    if: github.ref == 'refs/heads/art/siege-lines-production-qualification'
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 10
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: pnpm
+      - run: python -m pip install -r examples/siege-lines/source/requirements.txt
+      - run: sudo apt-get update && sudo apt-get install -y xvfb libgl1 libegl1
+      - run: xvfb-run -a python scripts/prepare-siege-lines.py
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm test && pnpm build
+      - name: All 20 variants through production geometry
+        run: pnpm exec tsx scripts/qualify-siege-lines.ts scenic
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: siege-lines-scenic-qualification-candidates
+          path: |
+            src/assets/siege-lines/
+            qualification/scenic/
+          if-no-files-found: error
+  tiles:
+    if: github.ref == 'refs/heads/art/siege-lines-production-qualification'
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 10
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: pnpm
+      - run: python -m pip install -r examples/siege-lines-tiles/source/requirements.txt
+      - run: sudo apt-get update && sudo apt-get install -y xvfb libgl1 libegl1 fonts-dejavu-core
+      - run: mkdir -p examples/siege-lines-tiles/{stl,previews,validation}
+      - run: python examples/siege-lines-tiles/source/generate.py
+      - run: python examples/siege-lines-tiles/source/verify.py
+      - run: xvfb-run -a python examples/siege-lines-tiles/source/render.py
+      - run: pnpm install --frozen-lockfile
+      - name: Production binary validator and reference exports
+        run: pnpm exec tsx scripts/qualify-siege-lines.ts tiles
+      - name: Compare real app mating geometry
+        if: always()
+        run: python scripts/compare-siege-lines-mating.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: siege-lines-complete-tile-candidates
+          path: |
+            examples/siege-lines-tiles/
+            qualification/tiles/
+          if-no-files-found: error

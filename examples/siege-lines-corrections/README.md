@@ -1,0 +1,5 @@
+# Broken Duckboards: relief redesign experiment
+
+Original Wave 01 meshes remain untouched. Candidate replacement IDs sl-duckboards-relief-04 and sl-duckboards-relief-02 preserve longest dimension and stock envelope to float precision. They reproduce the composition of damaged planks, rails and a dislodged fragment as earth-backed relief. The original free-standing undercuts are intentionally filled; this is a re-sculpt, not a lossless simplification. No catalog registration or app modifications. Original 70,232 / 87,108 triangle mesh counts compared against regenerated corrected counts.
+
+Generate with python scripts/generate-siege-lines-duckboards.py, using tile source requirements and xvfb-run on Linux. Test with pnpm exec tsx scripts/qualify-siege-lines.ts corrections. The correction workflow uploads both generated meshes, actual render views, mesh-screening report, per-asset actual importer/placement/persistence/guard results and successful export artifacts. A successful gate is necessary, but artistic approval, actual slicer preview and physical printing remain separate.

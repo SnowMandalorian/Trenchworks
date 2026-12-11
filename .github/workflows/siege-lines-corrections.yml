@@ -1,0 +1,42 @@
+name: Siege Lines corrected relief qualification
+on:
+  push:
+    branches: ['art/siege-lines-production-qualification']
+    paths:
+      - 'scripts/generate-siege-lines-duckboards.py'
+      - 'scripts/qualify-siege-lines.ts'
+      - '.github/workflows/siege-lines-corrections.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  corrected-duckboards:
+    if: github.ref == 'refs/heads/art/siege-lines-production-qualification'
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 10
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: pnpm
+      - run: python -m pip install -r examples/siege-lines-tiles/source/requirements.txt
+      - run: sudo apt-get update && sudo apt-get install -y xvfb libgl1 libegl1
+      - run: xvfb-run -a python scripts/generate-siege-lines-duckboards.py
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm exec tsx scripts/qualify-siege-lines.ts corrections
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: siege-lines-corrected-duckboards-candidates
+          path: |
+            examples/siege-lines-corrections/generated/
+            qualification/corrections/
+            scripts/generate-siege-lines-duckboards.py
+          if-no-files-found: error
