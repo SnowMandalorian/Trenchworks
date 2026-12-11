@@ -41,6 +41,18 @@ test('seed 55: exposed worn floor exports as fused and split watertight STLs', (
   }
 })
 
+test('seed 294: the timber cutter leaves a printable wall–floor join at each quarter-turn', () => {
+  const junction: Tile = {
+    ...initialTile, shape: 'T-Junction', size: 131, width: 70, height: 37,
+    nozzle: '0.2mm', seed: 294, wear: 0.4, wallStyle: 'Timber revetment',
+    boards: false, step: true, props: [],
+  }
+  for (const turn of [0, 1, 2, 3]) {
+    // binaryStl validates the serialized float32 faces, winding and connectivity.
+    assert.doesNotThrow(() => binaryStl(buildTile(api, { ...junction, turn })), `turn ${turn}`)
+  }
+})
+
 test('nozzle and miniature print tolerances match the project spec', () => {
   assert.deepEqual(NOZZLE_SPECS, {
     '0.4mm': {

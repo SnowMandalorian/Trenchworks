@@ -42,5 +42,13 @@ export function wallPanel(api:ManifoldToplevel,t:Tile,w:Wall,step:Rect|null){
    for(let i=zs.length-2;i>=0;i--)column[i]=Math.min(column[i],column[i+1]+.86*(zs[i+1]-zs[i]))
    depths.set(u,new Map(zs.map((z,i)=>[z,column[i]])))
  }
- return gridSolid(api,xs,zs,-.2,(x,z)=>depths.get(x)!.get(z)!)
+ const cutter = gridSolid(api, xs, zs, -.2, (u, height) => depths.get(u)!.get(height)!)
+ try {
+   // Local axes are (along wall, height above floor, depth into bank).
+   // Bevel only the tooling allowance in front of the wall. Its lower cap
+   // would otherwise coincide with the floor and leave slivers after subtraction.
+   return cutter.trimByPlane([0, 1, 1], 0)
+ } finally {
+   cutter.delete()
+ }
 }
