@@ -1,0 +1,1474 @@
+{
+  "baseline": "70d9c5af2f1b179c930c309b00fc2e8c7d537570",
+  "scenic": {
+    "run": 48821515595,
+    "job": 150111328768,
+    "artifact": 16542607081,
+    "records": [
+      {
+        "id": "sl-parapet-04",
+        "nozzle": 0.4,
+        "stockMm": 43.08,
+        "zones": [
+          "BERM_TOP"
+        ],
+        "import": {
+          "status": "pass",
+          "detail": {
+            "definition": {
+              "label": "sl-parapet-04",
+              "allowedZones": [
+                "BERM_TOP"
+              ],
+              "width": 43.08,
+              "depth": 15.495093729860287,
+              "height": 12.009159989218086,
+              "embedDepthMm": 0.6,
+              "allowRotate90": true
+            },
+            "triangles": 114058
+          }
+        },
+        "placement": {
+          "status": "pass",
+          "detail": {
+            "anchor": {
+              "x": -1,
+              "y": -37,
+              "z": 40,
+              "q": 0,
+              "zone": "BERM_TOP"
+            },
+            "legalAnchors": 176,
+            "rotatedAnchors": 0,
+            "miniatureReference": {
+              "x": 0,
+              "y": 0,
+              "z": 4
+            }
+          }
+        },
+        "persistence": {
+          "status": "pass",
+          "detail": {
+            "bytes": 2738085,
+            "meshTriangles": 98744
+          }
+        },
+        "fused": {
+          "status": "fail",
+          "detail": "Error: A downward face exceeds the 45° print limit at -21.10991668701172, -42.219181060791016, 41.687034606933594."
+        },
+        "hybrid": {
+          "status": "fail",
+          "detail": "Error: sl-parapet-04 has no verified support-free print orientation. Choose a different sculpt or mounting face."
+        },
+        "standalone": {
+          "status": "fail",
+          "detail": "Error: A downward face exceeds the 45° print limit at -21.42959976196289, -2.7542030811309814, 0.06010091304779053."
+        },
+        "sourceHash": "a00df2b92dc63d5b11cac2bcf38cd39df38cdeb017f8c5105ec5a3ea64f15319"
+      },
+      {
+        "id": "sl-parapet-02",
+        "nozzle": 0.2,
+        "stockMm": 43.08,
+        "zones": [
+          "BERM_TOP"
+        ],
+        "import": {
+          "status": "pass",
+          "detail": {
+            "definition": {
+              "label": "sl-parapet-02",
+              "allowedZones": [
+                "BERM_TOP"
+              ],
+              "width": 43.08,
+              "depth": 15.455604888410027,
+              "height": 12.039115222861174,
+              "embedDepthMm": 0.6,
+              "allowRotate90": true
+            },
+            "triangles": 139072
+          }
+        },
+        "placement": {
+          "status": "pass",
+          "detail": {
+            "anchor": {
+              "x": -1,
+              "y": -37,
+              "z": 40,
+              "q": 0,
+              "zone": "BERM_TOP"
+            },
+            "legalAnchors": 176,
+            "rotatedAnchors": 0,
+            "miniatureReference": {
+              "x": 0,
+              "y": 0,
+              "z": 4
+            }
+          }
+        },
+        "persistence": {
+          "status": "pass",
+          "detail": {
+            "bytes": 3338421,
+            "meshTriangles": 130692
+          }
+        },
+        "fused": {
+          "status": "fail",
+          "detail": "Error: A downward face exceeds the 45° print limit at -21.288928985595703, -42.27446365356445, 41.78608322143555."
+        },
+        "hybrid": {
+          "status": "fail",
+          "detail": "Error: sl-parapet-02 has no verified support-free print orientation. Choose a different sculpt or mounting face."
+        },
+        "standalone": {
+          "status": "fail",
+          "detail": "Error: A downward face exceeds the 45° print limit at 5.510486602783203, -3.0746161937713623, 4.207191467285156."
+        },
+        "sourceHash": "cb3d7884bda7c0ac9afd220c7d638c2e50a630bffc56202f92ce231134b355ab"
+      },
+      {
+        "id": "sl-breach-04",
+        "nozzle": 0.4,
+        "stockMm": 39.59,
+        "zones": [
+          "BERM_TOP",
+          "TRENCH_FLOOR"
+        ],
+        "import": {
+          "status": "pass",
+          "detail": {
+            "definition": {
+              "label": "sl-breach-04",
+              "allowedZones": [
+                "BERM_TOP"
+              ],
+              "width": 39.59,
+              "depth": 21.364005865232624,
+              "height": 11.372033285701002,
+              "embedDepthMm": 0.6,
+              "allowRotate90": true
+            },
+            "triangles": 118180
+          }
+        },
+        "placement": {
+          "status": "pass",
+          "detail": {
+            "anchor": {
+              "x": -1,
+              "y": -40,
+              "z": 40,
+              "q": 0,
+              "zone": "BERM_TOP"
+            },
+            "legalAnchors": 96,
+            "rotatedAnchors": 0,
+            "miniatureReference": {
+              "x": 0,
+              "y": 0,
+              "z": 4
+            }
+          }
+        },
+        "persistence": {
+          "status": "pass",
+          "detail": {
+            "bytes": 2837012,
+            "meshTriangles": 94986
+          }
+        },
+        "fused": {
+          "status": "fail",
+          "detail": "Error: A downward face exceeds the 45° print limit at -18.246519088745117, -37.67963790893555, 40.84238052368164."
+        },
+        "hybrid": {
+          "status": "fail",
+          "detail": "Error: sl-breach-04 has no verified support-free print orientation. Choose a different sculpt or mounting face."
+        },
+        "standalone": {
+          "status": "fail",
+          "detail": "Error: A downward face exceeds the 45° print limit at 4.313772201538086, 4.119658946990967, 2.2709999084472656."
+        },
+        "sourceHash": "d2c17c14c6a0d51e9d9cb927b4f26c83b2048c60a5754c462d6eb9cea89ad8b2"
+      },
+      {
+        "id": "sl-corner-04",
+        "nozzle": 0.4,
+        "stockMm": 29.34,
+        "zones": [
+          "TRENCH_FLOOR"
+        ],
+        "import": {
+          "status": "pass",
+          "detail": {
+            "definition": {
+              "label": "sl-corner-04",
+              "allowedZones": [
+                "TRENCH_FLOOR"
+              ],
+              "width": 29.251262791646017,
+              "depth": 29.34,
+              "height": 11.441435191821304,
+              "embedDepthMm": 0.6,
+              "allowRotate90": true
+            },
+            "triangles": 142340
+          }
+        },
+        "placement": {
+          "status": "pass",
+          "detail": {
+            "anchor": {
+              "x": -1,
+              "y": -1,
+              "z": 4,
+              "q": 0,
+              "zone": "TRENCH_FLOOR"
+            },
+            "legalAnchors": 540,
+            "rotatedAnchors": 270,
+            "miniatureReference": {
+              "x": 30,
+              "y": -13,
+              "z": 4
+            }
+          }
+        },
+        "persistence": {
+          "status": "pass",
+          "detail": {
+            "bytes": 3416762,
+            "meshTriangles": 115652
+          }
+        },
+        "fused": {
+          "status": "fail",
+          "detail": "Error: A downward face exceeds the 45° print limit at -8.546327590942383, -15.06779670715332, 4.950263023376465."
+        },
+        "hybrid": {
+          "status": "fail",
+          "detail": "Error: sl-corner-04 has no verified support-free print orientation. Choose a different sculpt or mounting face."
+        },
+        "standalone": {
+          "status": "fail",
+          "detail": "Error: A downward face exceeds the 45° print limit at 2.573486328125, 11.07906436920166, 4.678999900817871."
+        },
+        "sourceHash": "4b074daffaf2cc198cfdd845d8d2766c436c5c328bbf87ed19a25b854dd783ac"
+      },
+      {
+        "id": "sl-revetment-04",
+        "nozzle": 0.4,
+        "stockMm": 32.43,
+        "zones": [
+          "BERM_TOP",
+          "TRENCH_FLOOR"
+        ],
+        "import": {
+          "status": "pass",
+          "detail": {
+            "definition": {
+              "label": "sl-revetment-04",
+              "allowedZones": [
+                "BERM_TOP"
+              ],
+              "width": 32.43,
+              "depth": 9.340143462653295,
+              "height": 17.09370160970263,
+              "embedDepthMm": 0.6,
+              "allowRotate90": true
+            },
+            "triangles": 87356
+          }
+        },
+        "placement": {
+          "status": "pass",
+          "detail": {
+            "anchor": {
+              "x": -1,
+              "y": -34,
+              "z": 40,
+              "q": 0,
+              "zone": "BERM_TOP"
+            },
+            "legalAnchors": 312,
+            "rotatedAnchors": 0,
+            "miniatureReference": {
+              "x": 0,
+              "y": 0,
+              "z": 4
+            }
+          }
+        },
+        "persistence": {
+          "status": "pass",
+          "detail": {
+            "bytes": 2097173,
+            "meshTriangles": 61720
+          }
+        },
+        "fused": {
+          "status": "fail",
+          "detail": "Error: A downward face exceeds the 45° print limit at -15.705452919006348, -36.69818115234375, 42.34695816040039."
+        },
+        "hybrid": {
+          "status": "fail",
+          "detail": "Error: sl-revetment-04 has no verified support-free print orientation. Choose a different sculpt or mounting face."
+        },
+        "standalone": {
+          "status": "fail",
+          "detail": "Error: A downward face exceeds the 45° print limit at 5.375238418579102, -2.005481481552124, 9.987000465393066."
+        },
+        "sourceHash": "bdccedba96a94607056f60e0b7cce1c5ad70420af7e832fce2a2c96ed678cce0"
+      },
+      {
+        "id": "sl-revetment-02",
+        "nozzle": 0.2,
+        "stockMm": 32.47,
+        "zones": [
+          "BERM_TOP",
+          "TRENCH_FLOOR"
+        ],
+        "import": {
+          "status": "pass",
+          "detail": {
+            "definition": {
+              "label": "sl-revetment-02",
+              "allowedZones": [
+                "BERM_TOP"
+              ],
+              "width": 32.47,
+              "depth": 9.340023976259113,
+              "height": 17.092793377072027,
+              "embedDepthMm": 0.6,
+              "allowRotate90": true
+            },
+            "triangles": 108412
+          }
+        },
+        "placement": {
+          "status": "pass",
+          "detail": {
+            "anchor": {
+              "x": -1,
+              "y": -34,
+              "z": 40,
+              "q": 0,
+              "zone": "BERM_TOP"
+            },
+            "legalAnchors": 312,
+            "rotatedAnchors": 0,
+            "miniatureReference": {
+              "x": 0,
+              "y": 0,
+              "z": 4
+            }
+          }
+        },
+        "persistence": {
+          "status": "pass",
+          "detail": {
+            "bytes": 2602550,
+            "meshTriangles": 88586
+          }
+        },
+        "fused": {
+          "status": "fail",
+          "detail": "Error: A downward face exceeds the 45° print limit at -15.693514823913574, -36.70650863647461, 42.33600997924805."
+        },
+        "hybrid": {
+          "status": "fail",
+          "detail": "Error: sl-revetment-02 has no verified support-free print orientation. Choose a different sculpt or mounting face."
+        },
+        "standalone": {
+          "status": "fail",
+          "detail": "Error: A downward face exceeds the 45° print limit at 5.261649131774902, -1.7065892219543457, 3.186999797821045."
+        },
+        "sourceHash": "1149a9b38a4e80a945e7d7805a16fdf698c971f57f82210dd778121ddf26d7e0"
+      },
+      {
+        "id": "sl-duckboards-04",
+        "nozzle": 0.4,
+        "stockMm": 27.34,
+        "zones": [
+          "TRENCH_FLOOR"
+        ],
+        "import": {
+          "status": "pass",
+          "detail": {
+            "definition": {
+              "label": "sl-duckboards-04",
+              "allowedZones": [
+                "TRENCH_FLOOR"
+              ],
+              "width": 27.34,
+              "depth": 18.23606055803461,
+              "height": 3.7935545180308976,
+              "embedDepthMm": 0.6,
+              "allowRotate90": true
+            },
+            "triangles": 70232
+          }
+        },
+        "placement": {
+          "status": "pass",
+          "detail": {
+            "anchor": {
+              "x": -1,
+              "y": -1,
+              "z": 4,
+              "q": 0,
+              "zone": "TRENCH_FLOOR"
+            },
+            "legalAnchors": 664,
+            "rotatedAnchors": 300,
+            "miniatureReference": {
+              "x": 29,
+              "y": -13,
+              "z": 4
+            }
+          }
+        },
+        "persistence": {
+          "status": "pass",
+          "detail": {
+            "bytes": 1685885,
+            "meshTriangles": 59952
+          }
+        },
+        "fused": {
+          "status": "fail",
+          "detail": "Error: A downward face exceeds the 45° print limit at -14.234024047851562, -9.921635627746582, 4.472532749176025."
+        },
+        "hybrid": {
+          "status": "fail",
+          "detail": "Error: sl-duckboards-04 has no verified support-free print orientation. Choose a different sculpt or mounting face."
+        },
+        "standalone": {
+          "status": "fail",
+          "detail": "Error: A downward face exceeds the 45° print limit at -13.455533981323242, -6.942654132843018, 1.0823338031768799."
+        },
+        "sourceHash": "20122b8dbf5b9ef7d9f95aafb905aee67696273b3aad2871b3fd334e46ca9af0"
+      },
+      {
+        "id": "sl-duckboards-02",
+        "nozzle": 0.2,
+        "stockMm": 27.34,
+        "zones": [
+          "TRENCH_FLOOR"
+        ],
+        "import": {
+          "status": "pass",
+          "detail": {
+            "definition": {
+              "label": "sl-duckboards-02",
+              "allowedZones": [
+                "TRENCH_FLOOR"
+              ],
+              "width": 27.34,
+              "depth": 18.243574894600567,
+              "height": 3.793621136906188,
+              "embedDepthMm": 0.6,
+              "allowRotate90": true
+            },
+            "triangles": 87108
+          }
+        },
+        "placement": {
+          "status": "pass",
+          "detail": {
+            "anchor": {
+              "x": -1,
+              "y": -1,
+              "z": 4,
+              "q": 0,
+              "zone": "TRENCH_FLOOR"
+            },
+            "legalAnchors": 664,
+            "rotatedAnchors": 300,
+            "miniatureReference": {
+              "x": 29,
+              "y": -13,
+              "z": 4
+            }
+          }
+        },
+        "persistence": {
+          "status": "pass",
+          "detail": {
+            "bytes": 2090909,
+            "meshTriangles": 85890
+          }
+        },
+        "fused": {
+          "status": "fail",
+          "detail": "Error: A downward face exceeds the 45° print limit at -14.11421012878418, -10.008505821228027, 4.527842044830322."
+        },
+        "hybrid": {
+          "status": "fail",
+          "detail": "Error: sl-duckboards-02 has no verified support-free print orientation. Choose a different sculpt or mounting face."
+        },
+        "standalone": {
+          "status": "fail",
+          "detail": "Error: A downward face exceeds the 45° print limit at -13.515520095825195, -8.009406089782715, 1.1797398328781128."
+        },
+        "sourceHash": "2b9a434894cb3b928e9c3cede8ee067ac8251cda81b28bb7d16e7d07fe240f03"
+      },
+      {
+        "id": "sl-dugout-04",
+        "nozzle": 0.4,
+        "stockMm": 26.91,
+        "zones": [
+          "TRENCH_FLOOR"
+        ],
+        "import": {
+          "status": "pass",
+          "detail": {
+            "definition": {
+              "label": "sl-dugout-04",
+              "allowedZones": [
+                "TRENCH_FLOOR"
+              ],
+              "width": 26.910000000000004,
+              "depth": 15.354053037260137,
+              "height": 24.331520827203107,
+              "embedDepthMm": 0.6,
+              "allowRotate90": true
+            },
+            "triangles": 132816
+          }
+        },
+        "placement": {
+          "status": "pass",
+          "detail": {
+            "anchor": {
+              "x": -1,
+              "y": -1,
+              "z": 4,
+              "q": 0,
+              "zone": "TRENCH_FLOOR"
+            },
+            "legalAnchors": 712,
+            "rotatedAnchors": 320,
+            "miniatureReference": {
+              "x": 29,
+              "y": -13,
+              "z": 4
+            }
+          }
+        },
+        "persistence": {
+          "status": "pass",
+          "detail": {
+            "bytes": 3188359,
+            "meshTriangles": 78556
+          }
+        },
+        "fused": {
+          "status": "fail",
+          "detail": "Error: A downward face exceeds the 45° print limit at -12.268818855285645, -7.333245277404785, 4.391814231872559."
+        },
+        "hybrid": {
+          "status": "fail",
+          "detail": "Error: sl-dugout-04 has no verified support-free print orientation. Choose a different sculpt or mounting face."
+        },
+        "standalone": {
+          "status": "fail",
+          "detail": "Error: A downward face exceeds the 45° print limit at 4.132445335388184, -4.132534503936768, 18.73183822631836."
+        },
+        "sourceHash": "e54dba6d61547c198d982a7f928bba1a9708b6292c913c9c8baf3833b839aef0"
+      },
+      {
+        "id": "sl-dugout-02",
+        "nozzle": 0.2,
+        "stockMm": 27.01,
+        "zones": [
+          "TRENCH_FLOOR"
+        ],
+        "import": {
+          "status": "pass",
+          "detail": {
+            "definition": {
+              "label": "sl-dugout-02",
+              "allowedZones": [
+                "TRENCH_FLOOR"
+              ],
+              "width": 27.01,
+              "depth": 15.37666474622899,
+              "height": 24.39503686181279,
+              "embedDepthMm": 0.6,
+              "allowRotate90": true
+            },
+            "triangles": 164072
+          }
+        },
+        "placement": {
+          "status": "pass",
+          "detail": {
+            "anchor": {
+              "x": -1,
+              "y": -1,
+              "z": 4,
+              "q": 0,
+              "zone": "TRENCH_FLOOR"
+            },
+            "legalAnchors": 712,
+            "rotatedAnchors": 320,
+            "miniatureReference": {
+              "x": 29,
+              "y": -13,
+              "z": 4
+            }
+          }
+        },
+        "persistence": {
+          "status": "pass",
+          "detail": {
+            "bytes": 3938424,
+            "meshTriangles": 109508
+          }
+        },
+        "fused": {
+          "status": "fail",
+          "detail": "Error: A downward face exceeds the 45° print limit at -13.556098937988281, -5.07026481628418, 4.986728668212891."
+        },
+        "hybrid": {
+          "status": "fail",
+          "detail": "Error: sl-dugout-02 has no verified support-free print orientation. Choose a different sculpt or mounting face."
+        },
+        "standalone": {
+          "status": "fail",
+          "detail": "Error: A downward face exceeds the 45° print limit at 4.041755676269531, -0.9130878448486328, 18.350000381469727."
+        },
+        "sourceHash": "29742cb42c5620ccf97ea1fdedc13d9eb3834261b2424a0994822948a24774a0"
+      },
+      {
+        "id": "sl-ammo-04",
+        "nozzle": 0.4,
+        "stockMm": 24.35,
+        "zones": [
+          "TRENCH_FLOOR"
+        ],
+        "import": {
+          "status": "pass",
+          "detail": {
+            "definition": {
+              "label": "sl-ammo-04",
+              "allowedZones": [
+                "TRENCH_FLOOR"
+              ],
+              "width": 24.35,
+              "depth": 23.388547493952963,
+              "height": 14.046992750212326,
+              "embedDepthMm": 0.6,
+              "allowRotate90": true
+            },
+            "triangles": 105728
+          }
+        },
+        "placement": {
+          "status": "pass",
+          "detail": {
+            "anchor": {
+              "x": -1,
+              "y": -1,
+              "z": 4,
+              "q": 0,
+              "zone": "TRENCH_FLOOR"
+            },
+            "legalAnchors": 655,
+            "rotatedAnchors": 319,
+            "miniatureReference": {
+              "x": 28,
+              "y": -13,
+              "z": 4
+            }
+          }
+        },
+        "persistence": {
+          "status": "pass",
+          "detail": {
+            "bytes": 2538136,
+            "meshTriangles": 69576
+          }
+        },
+        "fused": {
+          "status": "fail",
+          "detail": "Error: A downward face exceeds the 45° print limit at -11.266942024230957, -0.39583873748779297, 4.5868306159973145."
+        },
+        "hybrid": {
+          "status": "fail",
+          "detail": "Error: sl-ammo-04 has no verified support-free print orientation. Choose a different sculpt or mounting face."
+        },
+        "standalone": {
+          "status": "fail",
+          "detail": "Error: A downward face exceeds the 45° print limit at 2.482194423675537, 3.078368663787842, 7.78700065612793."
+        },
+        "sourceHash": "dd118733ddd9bd7f8538e8a3b3b9592f671a6db4bebf50d6e622164e60a8a57d"
+      },
+      {
+        "id": "sl-rest-04",
+        "nozzle": 0.4,
+        "stockMm": 23.28,
+        "zones": [
+          "TRENCH_FLOOR"
+        ],
+        "import": {
+          "status": "pass",
+          "detail": {
+            "definition": {
+              "label": "sl-rest-04",
+              "allowedZones": [
+                "TRENCH_FLOOR"
+              ],
+              "width": 23.28,
+              "depth": 21.31194693827997,
+              "height": 10.680751019557515,
+              "embedDepthMm": 0.6,
+              "allowRotate90": true
+            },
+            "triangles": 82856
+          }
+        },
+        "placement": {
+          "status": "pass",
+          "detail": {
+            "anchor": {
+              "x": -1,
+              "y": -1,
+              "z": 4,
+              "q": 0,
+              "zone": "TRENCH_FLOOR"
+            },
+            "legalAnchors": 708,
+            "rotatedAnchors": 360,
+            "miniatureReference": {
+              "x": 27,
+              "y": -13,
+              "z": 4
+            }
+          }
+        },
+        "persistence": {
+          "status": "pass",
+          "detail": {
+            "bytes": 1989239,
+            "meshTriangles": 66400
+          }
+        },
+        "fused": {
+          "status": "fail",
+          "detail": "Error: A downward face exceeds the 45° print limit at -9.004593849182129, -9.67904281616211, 4.542874336242676."
+        },
+        "hybrid": {
+          "status": "fail",
+          "detail": "Error: sl-rest-04 has no verified support-free print orientation. Choose a different sculpt or mounting face."
+        },
+        "standalone": {
+          "status": "fail",
+          "detail": "Error: A downward face exceeds the 45° print limit at -11.525472640991211, -4.28025484085083, 0.01622796058654785."
+        },
+        "sourceHash": "df50e00dbb736ac88634ea36b1778eb1a21801d8042311a23de305a4320c0242"
+      },
+      {
+        "id": "sl-pump-04",
+        "nozzle": 0.4,
+        "stockMm": 24.38,
+        "zones": [
+          "TRENCH_FLOOR"
+        ],
+        "import": {
+          "status": "pass",
+          "detail": {
+            "definition": {
+              "label": "sl-pump-04",
+              "allowedZones": [
+                "TRENCH_FLOOR"
+              ],
+              "width": 24.379999999999995,
+              "depth": 22.395203049069433,
+              "height": 17.574598161719365,
+              "embedDepthMm": 0.6,
+              "allowRotate90": true
+            },
+            "triangles": 87236
+          }
+        },
+        "placement": {
+          "status": "pass",
+          "detail": {
+            "anchor": {
+              "x": -1,
+              "y": -1,
+              "z": 4,
+              "q": 0,
+              "zone": "TRENCH_FLOOR"
+            },
+            "legalAnchors": 655,
+            "rotatedAnchors": 319,
+            "miniatureReference": {
+              "x": 28,
+              "y": -13,
+              "z": 4
+            }
+          }
+        },
+        "persistence": {
+          "status": "pass",
+          "detail": {
+            "bytes": 2094405,
+            "meshTriangles": 42012
+          }
+        },
+        "fused": {
+          "status": "fail",
+          "detail": "Error: A downward face exceeds the 45° print limit at -6.213720798492432, -8.641783714294434, 7.054671287536621."
+        },
+        "hybrid": {
+          "status": "fail",
+          "detail": "Error: sl-pump-04 has no verified support-free print orientation. Choose a different sculpt or mounting face."
+        },
+        "standalone": {
+          "status": "fail",
+          "detail": "Error: A downward face exceeds the 45° print limit at -12.032752990722656, -4.340364456176758, 0."
+        },
+        "sourceHash": "812c76cda01bffad7efaa51f43d8a77dba5cc091c7736a8076647f7980a2334a"
+      },
+      {
+        "id": "sl-pipework-04",
+        "nozzle": 0.4,
+        "stockMm": 24.49,
+        "zones": [
+          "TRENCH_FLOOR"
+        ],
+        "import": {
+          "status": "pass",
+          "detail": {
+            "definition": {
+              "label": "sl-pipework-04",
+              "allowedZones": [
+                "TRENCH_FLOOR"
+              ],
+              "width": 19.35886319275625,
+              "depth": 24.49,
+              "height": 19.273750760320617,
+              "embedDepthMm": 0.6,
+              "allowRotate90": true
+            },
+            "triangles": 102424
+          }
+        },
+        "placement": {
+          "status": "pass",
+          "detail": {
+            "anchor": {
+              "x": -1,
+              "y": -1,
+              "z": 4,
+              "q": 0,
+              "zone": "TRENCH_FLOOR"
+            },
+            "legalAnchors": 694,
+            "rotatedAnchors": 364,
+            "miniatureReference": {
+              "x": 25,
+              "y": -13,
+              "z": 4
+            }
+          }
+        },
+        "persistence": {
+          "status": "pass",
+          "detail": {
+            "bytes": 2458811,
+            "meshTriangles": 51154
+          }
+        },
+        "fused": {
+          "status": "fail",
+          "detail": "Error: A downward face exceeds the 45° print limit at -5.90152645111084, -10.521997451782227, 7.684815406799316."
+        },
+        "hybrid": {
+          "status": "fail",
+          "detail": "Error: sl-pipework-04 has no verified support-free print orientation. Choose a different sculpt or mounting face."
+        },
+        "standalone": {
+          "status": "fail",
+          "detail": "Error: A downward face exceeds the 45° print limit at -9.521589279174805, -4.682119846343994, 0."
+        },
+        "sourceHash": "b128d43e797f293805445a0e89323ff6256922505cd23085da6e6248d387a8f9"
+      },
+      {
+        "id": "sl-stump-04",
+        "nozzle": 0.4,
+        "stockMm": 25.37,
+        "zones": [
+          "BERM_TOP",
+          "TRENCH_FLOOR"
+        ],
+        "import": {
+          "status": "pass",
+          "detail": {
+            "definition": {
+              "label": "sl-stump-04",
+              "allowedZones": [
+                "BERM_TOP"
+              ],
+              "width": 25.37,
+              "depth": 23.394613157493463,
+              "height": 19.157325076941724,
+              "embedDepthMm": 0.6,
+              "allowRotate90": true
+            },
+            "triangles": 85474
+          }
+        },
+        "placement": {
+          "status": "pass",
+          "detail": {
+            "anchor": {
+              "x": -1,
+              "y": 41,
+              "z": 40,
+              "q": 0,
+              "zone": "BERM_TOP"
+            },
+            "legalAnchors": 56,
+            "rotatedAnchors": 0,
+            "miniatureReference": {
+              "x": 0,
+              "y": 0,
+              "z": 4
+            }
+          }
+        },
+        "persistence": {
+          "status": "pass",
+          "detail": {
+            "bytes": 2052034,
+            "meshTriangles": 72288
+          }
+        },
+        "fused": {
+          "status": "fail",
+          "detail": "Error: A downward face exceeds the 45° print limit at -5.3201799392700195, 29.420652389526367, 39.48701095581055."
+        },
+        "hybrid": {
+          "status": "fail",
+          "detail": "Error: sl-stump-04 has no verified support-free print orientation. Choose a different sculpt or mounting face."
+        },
+        "standalone": {
+          "status": "fail",
+          "detail": "Error: A downward face exceeds the 45° print limit at 2.207683563232422, 11.218656539916992, 0."
+        },
+        "sourceHash": "28d01560d5f1e18c4908fcf659544411f48c2a5d572ee2fd5d16f1fe5c7c9ee9"
+      },
+      {
+        "id": "sl-rubble-04",
+        "nozzle": 0.4,
+        "stockMm": 29.38,
+        "zones": [
+          "BERM_TOP",
+          "TRENCH_FLOOR"
+        ],
+        "import": {
+          "status": "pass",
+          "detail": {
+            "definition": {
+              "label": "sl-rubble-04",
+              "allowedZones": [
+                "BERM_TOP"
+              ],
+              "width": 29.38,
+              "depth": 20.38282347238974,
+              "height": 7.410201526914,
+              "embedDepthMm": 0.6,
+              "allowRotate90": true
+            },
+            "triangles": 85726
+          }
+        },
+        "placement": {
+          "status": "pass",
+          "detail": {
+            "anchor": {
+              "x": -1,
+              "y": -40,
+              "z": 40,
+              "q": 0,
+              "zone": "BERM_TOP"
+            },
+            "legalAnchors": 108,
+            "rotatedAnchors": 0,
+            "miniatureReference": {
+              "x": 0,
+              "y": 0,
+              "z": 4
+            }
+          }
+        },
+        "persistence": {
+          "status": "pass",
+          "detail": {
+            "bytes": 2057951,
+            "meshTriangles": 74584
+          }
+        },
+        "fused": {
+          "status": "fail",
+          "detail": "Error: A downward face exceeds the 45° print limit at -6.695894241333008, -46.38402557373047, 40.76298522949219."
+        },
+        "hybrid": {
+          "status": "fail",
+          "detail": "Error: sl-rubble-04 has no verified support-free print orientation. Choose a different sculpt or mounting face."
+        },
+        "standalone": {
+          "status": "fail",
+          "detail": "Error: A downward face exceeds the 45° print limit at 4.581255912780762, -9.904094696044922, 0."
+        },
+        "sourceHash": "bcb807da132b760613399fe2d27ecf6471a8d908194b0593e085f22843479d4c"
+      },
+      {
+        "id": "sl-comms-04",
+        "nozzle": 0.4,
+        "stockMm": 24.32,
+        "zones": [
+          "TRENCH_FLOOR"
+        ],
+        "import": {
+          "status": "pass",
+          "detail": {
+            "definition": {
+              "label": "sl-comms-04",
+              "allowedZones": [
+                "TRENCH_FLOOR"
+              ],
+              "width": 24.32,
+              "depth": 23.365102899597943,
+              "height": 13.763154009126326,
+              "embedDepthMm": 0.6,
+              "allowRotate90": true
+            },
+            "triangles": 93754
+          }
+        },
+        "placement": {
+          "status": "pass",
+          "detail": {
+            "anchor": {
+              "x": -1,
+              "y": -1,
+              "z": 4,
+              "q": 0,
+              "zone": "TRENCH_FLOOR"
+            },
+            "legalAnchors": 655,
+            "rotatedAnchors": 319,
+            "miniatureReference": {
+              "x": 28,
+              "y": -13,
+              "z": 4
+            }
+          }
+        },
+        "persistence": {
+          "status": "pass",
+          "detail": {
+            "bytes": 2250697,
+            "meshTriangles": 61572
+          }
+        },
+        "fused": {
+          "status": "fail",
+          "detail": "Error: A downward face exceeds the 45° print limit at -10.604804039001465, -4.081937789916992, 6.771142482757568."
+        },
+        "hybrid": {
+          "status": "fail",
+          "detail": "Error: sl-comms-04 has no verified support-free print orientation. Choose a different sculpt or mounting face."
+        },
+        "standalone": {
+          "status": "fail",
+          "detail": "Error: A downward face exceeds the 45° print limit at -12.026349067687988, -4.40180778503418, 0."
+        },
+        "sourceHash": "725380ab2907aa56907ba641b72dd841887c667c75532ae70dee0963365422d2"
+      },
+      {
+        "id": "sl-corrugated-04",
+        "nozzle": 0.4,
+        "stockMm": 33.08,
+        "zones": [
+          "BERM_TOP",
+          "TRENCH_FLOOR"
+        ],
+        "import": {
+          "status": "pass",
+          "detail": {
+            "definition": {
+              "label": "sl-corrugated-04",
+              "allowedZones": [
+                "BERM_TOP"
+              ],
+              "width": 33.08,
+              "depth": 12.363610647408619,
+              "height": 15.571603002024917,
+              "embedDepthMm": 0.6,
+              "allowRotate90": true
+            },
+            "triangles": 89126
+          }
+        },
+        "placement": {
+          "status": "pass",
+          "detail": {
+            "anchor": {
+              "x": -1,
+              "y": -37,
+              "z": 40,
+              "q": 0,
+              "zone": "BERM_TOP"
+            },
+            "legalAnchors": 208,
+            "rotatedAnchors": 0,
+            "miniatureReference": {
+              "x": 0,
+              "y": 0,
+              "z": 4
+            }
+          }
+        },
+        "persistence": {
+          "status": "pass",
+          "detail": {
+            "bytes": 2139752,
+            "meshTriangles": 56766
+          }
+        },
+        "fused": {
+          "status": "fail",
+          "detail": "Error: A downward face exceeds the 45° print limit at -14.782266616821289, -40.94921875, 40.939910888671875."
+        },
+        "hybrid": {
+          "status": "fail",
+          "detail": "Error: sl-corrugated-04 has no verified support-free print orientation. Choose a different sculpt or mounting face."
+        },
+        "standalone": {
+          "status": "fail",
+          "detail": "Error: A downward face exceeds the 45° print limit at 4.475790977478027, 5.605255603790283, 0.08700025081634521."
+        },
+        "sourceHash": "375f2a18034612d49c85b18632a98a108b13a782c877219d89884c0b833580b1"
+      },
+      {
+        "id": "sl-shrine-04",
+        "nozzle": 0.4,
+        "stockMm": 27.64,
+        "zones": [
+          "TRENCH_FLOOR"
+        ],
+        "import": {
+          "status": "pass",
+          "detail": {
+            "definition": {
+              "label": "sl-shrine-04",
+              "allowedZones": [
+                "TRENCH_FLOOR"
+              ],
+              "width": 25.402399095217557,
+              "depth": 19.343495527608816,
+              "height": 27.639999999999997,
+              "embedDepthMm": 0.6,
+              "allowRotate90": true
+            },
+            "triangles": 110240
+          }
+        },
+        "placement": {
+          "status": "pass",
+          "detail": {
+            "anchor": {
+              "x": -1,
+              "y": -1,
+              "z": 4,
+              "q": 0,
+              "zone": "TRENCH_FLOOR"
+            },
+            "legalAnchors": 694,
+            "rotatedAnchors": 330,
+            "miniatureReference": {
+              "x": 28,
+              "y": -13,
+              "z": 4
+            }
+          }
+        },
+        "persistence": {
+          "status": "pass",
+          "detail": {
+            "bytes": 2646471,
+            "meshTriangles": 35304
+          }
+        },
+        "fused": {
+          "status": "fail",
+          "detail": "Error: A downward face exceeds the 45° print limit at -6.729219436645508, -9.003874778747559, 4.779199123382568."
+        },
+        "hybrid": {
+          "status": "fail",
+          "detail": "Error: sl-shrine-04 has no verified support-free print orientation. Choose a different sculpt or mounting face."
+        },
+        "standalone": {
+          "status": "fail",
+          "detail": "Error: A downward face exceeds the 45° print limit at -12.548392295837402, -3.9372758865356445, 0.02622532844543457."
+        },
+        "sourceHash": "390b4ef4c2c82fdb769de0fe3b3555f73133e95f1473aa34d1f1975052c7e581"
+      },
+      {
+        "id": "sl-stove-04",
+        "nozzle": 0.4,
+        "stockMm": 22.42,
+        "zones": [
+          "TRENCH_FLOOR"
+        ],
+        "import": {
+          "status": "pass",
+          "detail": {
+            "definition": {
+              "label": "sl-stove-04",
+              "allowedZones": [
+                "TRENCH_FLOOR"
+              ],
+              "width": 22.42,
+              "depth": 19.389622235965522,
+              "height": 14.925179638046432,
+              "embedDepthMm": 0.6,
+              "allowRotate90": true
+            },
+            "triangles": 66020
+          }
+        },
+        "placement": {
+          "status": "pass",
+          "detail": {
+            "anchor": {
+              "x": -1,
+              "y": -1,
+              "z": 4,
+              "q": 0,
+              "zone": "TRENCH_FLOOR"
+            },
+            "legalAnchors": 737,
+            "rotatedAnchors": 360,
+            "miniatureReference": {
+              "x": 27,
+              "y": -13,
+              "z": 4
+            }
+          }
+        },
+        "persistence": {
+          "status": "pass",
+          "detail": {
+            "bytes": 1585241,
+            "meshTriangles": 45110
+          }
+        },
+        "fused": {
+          "status": "fail",
+          "detail": "Error: A downward face exceeds the 45° print limit at -5.878251552581787, -5.1574883460998535, 7.543218612670898."
+        },
+        "hybrid": {
+          "status": "fail",
+          "detail": "Error: sl-stove-04 has no verified support-free print orientation. Choose a different sculpt or mounting face."
+        },
+        "standalone": {
+          "status": "fail",
+          "detail": "Error: A downward face exceeds the 45° print limit at 2.162135124206543, 9.042840957641602, 0."
+        },
+        "sourceHash": "9bca8a8a69de0d58b0c6e3dae7aac402636526917d3ee6c6b3940fc2e90426d2"
+      }
+    ]
+  },
+  "corrected": {
+    "run": 48823448812,
+    "job": 150118217638,
+    "artifact": 16542109410,
+    "records": [
+      {
+        "id": "sl-duckboards-relief-04",
+        "nozzle": 0.4,
+        "stockMm": 27.34,
+        "zones": [
+          "TRENCH_FLOOR"
+        ],
+        "import": {
+          "status": "pass",
+          "detail": {
+            "definition": {
+              "label": "sl-duckboards-relief-04",
+              "allowedZones": [
+                "TRENCH_FLOOR"
+              ],
+              "width": 27.34,
+              "depth": 18.236060994413712,
+              "height": 3.793600061224914,
+              "embedDepthMm": 0.6,
+              "allowRotate90": true
+            },
+            "triangles": 20234
+          }
+        },
+        "placement": {
+          "status": "pass",
+          "detail": {
+            "anchor": {
+              "x": -1,
+              "y": -1,
+              "z": 4,
+              "q": 0,
+              "zone": "TRENCH_FLOOR"
+            },
+            "legalAnchors": 664,
+            "rotatedAnchors": 300,
+            "miniatureReference": {
+              "x": 29,
+              "y": -13,
+              "z": 4
+            }
+          }
+        },
+        "persistence": {
+          "status": "pass",
+          "detail": {
+            "bytes": 486387,
+            "meshTriangles": 35898
+          }
+        },
+        "fused": {
+          "status": "pass",
+          "detail": {
+            "triangles": 35898,
+            "sha256": "ad7621a33f1976af9c1df4668c0903fe214e54a10cf8bda078ad59228fcd3d52"
+          }
+        },
+        "hybrid": {
+          "status": "pass",
+          "detail": {
+            "sl-duckboards-relief-04_base_04mm.stl": {
+              "triangles": 17812,
+              "sha256": "666af25f02d47a03e2f43d922e96796093d899c4fe5df4e3ad08e1539fbaa1b9"
+            },
+            "sl-duckboards-relief-04_props_02mm.stl": {
+              "triangles": 20234,
+              "sha256": "ecacefdd1e8169918ef1c5cfb0e413ba99f41078f6bccd79a79258c3a344da32"
+            }
+          }
+        },
+        "standalone": {
+          "status": "pass",
+          "detail": {
+            "triangles": 20234
+          }
+        },
+        "sourceHash": "2f5a580183987229107b66e8b1acc795d209298884a66130cb8992e66e74f770"
+      },
+      {
+        "id": "sl-duckboards-relief-02",
+        "nozzle": 0.2,
+        "stockMm": 27.34,
+        "zones": [
+          "TRENCH_FLOOR"
+        ],
+        "import": {
+          "status": "pass",
+          "detail": {
+            "definition": {
+              "label": "sl-duckboards-relief-02",
+              "allowedZones": [
+                "TRENCH_FLOOR"
+              ],
+              "width": 27.34,
+              "depth": 18.24357404063643,
+              "height": 3.793600061224914,
+              "embedDepthMm": 0.6,
+              "allowRotate90": true
+            },
+            "triangles": 36390
+          }
+        },
+        "placement": {
+          "status": "pass",
+          "detail": {
+            "anchor": {
+              "x": -1,
+              "y": -1,
+              "z": 4,
+              "q": 0,
+              "zone": "TRENCH_FLOOR"
+            },
+            "legalAnchors": 664,
+            "rotatedAnchors": 300,
+            "miniatureReference": {
+              "x": 29,
+              "y": -13,
+              "z": 4
+            }
+          }
+        },
+        "persistence": {
+          "status": "pass",
+          "detail": {
+            "bytes": 874131,
+            "meshTriangles": 65762
+          }
+        },
+        "fused": {
+          "status": "pass",
+          "detail": {
+            "triangles": 65762,
+            "sha256": "7bf459583c1c8247c9a1cf6e1da6a6b9255ad169b4fc520eb7b545e2012b62d4"
+          }
+        },
+        "hybrid": {
+          "status": "pass",
+          "detail": {
+            "sl-duckboards-relief-02_base_04mm.stl": {
+              "triangles": 18392,
+              "sha256": "d4fb24c36a1d2f6737795bed0d4bc976cc4d789d0e3bdee789f8465dd958c837"
+            },
+            "sl-duckboards-relief-02_props_02mm.stl": {
+              "triangles": 36390,
+              "sha256": "9c7de33908b2513f14f9ca30f7c7ab54ef83998f4ca376d82125c86cee15a6d1"
+            }
+          }
+        },
+        "standalone": {
+          "status": "pass",
+          "detail": {
+            "triangles": 36390
+          }
+        },
+        "sourceHash": "9d374ba3d0241d1ceaffcde950110aed3cda2fc1cab35c702309e0a3b04f6fac"
+      }
+    ]
+  },
+  "tiles": {
+    "run": 48822403729,
+    "job": 150114520250,
+    "artifact": 16542403475,
+    "production_validator": "4/4 pass",
+    "actual_mating_and_socket_caps": "All 16 per-edge polygon comparisons each report 0.0 mm² symmetric difference",
+    "physical_slicing": "not performed"
+  },
+  "limitations": [
+    "Primary documented zone; stock size; geometry-engine placement and restoration; no all-asset browser interaction test",
+    "Fused and hybrid test configuration uses initial straight tile with wear 0 and boards off",
+    "Complete-tile editor integration remains pending; normal prop importer is inappropriate",
+    "Physical slicing, prints, and magnet-fit tests pending",
+    "Correction geometry retains top relief but fills undercuts; aesthetic approval pending"
+  ]
+}
