@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Iron Colossus • browser bench</title>
+<style>
+body{background:#17191c;color:#ecece8;font:16px/1.55 system-ui;max-width:52rem;margin:auto;padding:2rem}
+h1{line-height:1.15}strong,a{color:#ffd586}label{display:block;margin:1em 0}input,textarea,button,select{font:inherit}
+textarea{display:block;width:100%;background:#0b0e10;color:#f1f4ff;font:14px/1.4 monospace;padding:10px;box-sizing:border-box}
+button{padding:.4em 1em;margin-right:.5em}pre{overflow-wrap:anywhere;white-space:pre-wrap}a{margin-right:1em}
+</style>
+<main>
+<strong>IRON COLOSSUS / EXPERIMENT</strong>
+<h1>Full-resolution browser bench</h1>
+<p>Binary STL · millimetres · Z up. Start with the exact index, then copy its SHA-256 into your recipe for repeatability.</p>
+<label>Original <input type="file" id="source" accept=".stl"></label>
+<label>Optional Boolean tool <input type="file" id="tool" accept=".stl"></label>
+<label>Start a recipe
+<select id="preset">
+<option value="index">Measure and index only</option>
+<option value="transform">Move +1 mm X</option>
+<option value="component">Largest connected component</option>
+<option value="cut">Keep above Z = 3.25 mm</option>
+<option value="crop">Crop to a box</option>
+<option value="union">Union with tool (enter tool SHA-256)</option>
+<option value="subtract">Subtract tool (enter tool SHA-256)</option>
+</select></label>
+<label>Recipe (JSON)
+<textarea rows="7" id="recipe" spellcheck="false">{"version":1,"operations":[
+  {"op":"index"}
+]}</textarea></label>
+<button id="run">Run recipe</button><button id="cancel" disabled>Cancel</button>
+<p id="status" role="status">No model uploaded. All processing is local.</p>
+<a id="out" hidden download="working-copy.stl">Save working STL</a>
+<a id="json" hidden download="receipt.json">Save receipt</a>
+<p>Experimental working copy only. Not a validated print export. Inspect orientation, topology, dimensions and support requirements separately.</p>
+<pre id="report"></pre>
+</main>
+<script type="module" src="./main.mjs"></script>
+</html>
