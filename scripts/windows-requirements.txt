@@ -1,0 +1,2 @@
+-r ../experiments/iron-colossus/native/requirements.txt
+pywin32==312

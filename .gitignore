@@ -1,3 +1,6 @@
 node_modules/
 dist/
 *.log
+
+.iron/
+__pycache__/

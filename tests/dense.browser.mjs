@@ -110,7 +110,10 @@ async function verify(path, receipt) {
   const info = await dialog.innerText()
   assert.match(info, /Read-only/)
   assert.match(info, /Display only/)
-  assert.equal(await dialog.getByRole('button').count(), 2)
+  assert.deepEqual(
+    (await dialog.getByRole('button').allTextContents()).map(t => t.trim()),
+    ['Close', 'Save original', 'Place original in Field Studio ↗'],
+  )
   const previewFaces = Number(info.match(/(\d+) preview faces?/)[1])
   assert.ok(previewFaces > 0 && previewFaces <= 100000)
   if (receipt) {

@@ -12,6 +12,7 @@ export default defineConfig({
         'src/battlefield/index.html',
         'src/foundry/index.html',
         'src/field/index.html',
+        'src/field/linked/index.html',
       ],
     },
   },
