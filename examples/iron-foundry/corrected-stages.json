@@ -1,0 +1,32 @@
+{
+  "import": {
+    "pass": 2,
+    "fail": 0,
+    "blocked": 0
+  },
+  "placement": {
+    "pass": 2,
+    "fail": 0,
+    "blocked": 0
+  },
+  "persistence": {
+    "pass": 2,
+    "fail": 0,
+    "blocked": 0
+  },
+  "fused": {
+    "pass": 2,
+    "fail": 0,
+    "blocked": 0
+  },
+  "hybrid": {
+    "pass": 2,
+    "fail": 0,
+    "blocked": 0
+  },
+  "standalone": {
+    "pass": 2,
+    "fail": 0,
+    "blocked": 0
+  }
+}
