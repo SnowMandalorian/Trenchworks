@@ -92,12 +92,17 @@ test('production Cross exports the same four mating faces as the plain prototype
 
 test('Cross keeps existing shape outputs byte-identical to production baseline', async () => {
   const {createHash} = await import('node:crypto')
+  // Updated after PR #22 (b8995a1 / a08c016) beveled the wall cutter at the exposed trench floor,
+  // preserving exact mating faces and volume while changing internal triangulation on walled shapes.
   const gold = {
-    'Straight': '82c6d0fd03e33d67238df2fef06e7706e34cd336fb257d17137c8b3e66ea02ba',
-    '90° Corner': '749b9873836447915f314863c872fbaecc2505699437f064b2b923763940f8a3',
-    'T-Junction': '39e4f4ccc61e79f4cdb9a105fe4965814d2f2d26f03d3e260cb76caf939f3081',
+    'Straight': 'e9d046ef6e445e5ce85a49a771293d9a9aaf81a0c0743669ec1ea14544c5d36a',
+    '90° Corner': '9e87a3f957cc1ccd580706daf16969f91f0a2336a9075578d3c0bc102818babd',
+    'T-Junction': '0f94b5a6bbd8702802909b0a978f293f4f8f26fc1f154bc7e6afe422b382df8e',
     'No Man’s Land': '55e613dcae5c9f66c2a5d0b11680d72a3d52588cfadd8aab4b073768f13e8d99',
   }
-  for (const shape of Object.keys(gold) as (keyof typeof gold)[])
-    assert.equal(createHash('sha256').update(Buffer.from(binaryStl(buildTile(api,{...initialTile,shape,props:[]})))).digest('hex'),gold[shape])
+  for (const shape of Object.keys(gold) as (keyof typeof gold)[]) {
+    const stl = binaryStl(buildTile(api, {...initialTile, shape, props: []}))
+    verifyStl(stl)
+    assert.equal(createHash('sha256').update(Buffer.from(stl)).digest('hex'), gold[shape])
+  }
 })
