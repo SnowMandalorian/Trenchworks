@@ -28,6 +28,7 @@ import {
   type Classification,
 } from './library'
 import { blank, History, parseScene, snap, type Scene, type Output } from './scene'
+import { DenseSTL } from './DenseSTL'
 import { Viewport } from './Viewport'
 import type { Mesh, V } from './mesh'
 import type { Op } from './operations'
@@ -381,6 +382,7 @@ function App() {
               </label>
             </div>
             <p>STL in mm · GLB in metres · 24 MiB each</p>
+            <DenseSTL download={download} />
             <div className="row find">
               <Magnifier />
               <input
