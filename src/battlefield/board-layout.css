@@ -1,0 +1,33 @@
+/* Keep DOM and tab order intact: composition changes, editor behavior does not. */
+body { box-sizing:border-box; max-width:92rem; margin:0 auto; padding:clamp(.7rem,2.4vw,2.5rem); }
+body > * { min-width:0; }
+h1 { font-size:clamp(1.75rem,4vw,2.8rem); letter-spacing:-.035em; margin:0; }
+.board-intro,.board-note,.board-preview p,#custom p { color:#d0d5c6; }
+.board-intro { max-width:75ch; margin:.25rem 0 1rem; }
+.board-examples,.tools { display:flex; flex-wrap:wrap; align-items:center; gap:.5rem; }
+button,select,input { box-sizing:border-box; max-width:100%; }
+button,select { min-height:2.75rem; }
+button:not(:disabled),select:not(:disabled),summary { cursor:pointer; }
+:is(button,select,input,a):focus-visible,
+.grid button[aria-pressed]:focus-visible { outline:3px solid #ffdf87; outline-offset:2px; position:relative; z-index:2; }
+.grid { width:100%; max-width:35rem; grid-template-columns:repeat(8,minmax(0,1fr)); margin:1rem 0 .5rem; }
+.grid button { min-width:0; min-height:0; }
+#custom,.board-preview { box-sizing:border-box; border:1px solid #576358; border-radius:.7rem; padding:clamp(.7rem,1.5vw,1.25rem); background:#242e2d; }
+#custom { margin-inline:0; }
+#custom label,.board-add,.board-open { max-width:100%; }
+#custom input { width:9rem; }
+.board-preview { margin-block:1rem; }
+.board-preview h2 { margin:0 0 .35rem; }
+.board-preview h2:not(:first-child) { margin-top:1rem; }
+.board-preview p,#custom p { margin:.35rem 0 .7rem; }
+.board-preview button { margin:.15rem .25rem .15rem 0; }
+#scene canvas { display:block; max-width:100%; border-radius:.4rem; }
+#inventory { padding-left:1.25rem; overflow-wrap:anywhere; }
+.board-note { font-size:.9rem; }
+@media(min-width:66rem) {
+ body { display:grid; grid-template-columns:minmax(22rem,.86fr) minmax(33rem,1.14fr); column-gap:clamp(1.5rem,2.7vw,3rem); align-items:start; }
+ h1,.board-intro,.board-note { grid-column:1/-1; }
+ .board-examples,.tools,.grid,#report,#message,#custom,.board-add,.board-open { grid-column:1; }
+ .board-examples { margin:0 0 .6rem; }
+ .board-preview { grid-column:2; grid-row:3/span 8; margin:0; }
+}
