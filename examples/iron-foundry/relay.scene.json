@@ -1,0 +1,126 @@
+{
+  "schema": 1,
+  "mode": "Straight",
+  "nodes": [
+    {
+      "key": "wall-pose.stl-0",
+      "asset": "edit-c5fcfcfe51506ad78fce444e4d3d3773483dc09ea87e4add086817c15e17ab01",
+      "pose": {
+        "move": [
+          -17,
+          44,
+          0
+        ],
+        "degrees": [
+          0,
+          0,
+          0
+        ]
+      },
+      "zone": "BERM_TOP"
+    },
+    {
+      "key": "kiln-stack.stl-1",
+      "asset": "sha256-f99f0e6d45f82cc05e9873f122fd605bbcdfdaea1c78fbcb43f9c2ad693183ac",
+      "pose": {
+        "move": [
+          38,
+          43,
+          0
+        ],
+        "degrees": [
+          0,
+          0,
+          0
+        ]
+      },
+      "zone": "BERM_TOP"
+    },
+    {
+      "key": "louver-box.stl-2",
+      "asset": "sha256-d1cc8bfe44f26179bee01a629e908fdccab3fbd4ed4fb8ec536b30343b5c16f1",
+      "pose": {
+        "move": [
+          16,
+          42,
+          0
+        ],
+        "degrees": [
+          0,
+          0,
+          0
+        ]
+      },
+      "zone": "BERM_TOP"
+    },
+    {
+      "key": "orchard-skid.stl-3",
+      "asset": "sha256-4ab24904e8c4103e1cfca290fbdf7fb57bc8ae0845174c6f2e731211af7439b3",
+      "pose": {
+        "move": [
+          -34,
+          -43,
+          0
+        ],
+        "degrees": [
+          0,
+          0,
+          -12
+        ]
+      },
+      "zone": "BERM_TOP"
+    },
+    {
+      "key": "cable-reel.stl-4",
+      "asset": "sha256-c3c50f20a1f1ed8b0be0c740e23ebc2d44dbde4fbbe8506fd0cbac9d4240df5a",
+      "pose": {
+        "move": [
+          -10,
+          -43,
+          0
+        ],
+        "degrees": [
+          0,
+          0,
+          0
+        ]
+      },
+      "zone": "BERM_TOP"
+    },
+    {
+      "key": "survey-cairn.stl-5",
+      "asset": "sha256-6c443f887d2d807cceafc67d5db9389c3501e9d742cad36e5a77c74d66836ad5",
+      "pose": {
+        "move": [
+          35,
+          -43,
+          0
+        ],
+        "degrees": [
+          0,
+          0,
+          12
+        ]
+      },
+      "zone": "BERM_TOP"
+    },
+    {
+      "key": "orchard-skid.stl-6",
+      "asset": "sha256-4ab24904e8c4103e1cfca290fbdf7fb57bc8ae0845174c6f2e731211af7439b3",
+      "pose": {
+        "move": [
+          12,
+          -43,
+          0
+        ],
+        "degrees": [
+          0,
+          0,
+          9
+        ]
+      },
+      "zone": "BERM_TOP"
+    }
+  ],
+  "seed": 42
+}
