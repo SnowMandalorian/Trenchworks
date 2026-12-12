@@ -84,4 +84,3 @@ if args.render:
     scene.camera.data.clip_end=span*20
     scene.render.filepath=str(args.render.resolve())
     bpy.ops.render.render(write_still=True)
-

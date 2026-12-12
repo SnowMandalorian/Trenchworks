@@ -37,4 +37,3 @@ with tempfile.TemporaryDirectory(prefix='Trenchworks-slice-') as folder:
         result['preset_lines'] = [line for line in data.decode(errors='replace').splitlines()
             if line.startswith(('; printer_model =','; printer_settings_id =','; print_settings_id =','; nozzle_diameter =','; filament_settings_id =','; enable_support =','; total layer number:'))]
     print(json.dumps(result,indent=2))
-
