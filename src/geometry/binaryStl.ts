@@ -35,14 +35,20 @@ export function verifyStl(bytes:ArrayBuffer,expectedShells=1){
  if(shells!==expectedShells)throw Error('Expected '+expectedShells+' closed shells, found '+shells+'.')
  return n
 }
-export function binaryStl(mesh:MeshData,expectedShells=1){
+// Raw working copy only. Production export must call binaryStl below.
+export function encodeMesh(mesh:MeshData){
  const n=mesh.indices.length/3,bytes=new ArrayBuffer(84+50*n),v=new DataView(bytes),p=mesh.positions,ix=mesh.indices
  new Uint8Array(bytes).set(new TextEncoder().encode('Trenchworks terrain | millimeters | Z up'))
  v.setUint32(80,n,true)
  for(let i=0;i<n;i++){
    const offset=84+50*i,a=ix[i*3]*3,b=ix[i*3+1]*3,c=ix[i*3+2]*3
    const norm=normal(p.subarray(a,a+3),p.subarray(b,b+3),p.subarray(c,c+3)),len=Math.hypot(...norm)
-   for(let k=0;k<3;k++){v.setFloat32(offset+k*4,norm[k]/len,true);v.setFloat32(offset+12+k*4,p[a+k],true);v.setFloat32(offset+24+k*4,p[b+k],true);v.setFloat32(offset+36+k*4,p[c+k],true)}
+   for(let k=0;k<3;k++){v.setFloat32(offset+k*4,len?norm[k]/len:0,true);v.setFloat32(offset+12+k*4,p[a+k],true);v.setFloat32(offset+24+k*4,p[b+k],true);v.setFloat32(offset+36+k*4,p[c+k],true)}
  }
+ return bytes
+}
+
+export function binaryStl(mesh:MeshData,expectedShells=1){
+ const bytes=encodeMesh(mesh)
  verifyStl(bytes,expectedShells);return bytes
 }
