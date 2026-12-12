@@ -1,0 +1,43 @@
+button.workspace-trigger {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 7px 10px;
+  border: 1px solid #58615a;
+  background: #252e2b;
+  color: #f7cf94;
+  font: 600 12px system-ui;
+  border-radius: 6px;
+  cursor: pointer;
+}
+#workspace-list {
+  position: fixed;
+  inset: 0;
+  margin: auto;
+  width: min(330px, 94vw);
+  height: fit-content;
+  max-height: 90dvh;
+  overflow: auto;
+  padding: 14px;
+  background: #18201f;
+  color: #ebeee9;
+  border: 1px solid #59635b;
+  border-radius: 12px;
+  box-shadow: 0 12px 52px #0009;
+  font: 600 15px/1.5 system-ui;
+  text-align: left;
+  letter-spacing: normal;
+}
+#workspace-list::backdrop { background: #080e0e77 }
+#workspace-list b { display: block; padding: 6px 10px 12px; color: #efbd79; }
+#workspace-list a, #workspace-list div {
+  display: block;
+  padding: 10px;
+  color: inherit;
+  border-radius: 6px;
+  text-decoration: none;
+}
+#workspace-list div { background: #293a32; color: #b8d6ad; }
+#workspace-list a:hover, #workspace-list a:focus-visible, button.workspace-trigger:hover { background: #394540 }
+#workspace-list small { display: block; color: #bac4bd; font: 400 12px/1.6 system-ui; }
+#workspace-list > small { padding: 10px 10px 0 }

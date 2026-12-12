@@ -4,7 +4,7 @@ import {Builder,extract,importedMeshes,type MeshData} from './buildTile'
 import {LIBRARY,type Kind,type Zone,type PropDefinition} from './profile'
 export interface ImportSettings {name:string;zone:Zone;sizeMm:number;face:'-Z'|'+Z'|'-Y'|'+Y'|'-X'|'+X'}
 const normals:Record<ImportSettings['face'],number[]>={'-Z':[0,0,-1],'+Z':[0,0,1],'-Y':[0,-1,0],'+Y':[0,1,0],'-X':[-1,0,0],'+X':[1,0,0]}
-async function triangles(name:string,data:ArrayBuffer){
+export async function triangles(name:string,data:ArrayBuffer){
  if(data.byteLength>24*1024*1024)throw Error('Choose a prop under 24 MB.')
  const points:number[]=[],indices:number[]=[]
  const append=(mesh:ThreeMesh,matrix:Matrix4)=>{

@@ -2,6 +2,8 @@
 
 A browser-based modular terrain editor for 28–32 mm tabletop miniatures. All geometry and STL generation run locally in the browser.
 
+Use **Workspaces** to switch between the tile editor, Battlefield Designer, Iron Foundry and Field Studio. See the [desktop guide](docs/IRON_UNITY.md) for local assets, backups and moving older saves.
+
 ## Run
 
 Use Node.js 22.12+ or 24 and pnpm. From this directory run:
