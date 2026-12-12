@@ -1,0 +1,217 @@
+[
+  {
+    "browser": "143.0.7499.0",
+    "scan_s": 1.3145403589999205,
+    "bake_download_s": 0.902161261999936,
+    "display": "Source: 329,036 faces\nDisplay: 10304 faces",
+    "receipt": {
+      "recipe": {
+        "version": 1,
+        "sourceSha256": "8f8dd1f0538a8cfbc19ddf1943cb660d479a734f214d4ff1738f0ab790905d60",
+        "operations": [
+          {
+            "op": "transform",
+            "matrix": [
+              -6.123233995736766e-17,
+              -1,
+              0,
+              0,
+              -1,
+              6.123233995736766e-17,
+              0,
+              0,
+              0,
+              0,
+              1,
+              35,
+              0,
+              0,
+              0,
+              1
+            ]
+          }
+        ]
+      },
+      "facets": 329036,
+      "low": [
+        -75,
+        -112.5,
+        0
+      ],
+      "high": [
+        75,
+        112.5,
+        75
+      ],
+      "sha256": "29788bf0947ac9bcab6976fcd84100a9d06163ebab3c5246c87a8343e10eba27",
+      "status": "unqualified",
+      "merged": false
+    },
+    "case": "CQIndustry, BED_TEST",
+    "verifyStl": "FAIL 45 deg at -1.75,106,60"
+  },
+  {
+    "browser": "143.0.7499.0",
+    "scan_s": 1.496334939999997,
+    "bake_download_s": 0.8552966029999425,
+    "display": "Source: 78,568 faces\nDisplay: 13446 faces",
+    "receipt": {
+      "recipe": {
+        "version": 1,
+        "sourceSha256": "99c95b06c4c098ea0dd2c9fe84791e18c57e89ee8d4d4e674ce79ed106d9827d",
+        "operations": [
+          {
+            "op": "transform",
+            "matrix": [
+              -6.123233995736766e-17,
+              -1,
+              0,
+              24.99800054926891,
+              -1,
+              6.123233995736766e-17,
+              0,
+              24.999000549316406,
+              0,
+              0,
+              1,
+              0.0020000000949949026,
+              0,
+              0,
+              0,
+              1
+            ]
+          }
+        ]
+      },
+      "facets": 78568,
+      "low": [
+        -25,
+        -24.999000549316406,
+        0
+      ],
+      "high": [
+        25,
+        24.999000549316406,
+        4.501999855041504
+      ],
+      "sha256": "ce69673d77c84fb83720e9857642732461649b3d61ed42ff7699e0232b83ae12",
+      "status": "unqualified",
+      "merged": false
+    },
+    "case": "Celtic knot, BED_TEST",
+    "verifyStl": "FAIL 45 deg at 14.145999908447266,4.852998733520508,0.0020000000949949026"
+  },
+  {
+    "browser": "143.0.7499.0",
+    "scan_s": 6.311242199999924,
+    "display": "Source: 4,692,184 faces\nDisplay: 27290 faces",
+    "sourceSha256": "5c801c417468d32d17808ee6e9af891a2f1db3000c6734f158fa71a71b9ac2bb",
+    "ui_batch_s": 5.396118608000052,
+    "placements": 32,
+    "cancel_retry": true,
+    "case": "terriv crate, REFERENCE_ONLY",
+    "verifyStl": "not run"
+  },
+  {
+    "browser": "143.0.7499.0",
+    "scan_s": 0.7471519649998299,
+    "bake_download_s": 0.22892609699988498,
+    "display": "Source: 19,872 faces\nDisplay: 13393 faces",
+    "receipt": {
+      "recipe": {
+        "version": 1,
+        "sourceSha256": "e6d1795b186f2d689c1f088ee617606e614dbc80876e3d9282834d0b6522851c",
+        "operations": [
+          {
+            "op": "transform",
+            "matrix": [
+              -6.123233995736766e-17,
+              -1,
+              0,
+              0,
+              -1,
+              6.123233995736766e-17,
+              0,
+              0,
+              0,
+              0,
+              1,
+              0,
+              0,
+              0,
+              0,
+              1
+            ]
+          }
+        ]
+      },
+      "facets": 19872,
+      "low": [
+        -60,
+        -60,
+        0
+      ],
+      "high": [
+        60,
+        60,
+        60.102500915527344
+      ],
+      "sha256": "3386a18fd8f70c70a50b7a2cd0ddfacc302ed82e5a0a41d5a8946dba6524279e",
+      "status": "unqualified",
+      "merged": false
+    },
+    "case": "repo strict control, BED_TEST",
+    "verifyStl": "PASS 19872"
+  },
+  {
+    "browser": "143.0.7499.0",
+    "scan_s": 1.1573451330000353,
+    "bake_download_s": 0.960698124999908,
+    "display": "Source: 329,036 faces\nDisplay: 10304 faces",
+    "receipt": {
+      "recipe": {
+        "version": 1,
+        "sourceSha256": "8f8dd1f0538a8cfbc19ddf1943cb660d479a734f214d4ff1738f0ab790905d60",
+        "operations": [
+          {
+            "op": "transform",
+            "matrix": [
+              -7.654042494670958e-17,
+              -1.25,
+              0,
+              12,
+              -1.25,
+              7.654042494670958e-17,
+              0,
+              -21,
+              0,
+              0,
+              1.25,
+              45.75,
+              0,
+              0,
+              0,
+              1
+            ]
+          }
+        ]
+      },
+      "facets": 329036,
+      "low": [
+        -81.75,
+        -161.625,
+        2
+      ],
+      "high": [
+        105.75,
+        119.625,
+        95.75
+      ],
+      "sha256": "db2a4244c33e6fd67276feaffd427a38d5b52d1322d68100b117515b7c4cad93",
+      "status": "unqualified",
+      "merged": false
+    },
+    "case": "CQIndustry, dev warm cache, stress pose",
+    "verifyStl": "not run"
+  }
+]
