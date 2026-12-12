@@ -7,7 +7,7 @@ const b=await chromium.launch({executablePath:process.env.CHROMIUM_EXECUTABLE||u
 try{
  const home=await b.newPage({viewport:{width:1100,height:820}}),errors=[]
  await home.goto(process.env.TRENCHWORKS_URL||'http://127.0.0.1:4198/')
- const pop=home.waitForEvent('popup');await home.getByRole('link',{name:'Battlefield Designer'}).click();const p=await pop;p.on('pageerror',e=>errors.push(String(e)))
+ await home.getByRole('button',{name:'Workspaces'}).click();const pop=home.waitForEvent('popup');await home.getByRole('link',{name:'Battlefield Designer'}).click();const p=await pop;p.on('pageerror',e=>errors.push(String(e)))
  await p.locator('#example').click();assert.match(await p.locator('#report').innerText(),/^7 seams compared. No digital/)
  const save=p.waitForEvent('download');await p.locator('#save').click();const saved=await fs.readFile(await (await save).path());assert.equal(JSON.parse(saved).cards.length,6)
  await p.locator('#grid button').first().click();await p.locator('#duplicate').click();assert.equal(await p.locator('#grid .filled').count(),7)

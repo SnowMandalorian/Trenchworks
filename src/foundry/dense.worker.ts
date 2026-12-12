@@ -6,9 +6,9 @@ function send(message: DenseMessage, transfer: Transferable[] = []) {
 
 // One job per worker. Cancellation terminates this worker, including any
 // outstanding slice read, without touching the ordinary geometry worker.
-self.onmessage = async ({ data: file }: MessageEvent<File>) => {
+self.onmessage = async ({ data: { blob, name } }: MessageEvent<{ blob: Blob; name: string }>) => {
   try {
-    const result = await scan(file, file.name, new AbortController().signal, (progress) =>
+    const result = await scan(blob, name, new AbortController().signal, (progress) =>
       send({ progress }),
     )
     const { positions, indices } = result.preview

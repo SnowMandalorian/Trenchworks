@@ -1,19 +1,13 @@
 import { MeshoptSimplifier as simplify } from 'meshoptimizer'
-import { scan } from './dense'
 import { ingest, type Asset, type Listing } from '../foundry/library'
 import { decode, type Mesh } from '../foundry/mesh'
 import { encodeMesh } from '../geometry/binaryStl'
 import { anchor } from './model'
 
 export type Request =
-  | { kind: 'scan'; blob: Blob; name: string }
   | { kind: 'preview'; blob: Blob; asset: Asset }
   | { kind: 'copy'; mesh: Mesh; hash: string; name: string; info: Partial<Listing> }
 async function processJob(j: Request) {
-  if (j.kind === 'scan')
-    return scan(j.blob, j.name, new AbortController().signal, (progress) =>
-      self.postMessage({ progress }),
-    )
   if (j.kind === 'copy') {
     if (!j.mesh.indices.length) throw Error('No usable preview triangles.')
     const blob = new Blob([encodeMesh(j.mesh)])

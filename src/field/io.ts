@@ -1,10 +1,12 @@
 import { pack, type Asset, type Library } from '../foundry/library'
 import type { Request } from './field.worker'
 import { validate, type Field } from './model'
-export function job<T>(request: Request, signal: AbortSignal, progress?: (value: number) => void) {
+export function job<T>(request: Request | { kind: 'scan'; blob: Blob; name: string }, signal: AbortSignal, progress?: (value: number) => void) {
   return new Promise<T>((ok, fail) => {
     signal.throwIfAborted()
-    const worker = new Worker(new URL('./field.worker.ts', import.meta.url), { type: 'module' })
+    const worker = request.kind === 'scan'
+      ? new Worker(new URL('../foundry/dense.worker.ts', import.meta.url), { type: 'module' })
+      : new Worker(new URL('./field.worker.ts', import.meta.url), { type: 'module' })
     let active = true
     function stop() {
       active = false
@@ -24,8 +26,9 @@ export function job<T>(request: Request, signal: AbortSignal, progress?: (value:
       }
       stop()
       if (data.error) fail(Error(data.error))
-      else ok(data.value)
+      else ok(request.kind === 'scan' ? data.result : data.value)
     }
+    worker.onmessageerror = () => { stop(); fail(Error("Unreadable worker response.")) }
     worker.onerror = (e) => {
       stop()
       fail(Error(e.message || 'Field worker failed.'))

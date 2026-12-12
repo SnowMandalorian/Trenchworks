@@ -1,3 +1,4 @@
+import { Workspaces } from '../Workspaces'
 import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
 import { createRoot } from 'react-dom/client'
 import {
@@ -333,6 +334,8 @@ function App() {
           disabled={busy || !project.trim()}
           onClick={() =>
             task(async (db) => {
+              if (project.startsWith('iron-field/') || /^section-[0-9a-f-]{36}$/.test(project))
+                throw Error('This name is reserved for Field Studio. Choose another scene name.')
               await db.add([], { key: project, text: JSON.stringify(scene) })
               return 'Saved ' + project + ' locally.'
             })
@@ -356,8 +359,7 @@ function App() {
           <FolderOpen />
           Reopen
         </button>
-        <a href="../field/index.html#parts">Field studio ↗</a>
-        <a href="../../index.html">Tile editor ↗</a>
+        <Workspaces active="foundry" />
       </header>
       <fieldset disabled={busy}>
         <main>

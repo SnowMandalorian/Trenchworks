@@ -193,6 +193,7 @@ try {
     for (const name of [
       'terrainBlocks_trench_wall4',
       'terrainBlocks_trench_corner4',
+      ...(receipt.some(r => r.name === 'sandbag4_round') ? ['sandbag4_round'] : []),
       'supplyCrate1',
     ]) {
       const row = receipt.find((r) => r.name === name)

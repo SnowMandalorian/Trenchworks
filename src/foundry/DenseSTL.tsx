@@ -68,7 +68,7 @@ function ReferenceDialog({ file, download, close }: Props & { file: File; close:
           setResult(data.result)
         }
       }
-      worker.postMessage(file)
+      worker.postMessage({ blob: file, name: file.name })
     } catch (e) {
       fail(String(e))
     }

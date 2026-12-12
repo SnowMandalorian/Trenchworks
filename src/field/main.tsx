@@ -1,3 +1,4 @@
+import { Workspaces } from '../Workspaces'
 import { useEffect, useRef, useState } from 'react'
 import { createRoot } from 'react-dom/client'
 import {
@@ -24,7 +25,8 @@ import { History } from '../foundry/scene'
 import { type Mesh, digest, MAX_BYTES, MAX_FACES } from '../foundry/mesh'
 import { run, batch } from '../foundry/client'
 import { Viewport } from '../foundry/Viewport'
-import { referenceStore, references, original, retain, type Reference } from './dense'
+import { referenceStore, references, original, retain } from './references'
+import type { Reference } from '../foundry/dense'
 import {
   line,
   checkBudget,
@@ -514,8 +516,8 @@ function App() {
     <>
       <header>
         <Anvil />
-        <strong>IRON FOUNDRY</strong>
-        <span className="section">Field studio</span>
+        <strong>TRENCHWORKS</strong>
+        <span className="section">Field Studio</span>
         <input aria-label="Field name" value={name} onChange={(e) => title(e.target.value)} />
         <button title="Undo (Ctrl Z)" disabled={busy} onClick={() => travel(true)}>
           <Undo2 />
@@ -563,7 +565,7 @@ function App() {
           <Download />
           Save .field
         </button>
-        <a href={workshop}>Workshop ↗</a>
+        <Workspaces active="field" />
       </header>
       <main inert={busy || !!detail}>
         <aside>
