@@ -16,6 +16,28 @@ Run `pnpm install --frozen-lockfile`, `pnpm build` and `pnpm preview --port 4286
 6. **Save scene** writes under the name in the header. Startup reopens Workshop. Type another saved name and click **Reopen** to recover it. Undo and redo navigate 80 workspace states in memory. Saving a working copy always keeps the parent. Undoing selection or placement leaves the new library item available. **Back up all** saves every item and the currently displayed scene, including parent versions. Back up each named layout you want to move. Import merges by ID and retains existing metadata.
 7. Select a workflow and choose **Validate & download**. [Fused STL](../examples/iron-foundry/foundry-strict.stl), [seven individual parts and recessed base](../examples/iron-foundry/foundry-assembly.zip), [hybrid plates](../examples/iron-foundry/foundry-hybrid.zip) and [guided editor project](../examples/iron-foundry/foundry.trenchworks.json) are included. Open the project via the existing Tile editor. A native complete tile belongs in Part or Freeform.
 
+## Open Dense STL
+
+In the asset panel, choose **Open Dense STL** and select one binary STL. **Reference preview** shows the original dimensions and bounds in mm, facet and byte counts, zero-area count and SHA-256. Drag to orbit, scroll to zoom and right-drag to pan. Cancel or press Escape to stop. Use **Save original** while the preview is open to download the selected file byte-for-byte. Keep the source in place and unchanged until the download finishes.
+
+This is a session-only viewer. Closing it discards the preview. Reopen the source from disk to inspect it again. Dense references stay out of the editable library, backup, repair, Boolean, placement and print paths. Surface simplification can hide shells and small features. The scan does not qualify topology, supports or printability.
+
+Both limits apply, 256 MiB and 5,000,000 facets. The largest valid binary STL under the facet limit is 250,000,084 bytes (84 + 50 per facet). Ordinary import remains available for compatible ASCII STL, binary STL and GLB at its existing limits.
+
+The worker checks the facet table length before allocation. It reads at most 16,384 facets per slice, hashes every byte and checks all normal and vertex coordinates. A second pass uses an 88 by 88 by 88 grid and a deterministic reservoir of at most 100,000 triangles. The UI receives transferred display buffers. Save original uses a Blob URL for the original File, independent of those buffers.
+
+### Windows smoke test
+
+1. Run the build above, then `pnpm preview --port 4306 --strictPort`. Open [the isolated preview](http://127.0.0.1:4306/src/foundry/index.html) in a desktop browser.
+2. Open a large binary STL, cancel during progress and immediately reopen the same file. Inspect the bounds, rotate the reference and save the original into a different folder.
+3. Compare the two files with `Get-FileHash -Algorithm SHA256 -LiteralPath 'C:\input\part.stl','C:\output\part.stl'` using your actual paths. Both digests should match the displayed SHA-256. Close the dialog and confirm the original scene and asset count.
+
+For automated coverage with Playwright Chromium installed, set `TRENCHWORKS_URL` to the preview origin. Run `node --import tsx tests/iron-foundry.browser.mjs` and `node --import tsx tests/dense.browser.mjs`. Set `PLAYWRIGHT_MODULE` to the Playwright entry file URL for a separate QA installation. The latter test supports three optional environment variables.
+
+- `DENSE_LIMIT_TEST=1` creates a temporary synthetic 5,000,000-facet repeated-face STL and tests cancellation, retry and download.
+- `DENSE_FIXTURES` points to a private directory with the wall4, corner4 and supply crate originals and an `expected.json` array of records with name (file stem), size, facets, sha256 and bounds.low / bounds.high XYZ arrays. Keep all files outside Git.
+- `DENSE_METRICS=1` samples dedicated worker V8 heap and backing storage every 100 ms and repeats the crate open twice more. Samples can miss peaks and exclude other browser and graphics memory. Preview time runs from the picker action through two animation frames after the preview canvas appears. Every download is compared block by block with the selected source.
+
 ## Adapting a foreign system
 
 First inspect native dimensions and confirm STL units. For inches use 25.4 on each scale axis. Preserve the original. Extract the desired shell, trim away the foreign base and crop a wall with two bounding corners. If one cut creates multiple shells, extract again. Cuts require closed positive solids. Use a translated working copy as a Boolean tool in the same coordinates. Subtract a box with **Cut a recess**, or choose a second mesh for subtraction, intersection or union. Use **Freeform** for foreign dimensions, arbitrary XYZ placement, stacking, optional grid and overlapping solids. A fused export must form one closed component. Use separate printing for independent components.

@@ -396,3 +396,57 @@ i {
     z-index: 2;
   }
 }
+
+.dense-open {
+  margin-bottom: 12px;
+  flex-shrink: 0;
+}
+.dense-dialog {
+  background: #1b2122;
+  color: inherit;
+  border: 1px solid #485651;
+  border-radius: 10px;
+  width: min(92vw, 460px);
+  padding: 18px;
+  overflow-wrap: anywhere;
+}
+.dense-dialog::backdrop {
+  background: #091110cb;
+}
+.dense-dialog:has(.dense-detail) {
+  width: min(94vw, 1120px);
+}
+.dense-dialog h2 {
+  color: var(--accent);
+  margin: 0;
+}
+.dense-dialog > .row {
+  margin-bottom: 14px;
+}
+.dense-dialog progress {
+  width: 100%;
+  accent-color: var(--accent);
+}
+.dense-detail {
+  display: grid;
+  grid-template-columns: 1fr 300px;
+  gap: 18px;
+  height: min(74vh, 740px);
+}
+.dense-info {
+  overflow: auto;
+  font-variant-numeric: tabular-nums;
+}
+.dense-info code {
+  font-size: 12px;
+}
+.dense-info button {
+  width: 100%;
+  margin: 20px 0 8px;
+}
+@media (max-width: 760px) {
+  .dense-detail {
+    grid-template-columns: auto;
+    grid-template-rows: 40% auto;
+  }
+}
