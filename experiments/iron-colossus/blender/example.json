@@ -1,0 +1,30 @@
+{
+    "version": 1,
+    "sourceSha256": "59578538bebd0b0b33e1f28708a0359df8ac725bf8a1370c2d68495ae242b449",
+    "operations": [
+        {
+            "op": "component",
+            "index": 0
+        },
+        {
+            "op": "ground"
+        },
+        {
+            "op": "cut",
+            "normal": [
+                0,
+                0,
+                1
+            ],
+            "point": [
+                0,
+                0,
+                1
+            ]
+        },
+        {
+            "op": "orient"
+        }
+    ],
+    "render": true
+}

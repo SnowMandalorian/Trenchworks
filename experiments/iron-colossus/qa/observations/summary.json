@@ -1,0 +1,153 @@
+{
+  "source": {
+    "sha256": "544b594bb2a301407e6cfd22f2571a11a2156e11d82385620f6f50a7fc751c4f",
+    "facets": 195732,
+    "lo": [
+      -75.0,
+      -37.5,
+      -35.0
+    ],
+    "hi": [
+      75.0,
+      37.5,
+      40.0
+    ],
+    "degenerate": 0,
+    "paired": true,
+    "signedVolume": 21177.84580168914,
+    "signedCap": 0.0
+  },
+  "expected": {
+    "signedVolume": 12585.589859228434,
+    "signedCap": -199.25079855263894
+  },
+  "platform": "Linux-6.18.64-x86_64-with-glibc2.41",
+  "python": "3.12.16",
+  "numpy": "2.3.5",
+  "psutil": "7.2.2",
+  "native": {
+    "mismatch": {
+      "code": 1,
+      "seconds": 0.294,
+      "sampledTreeMiB": 57.8,
+      "published": false
+    },
+    "timeout": {
+      "code": 1,
+      "seconds": 0.207,
+      "sampledTreeMiB": 57.7,
+      "published": false
+    },
+    "retry": {
+      "code": 0,
+      "seconds": 0.727,
+      "sampledTreeMiB": 131.9,
+      "published": true
+    },
+    "file": {
+      "sha256": "acb2340f6cf53e03b582bccaf824f293959436e7ef58634a449b1794cf201fcc",
+      "facets": 123158,
+      "lo": [
+        -75.0,
+        -37.5,
+        8.125
+      ],
+      "hi": [
+        75.0,
+        37.5,
+        40.0
+      ],
+      "degenerate": 0,
+      "paired": true,
+      "signedVolume": 12585.589860328886,
+      "signedCap": -199.25078940954154
+    },
+    "clobber": {
+      "code": 1,
+      "seconds": 0.052,
+      "sampledTreeMiB": 13.2,
+      "published": true
+    }
+  },
+  "blender": {
+    "mismatch": {
+      "code": 1,
+      "seconds": 0.053,
+      "sampledTreeMiB": 13.4,
+      "published": false
+    },
+    "timeout": {
+      "code": 1,
+      "seconds": 0.21,
+      "sampledTreeMiB": 193.8,
+      "published": false
+    },
+    "retry": {
+      "code": 0,
+      "seconds": 3.165,
+      "sampledTreeMiB": 504.6,
+      "published": true
+    },
+    "file": {
+      "sha256": "f3a6310293cef69253e5f44987593f699ac868a3e17a1ae7514115e726f106fb",
+      "facets": 129252,
+      "lo": [
+        -75.0,
+        -37.5,
+        8.125003814697266
+      ],
+      "hi": [
+        75.0,
+        37.5,
+        40.0
+      ],
+      "degenerate": 0,
+      "paired": true,
+      "signedVolume": 12585.589147376959,
+      "signedCap": -199.25080137019359
+    },
+    "clobber": {
+      "code": 1,
+      "seconds": 0.052,
+      "sampledTreeMiB": 11.4,
+      "published": true
+    }
+  },
+  "browser": {
+    "version": "158.0.8127.0",
+    "mismatch": {
+      "seconds": 0.347,
+      "published": false
+    },
+    "cancel": {
+      "seconds": 0.035,
+      "published": false
+    },
+    "retry": {
+      "seconds": 1.069,
+      "published": true
+    },
+    "file": {
+      "sha256": "028c841e5c68509bc8e8d495641ec14f66f429a19b6e835af3363f48edd358c5",
+      "facets": 128892,
+      "lo": [
+        -75.0,
+        -37.5,
+        8.125
+      ],
+      "hi": [
+        75.0,
+        37.5,
+        40.0
+      ],
+      "degenerate": 0,
+      "paired": true,
+      "signedVolume": 12585.589858214224,
+      "signedCap": -199.25078940954154
+    },
+    "mismatchAgain": {
+      "seconds": 0.396,
+      "published": false
+    }
+  }
+}
