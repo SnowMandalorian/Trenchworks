@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><title>Iron Colossus | Owner print record</title>
+<style>
+*{box-sizing:border-box}body{margin:3em auto;max-width:880px;padding:0 20px;font:16px/1.48 system-ui;color:#20352f}h1{font:36px Georgia;margin:0}small{letter-spacing:2px;color:#766038}h2{font-size:18px;border-top:1px solid #96a79e;padding-top:10px}aside{padding:15px;background:#f2efe4}table{border-collapse:collapse;width:100%}th,td{padding:7px;text-align:left;border-bottom:1px solid #bdcac4}input,select,textarea,button{font:inherit;padding:5px;border:1px solid #83a194;border-radius:3px}label{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:6px 0}select{min-width:115px}textarea{width:100%}button{background:#214838;color:white;padding:9px 16px;cursor:pointer}a{color:#22604c}@media print{body{font-size:10pt;margin:0}button,nav{display:none}h1{font-size:22pt}h2{margin:7px 0}label{margin:2px}aside{padding:5px}input,select,textarea{padding:1px}}
+</style>
+<small>IRON COLOSSUS &nbsp; / &nbsp; PHYSICAL QUALIFICATION 02</small>
+<h1>Cathedral of Ash · Owner print record</h1>
+<p>Print 01 and 02 first. Stop if either fails. Run 03 only after both pass. Each STL is one plate. Keep the pieces together, flat as supplied, centered at 100% scale. No rotation or splitting required.</p>
+<table><tr><th>Plate</th><th>Envelope, mm</th><th>Estimate</th><th>PLA</th></tr>
+<tr><td><a href="01-Seat-and-gauge.stl">01 Seat + gauge</a></td><td>40.89 × 14.63 × 6</td><td>5m 09s</td><td>1.71 g</td></tr>
+<tr><td><a href="02-Seam-and-key.stl">02 Seam halves + key</a></td><td>48 × 40 × 4</td><td>7m 16s</td><td>3.33 g</td></tr>
+<tr><td><a href="03-East.stl">03 East foundation</a></td><td>180 × 240 × 41.6</td><td>2h 19m 47s</td><td>115.06 g</td></tr>
+<tr><th>All three</th><th>Separate plates</th><th>2h 32m 12s</th><th>120.10 g</th></tr></table>
+<p><b>Bambu Studio 02.09.01.70</b> · Bambu Lab A1 0.4 nozzle · 0.20mm Standard @BBL A1 · Bambu PLA Basic @BBL A1, dry, single spool, 1.75 mm, flow ratio 0.98. Textured PEI, 65 °C bed, 220 °C nozzle throughout. First layer 0.20 mm at 50 mm/s, 0.5 mm width. Two walls, five top and three bottom layers, 15% grid infill, 0.075 mm elephant-foot compensation. No supports, brim or skirt. Use stock defaults otherwise. Estimates exclude additional calibration, handling and retries.</p>
+<aside>Use the same spool and settings throughout. Let each plate cool. Record results before filing or sanding. The gauge represents the measured lower foot envelope. Actual shrine fit and support removal need a separate audition with the real part.</aside>
+<form id="record">
+<label>Date / spool / deviations <input name="setup" size="40"></label>
+<h2>01 · Shrine socket</h2>
+<label>Seat and gauge adhered, corners flat and edges clean.</label>
+<label>Insert either flat end of the 13.246 × 8.228 mm gauge. It seats 1.6 mm and lifts out without force. No cracking or binding.</label>
+<h2>02 · Registration seam</h2>
+<label>Both halves and key adhered. Butt the notched edges together. Faces meet flush without rocking or a visible through-gap.</label>
+<label>20 × 8 × 1.8 mm key drops in without force and lifts out. It sits at or below the surface. Nominal recess is 0.15 mm.</label>
+<h2>03 · East foundation</h2>
+<label>Continuous first layer, no lifted corners, no loose strands. Cooled plate rests flat without rocking.</label>
+<label>Gauge seats and releases. Pair the exposed seam pocket with the matching coupon half and repeat the key test.</label>
+<label>Actual shrine fit and support removal, if separately tested. Otherwise leave pending.</label>
+<label>Owner decision for another iteration <select name="decision"><option>Pending</option><option>Pass</option><option>Fail</option></select></label>
+<textarea name="notes" rows="3" placeholder="Record measured clearance, corner lift, defects, actual time and mass, photo references and any adjustments."></textarea>
+</form>
+<nav><button onclick="window.print()">Print / save PDF</button> <button id="save">Download filled record</button> Save before closing.</nav>
+<script>
+document.querySelectorAll('label').forEach((l,i)=>{if(!l.children.length){let s=document.createElement('select');s.name=l.textContent;for(let v of ['Pending','Pass','Fail'])s.add(new Option(v,v));l.append(s)}})
+document.querySelector('#save').onclick=()=>{let a=document.createElement('a');a.href=URL.createObjectURL(new Blob([Array.from(new FormData(document.querySelector('form')),([k,v])=>k+' — '+v).join('\n')],{type:'text/plain'}));a.download='Owner-record.txt';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),5000)}
+</script></html>
