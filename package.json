@@ -10,11 +10,13 @@
     "test": "tsx --test tests/*.test.ts"
   },
   "dependencies": {
+    "@noble/hashes": "1.8.0",
     "@react-three/drei": "^10.7.0",
     "@react-three/fiber": "^9.3.0",
     "fflate": "0.8.2",
     "lucide-react": "^0.468.0",
     "manifold-3d": "3.5.1",
+    "meshoptimizer": "0.22.0",
     "react": "^19.1.0",
     "react-dom": "^19.1.0",
     "three": "~0.179.0"

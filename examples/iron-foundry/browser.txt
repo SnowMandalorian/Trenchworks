@@ -1,0 +1,38 @@
+Relay Works · Example loaded into your local workshop.
+Fused · 0.4mm · strict face check passed · physical print untested
+Base · 0.4mm · strict face check passed · physical print untested / Part 1 · 0.2mm · strict face check passed · physical print untested / Part 2 · 0.2mm · strict face check passed · physical print untested / Part 3 · 0.2mm · strict face check passed · physical print untested / Part 4 · 0.2mm · strict face check passed · physical print untested / Part 5 · 0.2mm · strict face check passed · physical print untested / Part 6 · 0.2mm · strict face check passed · physical print untested / Part 7 · 0.2mm · strict face check passed · physical print untested
+Strict 0.4 mm base and 0.2 mm plate · physical fit untested
+2 added · 1 duplicates · 0 rejected.
+Saved working copy · 50 × 18 × 26 mm · 1100 faces. Source preserved.
+Saved working copy · 46 × 7.2 × 22.75 mm · 1084 faces. Source preserved.
+Saved working copy · 46 × 7.2 × 22.75 mm · 1084 faces. Source preserved.
+Saved working copy · 41.86 × 6.55 × 20.7 mm · 1084 faces. Source preserved.
+Local workshop ready.
+Short edges detected. Inspect fine detail at 0.4mm in slicer.
+Scene updated. Save to keep changes.
+Scene updated. Save to keep changes.
+Scene updated. Save to keep changes.
+Short edges detected. Inspect fine detail at 0.4mm in slicer.
+Scene updated. Save to keep changes.
+Scene updated. Save to keep changes.
+Short edges detected. Inspect fine detail at 0.4mm in slicer.
+Scene updated. Save to keep changes.
+Scene updated. Save to keep changes.
+Saved Workshop locally.
+Fused · 0.4mm · strict face check passed · physical print untested
+Local workshop ready.
+Fused · 0.4mm · strict face check passed · physical print untested
+Saved entire library and active scene.
+Scene updated. Save to keep changes.
+Opened 16 library items. Save the scene to keep this layout.
+Fused · 0.4mm · strict face check passed · physical print untested
+Scene updated. Save to keep changes.
+Scene updated. Save to keep changes.
+Short edges detected. Inspect fine detail at 0.4mm in slicer.
+Scene updated. Save to keep changes.
+Scene updated. Save to keep changes.
+Fused · 0.4mm · strict face check passed · physical print untested
+1 added · 0 duplicates · 0 rejected.
+Large mesh import + display ms 1355
+Fused · 0.4mm · strict face check passed · physical print untested
+PASS: batch, recovery, editing, re-open, chassis, exports and portable archive.

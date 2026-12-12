@@ -1,0 +1,30 @@
+{
+  "blender": "5.3.1",
+  "source": "e6d1795b186f2d689c1f088ee617606e614dbc80876e3d9282834d0b6522851c",
+  "dimensions_mm": [
+    120.0,
+    120.0,
+    60.102500915527344
+  ],
+  "before": {
+    "faces": 19872,
+    "volume_mm3": 321619.01642001286,
+    "boundary_edges": 0,
+    "nonmanifold_edges": 0,
+    "winding_conflicts": 0,
+    "intersection_candidates": 0,
+    "sample": []
+  },
+  "operation": "recalc_face_normals",
+  "after": {
+    "faces": 19872,
+    "volume_mm3": 321619.01642001286,
+    "boundary_edges": 0,
+    "nonmanifold_edges": 0,
+    "winding_conflicts": 0,
+    "intersection_candidates": 0,
+    "sample": []
+  },
+  "max_vertex_to_source_mm": 0.0,
+  "output": "8b9c72142aafebebfb620800ceae4317bd57aad58ad471f9b461a1405b193448"
+}
