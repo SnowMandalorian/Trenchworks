@@ -1,0 +1,41 @@
+{
+  "facade": {
+    "centerXY": [
+      88,
+      182
+    ],
+    "name": "BA-001 window report-envelope ONLY",
+    "pocketSizeMm": [
+      98.3219970703125,
+      12.679998779296875,
+      1.6
+    ],
+    "socketFloorZ": 40
+  },
+  "return": {
+    "centerXY": [
+      23,
+      123
+    ],
+    "name": "BA-268 return Q report-envelope ONLY",
+    "pocketSizeMm": [
+      13.125077629089356,
+      102.01104583740235,
+      1.6
+    ],
+    "socketFloorZ": 40
+  },
+  "BA-272": {
+    "centerXY": [
+      243.05702644420631,
+      171.3574353027344
+    ],
+    "name": "BA-272 Smithsonian Cosmic Buddha",
+    "pocketSizeMm": [
+      13.645744477768076,
+      8.62787353515625,
+      1.6
+    ],
+    "socketFloorZ": 40
+  }
+}

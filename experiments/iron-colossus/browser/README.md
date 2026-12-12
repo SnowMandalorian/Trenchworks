@@ -73,3 +73,25 @@ The floor mirror kept all 211,640 faces. The half-width crop returned 105,718. E
 **Important rejection pattern:** St Hugh and CQ control platform alt transformed intact by face count, but Manifold intake changed 102,272 → 102,256 and 329,036 → 329,032 faces respectively. Gothic corner 1 top also changed 824,748 → 824,354 and the streamed mirror hit an invalid or collapsed output triangle. The strict gate rejected cut, crop and component for all three before editing. These are not nine independent kernel bugs. The bench cannot determine whether intake normalization preserved every sculptural feature. Keep the originals and route these to explicit, measured repair review rather than relaxing production checks.
 
 Artist inputs are excluded. Besides OpenForge above: [Lincoln 3D Scans, St Hugh](https://threedscans.com/lincoln/saint-hughs/), [terriv, tabletop terrain](https://terriv.itch.io/tabletopstuff) (inspection only), [medicationforall, CQIndustry](https://github.com/medicationforall/cqindustry/tree/c5830783dc7c8743d9d787698dc1a5bb0c7a79bc/stl) and Terrain4Print's Gothic_scifi_ruin_4907352.zip. The CQ steel cut uses the shared recipe at Z = 8.125, not the automatic midpoint in `cases.mjs`; reproduce by replacing the generated cut's point with [0,0,8.125]. Repeated-scene inputs use the source's unscaled numeric coordinates; all comparisons assume Z-up mm, not verified real-world scale.
+
+## Supplement: common v1 Booleans and a grounded scan
+
+The bench now accepts `{"op":"intersect","toolSha256":"…"}` under the same rules as union/subtract. It also checks the transferred buffer is detached. The shared recipe uses **row-major**, not the column-major layout in the earlier design proposal. The unchanged tool is already in source coordinates.
+
+```powershell
+# Same build and second terminal as above. Uses your own authorized files.
+node "$b/cases.mjs" intersection $floor > "$env:TEMP/intersection-jobs.json"
+node "$b/bench.mjs" "$env:TEMP/intersection-jobs.json"
+node "$b/cases.mjs" replay $steelFrame $intersectionJson $capBox > "$env:TEMP/cap.json"
+node "$b/bench.mjs" "$env:TEMP/cap.json"
+node "$b/cases.mjs" replay $scan $shrineTransformJson > "$env:TEMP/shrine.json"
+node "$b/bench.mjs" "$env:TEMP/shrine.json"
+```
+
+`replay` converts a shared recipe JSON into a local bench manifest and checks both source and tool hashes before launching Chromium. Use the exact `receipt.recipe` fields from [the six supplemental trials](supplement.jsonl). To retain a download, add a new, unused `saveAs` path to the job in the manifest. Use `node "$b/verify.mjs" $inputStl $savedStl` for separate affine readback. The browser never automatically repairs files.
+
+- **OpenForge fault injection and recovery:** removed exactly the final triangle on a temporary copy, corrected the STL count, left the opening. Manifold rejected it as not manifold (501 ms); neither a download nor a receipt link was published. Both inputs were rehashed. In the same tab the intact floor intersected the earlier common box in 862 ms: 144 mm³, consistent with the earlier subtraction (91,875.295 − 91,731.295).
+- **Shared CQIndustry frame, not BA-147:** 180 × 100 × 43.875 mm cap, minimum (−90, −50, 8.125). Intersect, union and subtraction took 1,046 / 978 / 975 ms and produced 128,892 / 69,588 / 69,552 faces. Readback intersection plus subtraction differed from measured source volume (21,177.845802 mm³) by less than 0.000009 mm³. The cap spans the complete upper half-space of this particular model; intersection reproduced the previous plane result's face count and volume but not its file hash. This is a new Boolean test, not another plane trial.
+- **Exact BA-272 representative, Smithsonian Institution Cosmic Buddha 150k scan:** scale by 0.03 and ground at Z = 0, no repair. All 150,000 triangles and 75,002 distinct vertices retained, output height 45.441261 mm, 325 ms click to ready. The original and output passed the independent edge and signed volume checks. This verifies one file only, not the whole Smithsonian collection or printability.
+
+All successful supplemental STLs passed serialized readback. The numbers are single-run measurements on the same Linux browser setup, not slicer, self-intersection or print tests. No third-party model is bundled.

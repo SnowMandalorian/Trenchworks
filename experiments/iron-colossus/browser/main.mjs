@@ -46,7 +46,8 @@ $('preset').onchange=()=>{
   const opts={
     index:{},transform:{matrix:[1,0,0,1,0,1,0,0,0,0,1,0,0,0,0,1]},component:{index:0},
     cut:{normal:[0,0,1],point:[0,0,3.25]},crop:{min:[0,0,0],max:[50,50,25]},
-    union:{toolSha256:'paste-tool-hash'},subtract:{toolSha256:'paste-tool-hash'}
+    union:{toolSha256:'paste-tool-hash'},subtract:{toolSha256:'paste-tool-hash'},
+    intersect:{toolSha256:'paste-tool-hash'}
   }
   $('recipe').value=JSON.stringify({version:1,operations:[{op,...opts[op]}]},null,2)
   $('recipe').dispatchEvent(new Event('input'))

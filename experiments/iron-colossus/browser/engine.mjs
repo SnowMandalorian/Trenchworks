@@ -3,6 +3,7 @@ import { sha256 } from '@noble/hashes/sha256'
 import { bytesToHex } from '@noble/hashes/utils'
 
 const BLOCK = 16384 // Same slice size as Foundry's dense scanner.
+const isBoolean = ({op}) => op==='union' || op==='subtract' || op==='intersect'
 const finite = Number.isFinite
 const digest = /^[0-9a-f]{64}$/
 const vector = (v, n) => Array.isArray(v) && v.length === n && v.every(finite)
@@ -19,7 +20,7 @@ export function validate(recipe) {
     throw Error('Unexpected recipe field.')
   for (const o of recipe.operations) {
     const keys={index:[],transform:['matrix'],cut:['point','normal'],crop:['min','max'],
-      component:['index'],union:['toolSha256'],subtract:['toolSha256']}
+      component:['index'],union:['toolSha256'],subtract:['toolSha256'],intersect:['toolSha256']}
     if(!Object.hasOwn(keys,o?.op) || Object.keys(o).some(k=>k!=='op'&&!keys[o.op].includes(k)))
       throw Error('Unknown operation or field.')
     if (o?.op === 'index') {
@@ -36,7 +37,7 @@ export function validate(recipe) {
         throw Error('Invalid crop box.')
     } else if (o?.op === 'component') {
       if (!Number.isSafeInteger(o.index) || o.index<0) throw Error('Invalid component index.')
-    } else if (o?.op === 'union' || o?.op === 'subtract') {
+    } else if (isBoolean(o)) {
       if (!digest.test(o.toolSha256)) throw Error('Boolean requires toolSha256.')
     } else throw Error('Unsupported operation.')
   }
@@ -176,7 +177,7 @@ export async function execute({source,recipe,tool,indexBudget=512*1024**2}, getA
     mode='indexed-manifold'
     // The 1.058M repeated-floor cut sampled ~589 worker bytes/facet. Include
     // 35% headroom for admission, not an assertion of peak memory or RSS.
-    const hasTool=recipe.operations.some(o=>o.op==='union'||o.op==='subtract')
+    const hasTool=recipe.operations.some(isBoolean)
     const combined=count+(hasTool?(await header(tool)).count:0)
     if(combined*800>1024**3) throw Error('Estimated solid workspace exceeds 1 GiB. Try indexing only or an offline backend.')
     const api=await getApi(), handles=[]
@@ -202,7 +203,7 @@ export async function execute({source,recipe,tool,indexBudget=512*1024**2}, getA
       let {meta,solid}=await load(source,recipe.sourceSha256)
       input=meta
       let other
-      for(const o of recipe.operations) if(o.op==='union'||o.op==='subtract') {
+      for(const o of recipe.operations) if(isBoolean(o)) {
         if(!other) {const loaded=await load(tool,o.toolSha256);second=loaded.meta;other=loaded.solid}
         else if(second.sha256!==o.toolSha256) throw Error('Select one common tool for this job.')
       }
@@ -235,6 +236,7 @@ export async function execute({source,recipe,tool,indexBudget=512*1024**2}, getA
           solid=all[o.index]
         } else if(o.op==='union') solid=keep(solid.add(other))
         else if(o.op==='subtract') solid=keep(solid.subtract(other))
+        else if(o.op==='intersect') solid=keep(solid.intersect(other))
         check(solid)
       }
       mark('operationMs')
