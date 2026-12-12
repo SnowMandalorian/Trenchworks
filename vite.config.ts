@@ -4,6 +4,15 @@ import tailwind from '@tailwindcss/vite'
 export default defineConfig({
   plugins: [react(), tailwind()],
   base: './',
-  build: {rollupOptions:{input:['index.html','src/battlefield/index.html','src/foundry/index.html']}},
+  build: {
+    rollupOptions: {
+      input: [
+        'index.html',
+        'src/battlefield/index.html',
+        'src/foundry/index.html',
+        'src/field/index.html',
+      ],
+    },
+  },
   worker: { format: 'es' },
 })
