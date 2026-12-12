@@ -1,0 +1,28 @@
+{
+  "method": "Read actual repository binary STL blobs through GitHub connector, decoded binary STL, clipped each exterior mating-face triangle against analytic face, opening and convex teardrop polygons; measured symmetric difference above z=0.4. Full reference meshes were not copied into local runtime.",
+  "spec_blobs": {
+    "AGENTS.md": "1fc90d3e118ae8dd1ada4601aeab5bb9e4f62451",
+    "profile.ts": "bedf012174c7fefa81251030317705b2248aa9e5",
+    "binaryStl.ts": "1c525f330a436a9f069831849cb3ac94e843822b"
+  },
+  "references": {
+    "Straight-duckboards.stl": {
+      "git_blob_sha": "629b4daf83b1d831646af1eefa51fcc2164621c9",
+      "triangles": 2420,
+      "open_edges": [
+        0,
+        1
+      ],
+      "max_analytic_symmetric_difference_mm2": 1.621859883016441e-05
+    },
+    "Corner-rotated-90.stl": {
+      "git_blob_sha": "1a88474f7a27acacd2980a8fd329cac629513a31",
+      "triangles": 1900,
+      "open_edges": [
+        0,
+        2
+      ],
+      "max_analytic_symmetric_difference_mm2": 1.621859883016441e-05
+    }
+  }
+}

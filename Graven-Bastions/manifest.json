@@ -1,0 +1,133 @@
+{
+  "collection": "Graven Bastions",
+  "wave": "01.1",
+  "release_pass": false,
+  "assets": [
+    {
+      "id": "neon-gb-01",
+      "name": "Cathedral Bastion",
+      "tile_shape": "Straight",
+      "nozzle_profile": "0.4mm",
+      "voxel_spacing_mm": 0.5,
+      "source_path": "source/tiles_wave01.py",
+      "stl_path": "stl/neon-gb-01-cathedral-bastion-04mm.stl",
+      "theme": "Gothic Siege / Fortified Cathedral Nave",
+      "release_pass": false,
+      "status": "development canary generated; failed overhang gate",
+      "development_validation": "validation/cathedral-development.json"
+    },
+    {
+      "id": "neon-gb-02",
+      "name": "The Iron Gate",
+      "tile_shape": "Straight",
+      "nozzle_profile": "0.4mm",
+      "voxel_spacing_mm": 0.5,
+      "source_path": "source/tiles_wave01.py",
+      "stl_path": "stl/neon-gb-02-the-iron-gate-04mm.stl",
+      "theme": "Gothic Siege / Armored Dugout Portal",
+      "release_pass": false,
+      "status": "not built"
+    },
+    {
+      "id": "neon-gb-03",
+      "name": "The Reliquary",
+      "tile_shape": "Straight",
+      "nozzle_profile": "0.4mm",
+      "voxel_spacing_mm": 0.5,
+      "source_path": "source/tiles_wave01.py",
+      "stl_path": "stl/neon-gb-03-the-reliquary-04mm.stl",
+      "theme": "Gothic Siege / Fortified Memorial Shrine",
+      "release_pass": false,
+      "status": "not built"
+    },
+    {
+      "id": "neon-gb-03-hd",
+      "name": "The Reliquary (0.2mm HD)",
+      "tile_shape": "Straight",
+      "nozzle_profile": "0.2mm",
+      "voxel_spacing_mm": 0.35,
+      "source_path": "source/tiles_wave01.py",
+      "stl_path": "stl/neon-gb-03-hd-the-reliquary-02mm.stl",
+      "theme": "Gothic Siege / Fortified Memorial Shrine (0.2mm HD Edition)",
+      "release_pass": false,
+      "status": "not built"
+    },
+    {
+      "id": "neon-gb-04",
+      "name": "Sepulchral Passage",
+      "tile_shape": "90° Corner",
+      "nozzle_profile": "0.4mm",
+      "voxel_spacing_mm": 0.5,
+      "source_path": "source/tiles_wave01.py",
+      "stl_path": "stl/neon-gb-04-sepulchral-passage-04mm.stl",
+      "theme": "Gothic Siege / Ruined Cloister Corner",
+      "release_pass": false,
+      "status": "not built"
+    },
+    {
+      "id": "neon-gb-05",
+      "name": "The Watcher's Redoubt",
+      "tile_shape": "90° Corner",
+      "nozzle_profile": "0.4mm",
+      "voxel_spacing_mm": 0.5,
+      "source_path": "source/tiles_wave01.py",
+      "stl_path": "stl/neon-gb-05-watchers-redoubt-04mm.stl",
+      "theme": "Gothic Siege / Fortified Observation Redoubt",
+      "release_pass": false,
+      "status": "not built"
+    },
+    {
+      "id": "neon-gb-06",
+      "name": "The Ossuary Junction",
+      "tile_shape": "T-Junction",
+      "nozzle_profile": "0.4mm",
+      "voxel_spacing_mm": 0.5,
+      "source_path": "source/tiles_wave01.py",
+      "stl_path": "stl/neon-gb-06-ossuary-junction-04mm.stl",
+      "theme": "Gothic Siege / Memorial T-Junction",
+      "release_pass": false,
+      "status": "not built"
+    }
+  ],
+  "coupon": {
+    "official_validator": {
+      "returncode": 0,
+      "stdout": "{\"triangles\":508,\"pass\":true}\n",
+      "stderr": "(node:6272) ExperimentalWarning: Type Stripping is an experimental feature and might change at any time\n(Use `node --trace-warnings ...` to show where the warning was created)\n"
+    },
+    "sha256": "8b829d1a88c6338685d992c37bee3f20fdc2b3fc60d24e4101d00ad2839a0c5e",
+    "dimensions_mm": [
+      12.0,
+      120.0,
+      40.0
+    ],
+    "analytic_face_difference_mm2": 1.6933849699245598e-05,
+    "socket_cap_difference_mm2": 1.621859396457383e-05,
+    "reference_differences_mm2": [],
+    "release_pass": false,
+    "topology": {
+      "watertight_manifold": true,
+      "connected_shells": 1,
+      "degenerate_triangles": 0,
+      "overhang_triangles_gt_45deg": 0
+    }
+  },
+  "reference_sha256": {},
+  "errors": [
+    "reference gate: FileNotFoundError(2, 'No such file or directory')",
+    "neon-gb-01: not built",
+    "neon-gb-02: not built",
+    "neon-gb-03: not built",
+    "neon-gb-03-hd: not built",
+    "neon-gb-04: not built",
+    "neon-gb-05: not built",
+    "neon-gb-06: not built",
+    "coupon gate",
+    "WASM development backend used; native manifold3d release run required"
+  ],
+  "development_evidence": {
+    "cathedral": "validation/cathedral-development.json",
+    "coupon": "validation/coupon-development.json",
+    "reference": "validation/reference-connector-check.json"
+  }
+}
