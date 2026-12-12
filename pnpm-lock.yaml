@@ -8,6 +8,9 @@ importers:
 
   .:
     dependencies:
+      '@noble/hashes':
+        specifier: 1.8.0
+        version: 1.8.0
       '@react-three/drei':
         specifier: ^10.7.0
         version: 10.7.9(@react-three/fiber@9.8.2(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(three@0.179.1))(@types/react@19.3.3)(@types/three@0.179.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(three@0.179.1)
@@ -23,6 +26,9 @@ importers:
       manifold-3d:
         specifier: 3.5.1
         version: 3.5.1(@gltf-transform/core@4.5.1)(@gltf-transform/extensions@4.5.1)(@gltf-transform/functions@4.5.1(@types/node@24.19.4))(esbuild-wasm@0.27.7)
+      meshoptimizer:
+        specifier: 0.22.0
+        version: 0.22.0
       react:
         specifier: ^19.1.0
         version: 19.3.1
@@ -512,6 +518,10 @@ packages:
     resolution: {integrity: sha512-amEI/GnQq82VMienU1UQIz/gBGL3Y+F4Z1lVrSI8F0OsVOPw20TLc2aNh3gFC9RQmcsvGQl+lNfb5r/EBeIVrA==}
     peerDependencies:
       three: '>= 0.159.0'
+
+  '@noble/hashes@1.8.0':
+    resolution: {integrity: sha512-jCs9ldd7NwzpgXDIf6P3+NrHh9/sD6CQdxHyjQI+h/6rDNo88ypBxxz45UDuZHz9r3tNz7N/VInSVoVdtXEI4A==}
+    engines: {node: ^14.21.3 || >=16}
 
   '@nodable/entities@3.1.0':
     resolution: {integrity: sha512-LsS/DjHr+uDM647Gru/cA8+J3a3HfhttwCKLyuoyN7yXTFCxKBtSgMQBvrW9yNPa2/zDRUNuGPaH5QUFoa4arQ==}
@@ -1808,6 +1818,8 @@ snapshots:
     dependencies:
       promise-worker-transferable: 1.0.4
       three: 0.179.1
+
+  '@noble/hashes@1.8.0': {}
 
   '@nodable/entities@3.1.0': {}
 

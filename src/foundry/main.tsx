@@ -148,6 +148,20 @@ function App() {
       const rows = await db.list(),
         saved = await db.scene('Workshop')
       catalog(rows)
+      const part = location.hash.match(/^#part=((?:edit|sha256)-[0-9a-f]{64})$/)?.[1]
+      const section = location.hash.match(/^#section=([0-9a-f-]{36})$/)?.[1]
+      if (part && rows.some(a => a.id === part)) {
+        await display({scene: {...blank(), mode:'free'},view:'asset',asset:part},signal)
+        return 'Edit a working copy, then return to Field studio → My parts.'
+      }
+      if (section) {
+        const text = await db.scene('section-' + section)
+        if (!text) throw Error('Missing field selection.')
+        const scene = parseScene(text)
+        title('Section ' + section.slice(0,8))
+        await show({scene,view:'scene',asset:scene.nodes[0]?.asset},signal)
+        return 'Field selection · edits here are independent of the board.'
+      }
       if (!rows.length && !saved) {
         const msg = await restore(db, signal, await (await fetch(demo)).blob())
         await db.add([], { key: 'Workshop', text: JSON.stringify(history.current.scene) })
@@ -341,6 +355,7 @@ function App() {
           <FolderOpen />
           Reopen
         </button>
+        <a href="../field/index.html#parts">Field studio ↗</a>
         <a href="../../index.html">Tile editor ↗</a>
       </header>
       <fieldset disabled={busy}>
