@@ -1,0 +1,32 @@
+{
+  "chromium": "160.0.8195.19",
+  "medians": [
+    {
+      "n": 100,
+      "listMs": 3.9,
+      "indexMs": 0.1,
+      "search100Ms": 1.1,
+      "load5Ms": 6,
+      "cached500Ms": 0.1,
+      "sampleBytes": 155420
+    },
+    {
+      "n": 500,
+      "listMs": 17.2,
+      "indexMs": 0.1,
+      "search100Ms": 5.6,
+      "load5Ms": 5.7,
+      "cached500Ms": 0.1,
+      "sampleBytes": 155420
+    },
+    {
+      "n": 1000,
+      "listMs": 35.8,
+      "indexMs": 0.3,
+      "search100Ms": 10.6,
+      "load5Ms": 6.3,
+      "cached500Ms": 0.1,
+      "sampleBytes": 155420
+    }
+  ]
+}

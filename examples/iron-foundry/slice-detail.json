@@ -1,0 +1,103 @@
+{
+  "error_string": "Success.",
+  "layer_height": 0.10000000149011612,
+  "peak_rss_mb": 291.0859375,
+  "plate_index": 0,
+  "return_code": 0,
+  "sliced_plates": [
+    {
+      "feature_type_times": {
+        "Bottom surface": 131.77938842773438,
+        "Bridge": 120.42671203613281,
+        "Custom": 34.433685302734375,
+        "Gap infill": 28.17357063293457,
+        "Inner wall": 1503.7672119140625,
+        "Internal solid infill": 1101.7857666015625,
+        "Outer wall": 700.0147705078125,
+        "Sparse infill": 403.580078125,
+        "Top surface": 183.36660766601562,
+        "Travel": 526.8858032226562,
+        "Undefined": 511.55859375
+      },
+      "filament_change_times": 0,
+      "filaments": [
+        {
+          "filament_id": "GFA00",
+          "id": 1,
+          "main_used_g": 5.673534393310547,
+          "total_used_g": 5.673534393310547
+        }
+      ],
+      "id": 1,
+      "layer_filament_change": 0,
+      "main_predication": 4700.02587890625,
+      "obj_cached_cnt": 0,
+      "objects": [
+        {
+          "bbox": {
+            "depth": 13.999998092651367,
+            "height": 20.702499389648438,
+            "width": 153.0398406982422,
+            "x": 51.48006820678711,
+            "y": 120.99999237060547,
+            "z": 0.0
+          },
+          "id": 5,
+          "name": "foundry_props_02mm.stl",
+          "triangle_count": 3940
+        }
+      ],
+      "times": {
+        "conflict_check_time": 0,
+        "detect_overhangs_time": 5,
+        "export_gcode_time": 677,
+        "flush_plan_time": 0,
+        "generate_support_material_time": 51,
+        "infill_generate_time": 197,
+        "infill_time": 311,
+        "ironing_time": 0,
+        "make_perimeters_time": 140,
+        "multifilament_segment_2d_time": 0,
+        "other_slice_time": 2,
+        "prepare_infill_time": 114,
+        "region_split_time": 1,
+        "skirt_brim_time": 1,
+        "slice_layers_time": 37,
+        "sliced_time": 1237,
+        "sliced_time_with_cache": 678,
+        "support_detect_time": 0,
+        "support_interface_time": 0,
+        "support_normal_generate_time": 0,
+        "support_toolpath_time": 0,
+        "support_tree_generate_time": 0,
+        "toolpath_time": 45,
+        "wall_time": 102,
+        "wipe_tower_time": 4
+      },
+      "total_predication": 4719.1015625,
+      "triangle_count": 3940,
+      "warning_message": ""
+    }
+  ],
+  "sparse_infill_density": 15.0,
+  "times": {
+    "export_3mf_time": 250,
+    "export_slicedata_time": 0,
+    "export_time": 586,
+    "import_time": 10,
+    "load_slicedata_time": 0,
+    "prepare_time": 33
+  },
+  "wall_loops": 4,
+  "source_sha256": "3364a0bc643ca4679f86a0a7033d8a1e4baa89388b82fee6b62773f6270d5b20",
+  "toolpath_bytes": 5606766,
+  "preset_lines": [
+    "; total layer number: 207",
+    "; enable_support = 0",
+    "; filament_settings_id = \"Bambu PLA Basic @BBL A1 0.2 nozzle\"",
+    "; nozzle_diameter = 0.2",
+    "; print_settings_id = 0.10mm Standard @BBL A1 0.2 nozzle",
+    "; printer_model = Bambu Lab A1",
+    "; printer_settings_id = Bambu Lab A1 0.2 nozzle"
+  ]
+}
