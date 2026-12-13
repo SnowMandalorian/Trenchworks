@@ -1,10 +1,12 @@
 # Trenchworks
 
-A browser-based modular terrain editor for 28–32 mm tabletop miniatures. All geometry and STL generation run locally in the browser.
+Design print-scale scenery from artist STLs or build a modular trench kit. The Windows desktop launcher opens **Scenic Studio** on a local server. Start with an editable scene or **Browse terrain**. Use **Workspaces** for the guided tile editor, Battlefield Designer, Iron Foundry or Field Studio.
 
-Use **Workspaces** to switch between the tile editor, Battlefield Designer, Iron Foundry and Field Studio. See the [desktop guide](docs/IRON_UNITY.md) for local assets, backups and moving older saves.
+See [the production guide](docs/PRODUCTION.md) for the installed application, assembly export, private collection and integration decisions. See [Iron Unity](docs/IRON_UNITY.md) for legacy saves. All processing stays local. Private assets, examples and acquisition records are separate from the source checkout.
 
-## Run
+## Run from source
+
+For linked native editing on Windows, use Start-Colossus.cmd with uv, Node and pnpm. This source preview uses port 4879 and a separate browser origin. The commands below run the browser-only development build.
 
 Use Node.js 22.12+ or 24 and pnpm. From this directory run:
 
@@ -50,4 +52,3 @@ Tune **MAGNET_SOCKET_DIAMETER_MM** in **src/geometry/profile.ts** after a test p
 ## Verification
 
 Run `pnpm test` for the geometry and snap-zone suite. The acceptance test exports a Straight with duckboards and a quarter-turned Corner without duckboards. It compares the complete mating-face boundaries, including socket outlines, and checks the opening, floor, wall, and socket depth numerically. Print the two STL files in **examples/** at 100% scale for the physical fit test.
-

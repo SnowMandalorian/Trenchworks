@@ -1,5 +1,7 @@
 # Field studio
 
+> Historical handoff. For the installed Windows release, current limits and workflow, see [Production](PRODUCTION.md).
+
 Field studio assembles existing STL and embedded GLB files. It starts with an empty board. The normal workshop remains available for extraction, cropping, arbitrary transforms, Boolean operations and qualified part exports.
 
 ## Run

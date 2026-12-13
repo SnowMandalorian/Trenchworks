@@ -1,6 +1,10 @@
 # AGENTS.md: Trenchworks Project Handoff and Engineering Spec
 
 ## 1. Project Overview
+
+Read [the production guide](docs/PRODUCTION.md) for the current desktop workflow. Scenic Studio composes linked originals independently of the guided profile. Apply the module constants below to compatible tiles. Keep private meshes, acquisition data and derived exports outside Git.
+
+### Guided tile editor
 **Trenchworks** is a beginner-friendly, browser-based 3D modular wargaming trench terrain designer optimized for support-free FDM 3D printing on a **Bambu Lab A1** (`256 × 256 mm` bed, `0.4 mm` and `0.2 mm` nozzles) at 28mm–32mm tabletop scale.
 
 Users select modular tile shapes, toggle structural features, snap props onto valid zones, and export watertight `.STL` files ready to slice without CAD experience.
@@ -43,22 +47,11 @@ Do not alter these defaults in `src/geometry/profile.ts` without explicit user a
 ---
 
 ## 4. Current Project Status
-- **Phase 1 (Complete):**
-  - 4 tile shapes (`Straight`, `90° Corner`, `T-Junction`, `No Man's Land`)
-  - 5 snap-to-surface starter props (`BERM_TOP`, `TRENCH_FLOOR`, `TRENCH_WALL`, `FIRING_STEP`)
-  - 32 mm miniature scale reference, Undo/Redo, watertight Manifold WASM `.STL` export
-  - Straight + rotated Corner mating acceptance test passed
-- **Phase 2 (In Progress — Primary Lane: Codex):**
-  - Procedural mud/crater displacement (`TileTerrainField` precomputed once per tile via `mulberry32`)
-  - Wall styles: Timber Revetment, Corrugated Iron, Weathered Concrete
-  - `0.4 mm` / `0.2 mm` Nozzle Profile toggle and `0.4 mm` bottom chamfer
-  - **Hybrid Split-Export:** `<tile>_base_04mm.stl` (with flattened prop seats and `0.6 mm` locator recesses) + `<tile>_props_02mm.stl` (props auto-packed flat on `Z = 0` with `4 mm` spacing)
-  - Custom `.STL` / `.GLB` prop importer
 
----
+The current integrated build includes guided terrain, portable projects, diagnostic inspection, board assembly, ordinary mesh editing, dense previews and linked scene exports. See docs/PRODUCTION.md for shipped scope, source identity, support checks and remaining physical work. Earlier Phase 1 and 2 lane descriptions were historical.
 
 ## 5. Multi-Agent Collaboration Rules
-Phase 1 is the baseline on main. Codex is building Phase 2 on codex/phase-2. Eva can branch from main on eva/ui-polish and open an independent pull request against main. Use the branch diff and its test results to track implemented work. The shipped Phase 1 examples are reference prints.
+Branch from the current integration base and check the installed release separately. Use the branch diff and its test results to track implemented work. The shipped Phase 1 examples are reference prints.
 
 ### Ownership
 

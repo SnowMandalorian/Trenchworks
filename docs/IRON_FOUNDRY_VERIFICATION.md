@@ -1,5 +1,7 @@
 # Iron Foundry — engineering verification
 
+> Historical handoff. For the installed Windows release, current limits and workflow, see [Production](PRODUCTION.md).
+
 Tested on Windows with Node 22.24.0, pnpm 12.29.0, Chromium 160.0.8195.19 and the locked Manifold 3.5.1 build. See the [operating guide and integration contract](IRON_FOUNDRY.md). All evidence below concerns digital checks only.
 
 ![Blender clay render of the actual exported mesh](../examples/iron-foundry/clay.png)

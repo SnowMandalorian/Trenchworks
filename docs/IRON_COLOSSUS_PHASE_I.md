@@ -1,5 +1,7 @@
 # Iron Colossus Phase I | Windows integration preview
 
+> Historical handoff. For the installed Windows release, current limits and workflow, see [Production](PRODUCTION.md).
+
 This branch starts at b29086c (#57), one commit above c261584 (#56), on de06de5 (Iron Unity #47). Both fetched PR heads matched the Eva branches. The two handoff commits changed only experiments/iron-colossus. Review production changes with "git diff b29086c..HEAD". This preview uses an isolated checkout and browser origin. The stable launcher, storage, modular editor, 120 mm profile and existing project schemas remain unchanged.
 
 ## Start and use

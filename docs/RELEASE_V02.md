@@ -1,5 +1,7 @@
 # Terrain Designer v0.2 release candidate
 
+> Historical handoff. For the installed Windows release, current limits and workflow, see [Production](PRODUCTION.md).
+
 This branch is experimental. The stable main branch is unchanged. Do not treat a successful mesh-screening report as support-free or physical qualification.
 
 ## Consolidated scope

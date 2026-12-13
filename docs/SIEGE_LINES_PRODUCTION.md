@@ -1,5 +1,7 @@
 # Siege Lines production qualification
 
+> Historical handoff. For the installed Windows release, current limits and workflow, see [Production](PRODUCTION.md).
+
 Isolated from release baseline 70d9c5af2f1b179c930c309b00fc2e8c7d537570. No app source or geometry thresholds changed. Original generators preserved. Candidate status until actual reports and slicer/physical tests are reviewed.
 
 ## Reproduction

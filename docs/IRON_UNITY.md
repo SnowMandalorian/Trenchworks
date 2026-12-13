@@ -1,4 +1,6 @@
-# Iron Unity desktop guide
+# Iron Unity • workspace and backup guide
+
+See [Production](PRODUCTION.md) for current Windows setup and plate checks.
 
 Use **Update Trenchworks**, wait for the success message, then open **Trenchworks**. Close the old server window first after saving your work. Keep the new window open. Use [the desktop origin](http://127.0.0.1:4173/) in the same browser profile each time.
 
@@ -6,6 +8,7 @@ Use **Update Trenchworks**, wait for the success message, then open **Trenchwork
 
 | Workspace | What to do there | Portable save |
 | --- | --- | --- |
+| [Scenic Studio](PRODUCTION.md) | Browse terrain, link originals, edit and package plates | Save layout plus originals |
 | Tile editor | Design modular tiles and export fused or split STLs | Save project |
 | Battlefield Designer | Arrange project copies on an 8 × 8 board, check digital seams and download sorted tiles | Save board |
 | [Iron Foundry](IRON_FOUNDRY.md) | Inspect originals, extract shells, crop, transform, combine solids and validate exports | Back up all (.iron) |
@@ -28,8 +31,6 @@ The production preview looks for a sibling directory named `Iron Foundry Library
 
 ## Verification and limits
 
-Run the frozen install, tests and build in the README. For the four-workspace check, set TRENCHWORKS_URL to the preview origin and run `node --import tsx tests/unity.browser.mjs` with Playwright Chromium (or PLAYWRIGHT_MODULE set to its entry URL). For local acceptance set UNITY_SHELF=1 and DENSE_FIXTURES as described in the Foundry guide. MIGRATION_URL optionally points to another isolated loopback preview. Tests use a fresh browser context. Generated Siege Lines fixtures are optional and belong to the separate asset delivery lane.
+Run the frozen install, tests and build in the README. For the five-workspace check, set TRENCHWORKS_URL to the preview origin and run `node --import tsx tests/unity.browser.mjs` with Playwright Chromium (or PLAYWRIGHT_MODULE set to its entry URL). For local acceptance set UNITY_SHELF=1 and DENSE_FIXTURES as described in the Foundry guide. MIGRATION_URL optionally points to another isolated loopback preview. Tests use a fresh browser context. Generated Siege Lines fixtures are optional and belong to the separate asset delivery lane.
 
 The five-million-facet limit applies to binary STL inspection. Previews can lose detail. Explicit reduced copies are unqualified children. Use the original for archival work. Existing ordinary intake, geometry and export limits still apply. Mesh tests cannot establish physical fit, print quality or magnet retention.
-
-After Muse's research, revisit how to edit dense originals within a memory budget, measure feature loss and provenance, choose a Boolean backend and define connector and segmentation rules. No new dense editing or automatic conversion is enabled here.

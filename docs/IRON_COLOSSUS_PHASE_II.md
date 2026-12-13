@@ -1,5 +1,7 @@
 # Phase II | Physical qualification hold
 
+> Historical handoff. For the installed Windows release, current limits and workflow, see [Production](PRODUCTION.md).
+
 Stacked on #58 at f3dae81f96a64080e66286f457d8c2e76d9d6972. No application, launcher, library, validator or production limit changes. No print sent. Owner audition is pending. Defer the interactive prototype until the audition. A cut preview is the preferred next experiment because several intact-looking sources failed solid intake and placement alone cannot show retained material.
 
 ## Minimal pack

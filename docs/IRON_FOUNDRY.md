@@ -1,5 +1,7 @@
 # Iron Foundry — local engineering preview
 
+> Historical handoff. For the installed Windows release, current limits and workflow, see [Production](PRODUCTION.md).
+
 The isolated page at [localhost port 4286](http://127.0.0.1:4286/src/foundry/index.html) opens **Relay Works**, an example containing a salvaged wall and six placements of existing Trenchworks scenery. The two-shell ruin is an original engineering fixture. The kiln stack, louver box, cable reel, survey cairn and two orchard skids use repository STL files. No downloaded third-party mesh is bundled.
 
 ![Relay Works in the production browser](../examples/iron-foundry/relay.png)

@@ -1,5 +1,7 @@
 # Trenchworks Recovery — Initial Assessment (Eve, 2026-12-12)
 
+> Historical handoff. For the installed Windows release, current limits and workflow, see [Production](PRODUCTION.md).
+
 ## Honest capability assessment (before work)
 Eve alone, no-tradeoff: repo/PR/docs audit via GitHub, asset-archive audit on disk, existing-solutions research, bounded docs/hygiene PR on isolated branch, Codex remainder prompt, shareable package.
 Eve cannot credibly do alone: Windows native preview audition, Bambu slicing on owner machine, physical print/fit/adhesion/support removal, owner artistic audition, merging stacked drafts, licence legal advice. Those are gated, not faked.
