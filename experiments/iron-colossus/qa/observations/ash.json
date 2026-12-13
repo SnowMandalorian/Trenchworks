@@ -1,0 +1,247 @@
+{
+  "csv": {
+    "rows": 54,
+    "meshes": 38,
+    "ids": 8,
+    "triangles": 13571166,
+    "crossingOrTouching": 44329,
+    "skippedComponents": 8,
+    "trianglesWithoutComponentCounts": 12665370
+  },
+  "boolean": {
+    "expected": {
+      "intersect": {
+        "signedVolume": 12585.589859228434,
+        "signedCap": -199.25079855263894
+      },
+      "subtract": {
+        "signedVolume": 8592.255942460708,
+        "signedCap": 199.25079855263894
+      },
+      "union": {
+        "signedVolume": 798342.2559424607,
+        "signedCap": -17800.74920144736
+      }
+    },
+    "lanes": {
+      "native": {
+        "intersect": {
+          "released": true,
+          "sha256": "33f44d17532356e207f9b8bae519e1f6908bb24ceeac2535d12fafd839b05b11",
+          "facets": 123162,
+          "lo": [
+            -75.0,
+            -37.5,
+            8.125
+          ],
+          "hi": [
+            75.0,
+            37.5,
+            40.0
+          ],
+          "degenerate": 0,
+          "paired": true,
+          "signedVolume": 12585.58986032888,
+          "signedCap": -199.25078940954154
+        },
+        "subtract": {
+          "released": true,
+          "sha256": "c44cc090c034c78e16f6b0cecb2b1a30d5c1851de435fabf81ef6465bf345818",
+          "facets": 66632,
+          "lo": [
+            -75.0,
+            -37.5,
+            -35.0
+          ],
+          "hi": [
+            75.0,
+            37.5,
+            8.125
+          ],
+          "degenerate": 0,
+          "paired": true,
+          "signedVolume": 8592.255952745034,
+          "signedCap": 199.25078940954154
+        },
+        "union": {
+          "released": true,
+          "sha256": "756b1d6636413a9b6a48ff895f62ca07c3b370329f14b721ecd4e95e8cc2ed86",
+          "facets": 66348,
+          "lo": [
+            -90.0,
+            -50.0,
+            -35.0
+          ],
+          "hi": [
+            90.0,
+            50.0,
+            52.0
+          ],
+          "degenerate": 0,
+          "paired": true,
+          "signedVolume": 798342.2559533106,
+          "signedCap": -17800.74921059046
+        },
+        "unionMinusSubtractionMinusBox": 5.656620487570763e-07,
+        "sourceMinusDifferenceMinusIntersection": -1.1384772733435966e-05,
+        "withinAbsolute1eMinus6Mm3": false
+      },
+      "browser": {
+        "intersect": {
+          "released": true,
+          "sha256": "60b62c0c69105c762a66e0e57f7ce9742d2c11195279cf9fbfc907ccf77dbeaa",
+          "facets": 128892,
+          "lo": [
+            -75.0,
+            -37.5,
+            8.125
+          ],
+          "hi": [
+            75.0,
+            37.5,
+            40.0
+          ],
+          "degenerate": 0,
+          "paired": true,
+          "signedVolume": 12585.589858214224,
+          "signedCap": -199.25078940954154
+        },
+        "subtract": {
+          "released": true,
+          "sha256": "7304b056dcb0ab058c7f3279d6c61af0c34ac7d991e4426c7484c7f5dca11965",
+          "facets": 69552,
+          "lo": [
+            -75.0,
+            -37.5,
+            -35.0
+          ],
+          "hi": [
+            75.0,
+            37.5,
+            8.125
+          ],
+          "degenerate": 0,
+          "paired": true,
+          "signedVolume": 8592.255951574887,
+          "signedCap": 199.25078940954154
+        },
+        "union": {
+          "released": true,
+          "sha256": "7889df8923f58660ba708389b931da5d8f6ec3e5d1608e3cc7c5eb49cbd2ba07",
+          "facets": 69588,
+          "lo": [
+            -90.0,
+            -50.0,
+            -35.0
+          ],
+          "hi": [
+            90.0,
+            50.0,
+            52.0
+          ],
+          "degenerate": 0,
+          "paired": true,
+          "signedVolume": 798342.2559515749,
+          "signedCap": -17800.74921059046
+        },
+        "unionMinusSubtractionMinusBox": 0.0,
+        "sourceMinusDifferenceMinusIntersection": -8.099968908936717e-06,
+        "withinAbsolute1eMinus6Mm3": false
+      },
+      "blender": {
+        "intersect": {
+          "released": true,
+          "sha256": "dd10b16adc6d12a1a69d1c9ec6cafc7ba1f6d7875fa70856a663613ff5f1c420",
+          "facets": 129260,
+          "lo": [
+            -75.0,
+            -37.5,
+            8.125
+          ],
+          "hi": [
+            75.0,
+            37.5,
+            40.0
+          ],
+          "degenerate": 0,
+          "paired": true,
+          "signedVolume": 12585.589901898245,
+          "signedCap": -199.25079791746793
+        },
+        "subtract": {
+          "released": false,
+          "reason": "one zero-area face reported"
+        },
+        "union": {
+          "released": false,
+          "reason": "one zero-area face reported"
+        }
+      }
+    }
+  },
+  "shrine": {
+    "native": {
+      "sha256": "760aa9d352574672457f1df09cd7e801651598626a8d3c140d6267a23d0b56bd",
+      "facets": 150000,
+      "lo": [
+        -9.534453392028809,
+        -4.7565016746521,
+        0.0
+      ],
+      "hi": [
+        9.534645080566406,
+        4.757962703704834,
+        45.441261291503906
+      ],
+      "degenerate": 0,
+      "paired": true,
+      "signedVolume": 3771.293515563664,
+      "signedCap": 0.0,
+      "maxVertexErrorMm": 1.8970209916282429e-06,
+      "sameOrientedFaces": true,
+      "minimumVertices": 1
+    },
+    "browser": {
+      "sha256": "2387c28e1742b9c37cf6646eb6be58361d509f169176e56da81758ed2a42c1d1",
+      "facets": 150000,
+      "lo": [
+        -9.534453392028809,
+        -4.7565016746521,
+        0.0
+      ],
+      "hi": [
+        9.534645080566406,
+        4.757962703704834,
+        45.441261291503906
+      ],
+      "degenerate": 0,
+      "paired": true,
+      "signedVolume": 3771.293515563664,
+      "signedCap": 0.0,
+      "maxVertexErrorMm": 1.8970209916282429e-06,
+      "sameOrientedFaces": true,
+      "minimumVertices": 1
+    },
+    "blender": {
+      "sha256": "2b907b33103828f5c9c96c7adb021f3b1eebe8965755d06e7dda2bc9c6ec3562",
+      "facets": 150000,
+      "lo": [
+        -9.534453392028809,
+        -4.756501197814941,
+        0.0
+      ],
+      "hi": [
+        9.534645080566406,
+        4.757962703704834,
+        45.441261291503906
+      ],
+      "degenerate": 0,
+      "paired": true,
+      "signedVolume": 3771.2932600563995,
+      "signedCap": 0.0,
+      "maxVertexErrorMm": 3.7193909697572225e-06,
+      "sameOrientedFaces": true,
+      "minimumVertices": 1
+    }
+  }
+}

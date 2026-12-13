@@ -44,7 +44,7 @@ const affine={op:'transform',matrix}
 const clip={op:'cut',normal:[0,0,1],point:[0,0,3.25]}
 const component={op:'component',index:0}
 const crop={op:'crop',min:[-12,-18,-1],max:[8,40,24]}
-async function test(file,ops,{expectedError,submittedHash,cancel=false,cutter,saveAs}={}) {
+async function test(file,ops,{expectedError,submittedHash,cancel=false,cutter,saveAs,expectNonManifold=false}={}) {
   await page.locator('#source').setInputFiles(file)
   if(cutter) await page.locator('#tool').setInputFiles(cutter)
   const recipe={version:1,sourceSha256:submittedHash??(typeof file==='string'?await digest(file):undefined),operations:ops}
@@ -56,6 +56,19 @@ async function test(file,ops,{expectedError,submittedHash,cancel=false,cutter,sa
   await page.waitForFunction(()=>!document.getElementById('run').disabled)
   const wallMs=performance.now()-start,workerSampleBytes=peak||null
   const status=await page.innerText('#status')
+  if(expectNonManifold) {
+    assert.match(status,/^Failed: .*not.?manifold/i)
+    for(const id of ['out','json']) {
+      assert.equal(await page.locator('#'+id).isVisible(),false)
+      assert.equal(await page.locator('#'+id).getAttribute('href'),null)
+    }
+    assert.equal(await page.innerText('#report'),'')
+    assert.equal(await digest(file),recipe.sourceSha256)
+    if(cutter) assert.equal(await digest(cutter),ops.find(o=>o.toolSha256)?.toolSha256)
+    console.log(JSON.stringify({browser:browser.version(),file:basename(file),wallMs,workerSampleBytes,
+      recipe,status,refused:true,sourceRehashed:true,toolRehashed:!!cutter,outputPublished:false}))
+    return
+  }
   if(cancel || expectedError) {
     assert.match(status,cancel?/^Cancelled/:expectedError)
     assert.equal(await page.locator('#out').isVisible(),false)
@@ -81,6 +94,11 @@ async function test(file,ops,{expectedError,submittedHash,cancel=false,cutter,sa
     assert.equal(readback.sha256,receipt.result.sha256)
     assert(Math.abs(readback.volumeMm3-receipt.result.volumeMm3)<=Math.max(.01,Math.abs(receipt.result.volumeMm3)*1e-5))
     receipt.serializedCheck=readback
+  }
+  if(ops.some(o=>o.op==='intersect')) {
+    assert.equal(await digest(file),receipt.input.sha256)
+    assert.equal(await digest(cutter),receipt.tool.sha256)
+    receipt.inputsRehashed=true
   }
   if(saveAs) await copyFile(path,saveAs,constants.COPYFILE_EXCL)
   await download.delete()

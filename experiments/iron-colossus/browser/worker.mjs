@@ -12,9 +12,10 @@ self.onmessage=async ({data})=>{
   // Acknowledge each transferred block before computing the next. The client
   // never needs a full JS output buffer, and never publishes a partial file.
   function emit(chunk) {
-    return new Promise(resolve=>{
+    return new Promise((resolve,reject)=>{
       self.onmessage=resolve
       self.postMessage({chunk},[chunk])
+      if(chunk.byteLength!==0) reject(Error('Transfer failed to detach output buffer.'))
     })
   }
   try {
