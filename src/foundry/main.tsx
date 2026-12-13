@@ -359,6 +359,7 @@ function App() {
           <FolderOpen />
           Reopen
         </button>
+        <button onClick={() => window.open("../../src/field/linked/index.html", "_blank", "noopener")}>Linked originals ↗</button>
         <Workspaces active="foundry" />
       </header>
       <fieldset disabled={busy}>

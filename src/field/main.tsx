@@ -565,6 +565,7 @@ function App() {
           <Download />
           Save .field
         </button>
+        <button onClick={() => window.open("../../src/field/linked/index.html", "_blank", "noopener")}>Linked originals ↗</button>
         <Workspaces active="field" />
       </header>
       <main inert={busy || !!detail}>
@@ -971,6 +972,10 @@ function App() {
                 }
               >
                 Download original
+              </button>
+              <button disabled={busy}
+                onClick={() => window.open('./linked/index.html#source=' + detail.meta.hash, '_blank', 'noopener')}>
+                Place original in Field Studio ↗
               </button>
               <button
                 disabled={busy || !detail.preview.indices.length}

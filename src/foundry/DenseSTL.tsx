@@ -129,6 +129,21 @@ function ReferenceDialog({ file, download, close }: Props & { file: File; close:
               <Download />
               Save original
             </button>
+            <button
+              onClick={() => {
+                const id = crypto.randomUUID()
+                const channel = new BroadcastChannel(id)
+                const timer = setTimeout(() => channel.close(), 60000)
+                channel.onmessage = () => {
+                  channel.postMessage({ file, hash: meta.hash })
+                  clearTimeout(timer)
+                  channel.close()
+                }
+                window.open('../field/linked/index.html#transfer=' + id, '_blank', 'noopener')
+              }}
+            >
+              Place original in Field Studio ↗
+            </button>
             <small>
               Original bytes only. Closing this preview leaves the library and scene unchanged.
             </small>
