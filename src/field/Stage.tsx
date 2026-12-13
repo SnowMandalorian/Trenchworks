@@ -184,6 +184,24 @@ function setup(el: HTMLDivElement, current: { current: Props }) {
           height = width = Math.max(1, box.getSize(new T.Vector3()).length())
         }
       }
+      // Fit the actual height of scenic placements as well as the board.
+      if (view.mode === 'iso' && batches.size) {
+        const box = new T.Box3(
+          new T.Vector3(-width / 2, 0, -height / 2),
+          new T.Vector3(width / 2, 0, height / 2),
+        )
+        for (const { mesh, items } of batches.values()) {
+          if (!mesh.geometry.boundingBox) mesh.geometry.computeBoundingBox()
+          items.forEach((_, i) => {
+            mesh.getMatrixAt(i, tmp.matrix)
+            box.union(mesh.geometry.boundingBox!.clone().applyMatrix4(tmp.matrix))
+          })
+        }
+        box.getCenter(target)
+        const size = box.getSize(new T.Vector3())
+        width = size.x
+        height = size.z + size.y * 0.7
+      }
       controls.target.copy(target)
       camera.position
         .copy(view.mode === 'top' ? new T.Vector3(0, 1, 0.00001) : new T.Vector3(0.48, 1, 0.85))

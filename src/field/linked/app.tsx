@@ -1,5 +1,8 @@
 import { Foundry } from './Foundry'
-import { Shelf } from './Shelf'
+import { fetchOriginal, Shelf } from './Shelf'
+import { batches, archive } from './pack'
+import { Workspaces } from '../../Workspaces'
+import type { Card } from '../model'
 import { qualify, processOriginal } from './native'
 import { original, referenceStore, references } from '../references'
 import type { Reference } from '../../foundry/dense'
@@ -71,7 +74,35 @@ function App() {
   const [history, remember] = useState<Layout[]>([])
   const [stored, list] = useState<Reference[]>([])
   const [edited, offer] = useState<File>()
-  const [intent, plan] = useState('review')
+  const [intent, plan] = useState('strict')
+  const [rows, mount] = useState<Card[] | null>(null)
+  const [scenes, examples] = useState<{ title: string; layout: object }[]>([])
+  const [owned, confirmRights] = useState(false)
+  const [base, includeBase] = useState(false)
+  useEffect(() => {
+    fetch('/field-shelf.json')
+      .then(async (r) => {
+        if (!r.ok || !r.headers.get('content-type')?.includes('json')) return []
+        const cards: Card[] = await r.json()
+        return cards.filter((c) => /^[a-f0-9]{64}$/.test(c.hash))
+      })
+      .then(mount)
+      .catch(() => say('Library unavailable. Reload before processing.'))
+    fetch('/field-scenes.json')
+      .then((r) => r.json())
+      .then((data) => {
+        if (Array.isArray(data)) examples(data)
+      })
+      .catch(() => {})
+  }, [])
+  const catalog = useMemo(() => new Map(rows?.map((c) => [c.hash, c])), [rows])
+  function permitted(hash: string) {
+    if (!rows) throw Error('Wait for library verification.')
+    const c = catalog.get(hash)
+    if (c && !c.allowed) throw Error('Preview only · ' + (c.reason || 'Unverified source terms.'))
+    if (!c && !owned) throw Error('Confirm permission for your own files before processing.')
+    return c || { hash, licence: 'Permission confirmed by user for this operation' }
+  }
   async function loadStored(r: Reference) {
     try {
       const db = await referenceStore()
@@ -118,7 +149,7 @@ function App() {
   const [receipt, record] = useState('')
   const [busy, lock] = useState(false)
   const active = useRef<AbortController | null>(null)
-  const [view, frame] = useState<{ mode: 'iso' | 'focus' }>({ mode: 'iso' })
+  const [view, frame] = useState<{ mode: 'iso' | 'focus' | 'top' }>({ mode: 'iso' })
   const refs = useMemo(() => new Map([...assets].map(([id, a]) => [id, a.master.meta])), [assets])
   const chosen = layout.items.filter((p) => selection.includes(p.id))
   const first = chosen[0],
@@ -166,13 +197,20 @@ function App() {
       lock(false)
     }
   }
-  function saveScene() {
+  function serialize() {
     const data = JSON.parse(save(layout, refs))
     data.names = Object.fromEntries(layout.items.map((p) => [p.asset, refs.get(p.asset)!.name]))
     data.history = history
+    data.foundation = base
+    data.credits = [...new Set(layout.items.map((p) => p.asset))]
+      .map((id) => catalog.get(id.slice(7)))
+      .filter(Boolean)
     while (JSON.stringify(data).length > 900000 && data.history.length)
       data.history = data.history.slice(1)
-    const file = json(JSON.stringify(data))
+    return JSON.stringify(data)
+  }
+  function saveScene() {
+    const file = json(serialize())
     if (file.size > 2 * 1024 ** 2) return say('Scene too large. Reduce placements before saving.')
     download('layout.colossus.json', file)
   }
@@ -200,9 +238,93 @@ function App() {
       .map((f) => restore(JSON.stringify({ ...data, field: f, history: undefined }), catalog))
     commit(next, [], all)
     remember(restored)
+    includeBase(data.foundation === true)
     request('')
     frame({ mode: 'iso' })
-    say('Reopened ' + next.items.length + ' placements.')
+    say('Reopened ' + next.items.length + ' placements. For scenery with overhangs, choose Allow supports before exporting the ZIP.')
+  }
+  async function pack(signal: AbortSignal) {
+    const text = serialize()
+    if (json(text).size > 2 * 1024 ** 2) throw Error('Layout exceeds 2 MiB.')
+    const groups = batches(layout)
+    let total = 0
+    for (const [p] of groups) {
+      const { meta } = assets.get(p.asset)!.master
+      permitted(meta.hash)
+      if (meta.facets > 600000)
+        throw Error(meta.name + ' exceeds the 600,000-face plate check. Use individual inspection.')
+      total += meta.size
+    }
+    if (total > 96 * 1024 ** 2)
+      throw Error('Assembly exceeds 96 MiB of distinct parts. Split into smaller layouts.')
+    const parts = []
+    let supported = 0
+    for (const group of groups) {
+      const p = group[0],
+        master = assets.get(p.asset)!.master
+      const label = parts.length + 1 + ' / ' + groups.length + ' · ' + master.meta.name
+      try {
+        const { low, high } = master.meta
+        // Avoid moving fine details to a less precise float32 range. Slicers centre each STL.
+        const x = (low[0] + high[0]) * p.scale * (p.mirrorX ? -0.5 : 0.5)
+        const y = (low[1] + high[1]) * p.scale * 0.5
+        const { output, receipt } = await run(
+          { master, plate: true, placement: { ...p, x, y, z: 0, angle: 0 } },
+          signal,
+          (n) => say(label + ' · ' + n + '%'),
+        )
+        say(label + ' · checking topology and supports…')
+        const gate = await qualify(output, receipt.sha256, signal)
+        if (!gate.topology || (!gate.strict && intent === 'strict')) throw Error(gate.reason)
+        if (!gate.strict) supported++
+        const name: string =
+          String(parts.length + 1).padStart(2, '0') +
+          '-' +
+          master.meta.name.replace(/[^a-z0-9_-]/gi, '_').slice(0, 55) +
+          '-x' +
+          group.length +
+          (gate.strict ? '-strict' : '-support-review') +
+          '.stl'
+        parts.push({
+          name,
+          output,
+          sha256: receipt.sha256,
+          source: permitted(master.meta.hash),
+          transform: receipt.recipe,
+          bedRoundoffMm: receipt.bedRoundoffMm,
+          gate,
+          copies: group.length,
+          placements: group,
+        })
+      } catch (e) {
+        throw Error(label + ' · ' + String(e) + ' No ZIP written.')
+      }
+    }
+    say('Checking foundation and packaging separate parts…')
+    const manifest = {
+      format: 'trenchworks-assembly/1',
+      units: 'mm',
+      sliced: false,
+      printed: false,
+      parts: parts.map(({ output, ...part }) => part),
+    }
+    const zip = await archive(
+      {
+        manifest,
+        parts,
+        layout: text,
+        base: base ? { width: layout.width, height: layout.height } : null,
+      },
+      signal,
+    )
+    signal.throwIfAborted()
+    download(supported ? 'assembly-support-review.zip' : 'assembly-strict.zip', zip)
+    say(
+      parts.length +
+        ' distinct parts · ' +
+        supported +
+        ' need support review. Slice each separately. Check fit before printing.',
+    )
   }
   async function publish(
     output: Blob,
@@ -215,6 +337,8 @@ function App() {
     const gate = await qualify(output, hash, signal)
     signal.throwIfAborted()
     if (intent === 'strict' && !gate.strict) throw Error('Strict export blocked. ' + gate.reason)
+    if (!gate.strict && intent !== 'review' && !gate.topology)
+      throw Error('Export blocked. ' + gate.reason)
     const filename =
       (native ? 'edit' : 'part') + (gate.strict ? '-strict' : '-unqualified') + '.stl'
     download(filename, output)
@@ -222,6 +346,7 @@ function App() {
     record(
       JSON.stringify({
         ...receipt,
+        sourceCredit: permitted(ref!.hash),
         status: gate.strict ? 'strict digital pass' : 'unqualified',
         gate,
         assembly: 'Separate component',
@@ -245,17 +370,41 @@ function App() {
     await perform(async (signal) => {
       const file = typeof source === 'function' ? await source() : source
       signal.throwIfAborted()
+      const all = new Map(assets)
+      let relink = pending
+      let files: (File | Card)[] = [file, ...additional]
       if (file.name.toLowerCase().endsWith('.json')) {
         if (file.size > 2 * 1024 * 1024)
           throw Error('Scene exceeds Field Studio’s 2 MiB header limit.')
         const text = await file.text()
         signal.throwIfAborted()
-        reopen(text)
-        return
+        const data = JSON.parse(text)
+        if (data?.format !== 'colossus-layout/1' || data.units !== 'mm' || data.up !== 'Z')
+          throw Error('Choose a linked layout.')
+        validate(data.field)
+        relink = text
+        files = []
+        const ids = new Set<string>(data.field.items.map((p: Placement) => p.asset))
+        for (const id of ids) {
+          if (all.has(id)) continue
+          const card = catalog.get(id.slice(7))
+          if (card && id === 'sha256-' + card.hash) files.push(card)
+        }
+        if (files.reduce((n, f) => n + f.size, 0) > 512 * 1024 ** 2)
+          throw Error('Automatic relink exceeds 512 MiB. Load fewer sources or split the layout.')
       }
-      const all = new Map(assets)
-      const files = [file, ...additional]
-      for (const file of files) {
+      for (const input of files) {
+        let file: File
+        if (input instanceof File) file = input
+        else {
+          say('Relinking ' + input.file + '…')
+          try {
+            file = await fetchOriginal(input, signal)
+          } catch {
+            signal.throwIfAborted()
+            continue
+          }
+        }
         const result = await job<DenseResult>(
           { kind: 'scan', name: file.name, blob: file },
           signal,
@@ -264,7 +413,8 @@ function App() {
         signal.throwIfAborted()
         const { meta, preview } = result,
           id = sourceId(meta)
-        if (expected && meta.hash !== expected)
+        const required = input instanceof File ? expected : input.hash
+        if (required && meta.hash !== required)
           throw Error('Retained original hash mismatch. Reopen the file from disk.')
         if (!preview.indices.length) throw Error('No usable preview faces.')
         if (all.has(id)) {
@@ -284,8 +434,8 @@ function App() {
             reflected: previewOf(meta, preview, true),
           })
         }
-        if (pending) {
-          if (!JSON.parse(pending).field.items.some((p: Placement) => p.asset === id))
+        if (relink) {
+          if (!JSON.parse(relink).field.items.some((p: Placement) => p.asset === id))
             throw Error('Wrong original. Choose the matching SHA-256 or stop relinking.')
           continue
         }
@@ -295,9 +445,9 @@ function App() {
         frame({ mode: 'focus' })
         say('Source verified. Display is approximate; export uses the original.')
       }
-      if (pending) {
+      if (relink) {
         cache(all)
-        reopen(pending, all)
+        reopen(relink, all)
       }
     })
   }
@@ -349,17 +499,20 @@ function App() {
   return (
     <main>
       <header>
-        <b>FIELD STUDIO</b> / Linked originals
-        <a href="../index.html" target="_blank" rel="noopener">
-          Library ↗
-        </a>
-        <a href="../../foundry/index.html" target="_blank" rel="noopener">
-          Iron Foundry ↗
-        </a>
-        <span>IRON COLOSSUS · mm · Z up</span>
+        <b>TRENCHWORKS</b> / Scenic Studio <Workspaces active="studio" />
+        <span>Linked originals · mm · Z up</span>
       </header>
       <aside>
         <fieldset disabled={busy}>
+          <Shelf
+            rows={rows ?? []}
+            place={(card) =>
+              open(() => {
+                say('Loading ' + card.file + '…')
+                return fetchOriginal(card, active.current!.signal)
+              }, card.hash)
+            }
+          />
           <label className="picker">
             Open original STL or layout
             <input
@@ -373,22 +526,6 @@ function App() {
               }}
             />
           </label>
-          <Shelf
-            place={(card) =>
-              open(async () => {
-                say('Loading original from the local shelf…')
-                const response = await fetch('/field-source/' + card.hash + '.stl', {
-                  signal: active.current?.signal,
-                })
-                if (!response.ok)
-                  throw Error('Missing shelf original. Restore it or choose the STL manually.')
-                const blob = await response.blob()
-                if (blob.size !== card.size)
-                  throw Error('Shelf file size changed. Check the original.')
-                return new File([blob], card.file)
-              }, card.hash)
-            }
-          />
           {stored.length > 0 && (
             <select
               aria-label="Retained originals"
@@ -465,13 +602,13 @@ function App() {
               Undo
             </button>
             <button onClick={() => frame({ mode: 'iso' })}>Fit board</button>
+            <button onClick={() => frame({ mode: 'top' })}>Top</button>
             <button onClick={() => frame({ mode: 'focus' })} disabled={!first}>
               Focus
             </button>
           </section>
           <p>
-            Save originals separately. Open a layout, then choose its STLs together to relink by
-            SHA-256.
+            Shelf files relink by SHA-256. Keep other originals and edited copies beside the layout.
           </p>
           {pending && (
             <button
@@ -519,6 +656,44 @@ function App() {
               Ungroup
             </button>
           </section>
+          {layout.items.length > 0 && (
+            <div className="export">
+              <label>
+                Export intent
+                <select value={intent} onChange={(e) => plan(e.target.value)}>
+                  <option value="strict">Strict support-free only</option>
+                  <option value="supported">Allow supports · slicer review</option>
+                  <option value="review">Single STL · allow unqualified review</option>
+                </select>
+              </label>
+              <label>
+                <input
+                  type="checkbox"
+                  checked={owned}
+                  onChange={(e) => confirmRights(e.target.checked)}
+                />{' '}
+                I have permission to edit files I supply.
+              </label>
+              <label>
+                <input
+                  type="checkbox"
+                  checked={base}
+                  onChange={(e) => includeBase(e.target.checked)}
+                />{' '}
+                Include split base + loose key in ZIP
+              </label>
+              {base && (
+                <small>4 mm base · centre seam · 80–490 × 60–245 mm. Artwork stays separate.</small>
+              )}
+              <button disabled={!!pending || intent === 'review'} onClick={() => perform(pack)}>
+                Export assembly ZIP
+              </button>
+              <small>
+                One STL per variant, grounded within 0.00001 mm. Centre each in the slicer. Check
+                overlaps and supports.
+              </small>
+            </div>
+          )}
           {ref && (
             <>
               <h2>{chosen.length} selected</h2>
@@ -539,7 +714,7 @@ function App() {
                   Remove
                 </button>
               </section>
-              {chosen.length === 1 && (
+              {chosen.length > 0 && (
                 <form
                   key={JSON.stringify(first)}
                   onSubmit={(e) => {
@@ -554,25 +729,37 @@ function App() {
                     </label>
                   ))}
                   <button>Apply</button>
+                  {chosen.length > 1 && (
+                    <small>
+                      XYZ offsets use the first part. Yaw rotates about the group centre. Scale
+                      changes each part locally.
+                    </small>
+                  )}
                 </form>
               )}
               {chosen.length === 1 ? (
                 <>
                   <p>
+                    {catalog.get(ref.hash)?.title || ref.name} ·{' '}
+                    {catalog.get(ref.hash)?.licence ||
+                      (catalog.has(ref.hash) ? 'Preview only' : 'Local import')}
+                    <br />
+                    {ref.high
+                      .map((x, i) => ((x - ref.low[i]) * first.scale).toFixed(1))
+                      .join(' × ')}{' '}
+                    mm before yaw
+                    <br />
+                    {ref.degenerate > 0 && (
+                      <strong>
+                        {ref.degenerate} zero-area triangles. Use a checked repair copy.
+                        <br />
+                      </strong>
+                    )}
                     Source: {ref.facets.toLocaleString('en-US')} faces
                     <br />
                     Display: {previews.get(first.asset)!.indices.length / 3} faces
                   </p>
                   <code>{ref.hash}</code>
-                  <label>
-                    Export intent
-                    <select value={intent} onChange={(e) => plan(e.target.value)}>
-                      <option value="review">Review · allow unqualified parts</option>
-                      <option value="strict">Strict support-free only</option>
-                      <option value="supported">Conventional supports · check in slicer</option>
-                      <option value="assembly">Separate assembly · check each part</option>
-                    </select>
-                  </label>
                   <section>
                     <button
                       onClick={() =>
@@ -585,6 +772,7 @@ function App() {
                       className="accent"
                       onClick={() =>
                         perform(async (signal) => {
+                          permitted(ref.hash)
                           const data = await run(
                             { master: assets.get(first.asset)!.master, placement: first },
                             signal,
@@ -602,12 +790,14 @@ function App() {
                     key={first.id}
                     submit={(form) =>
                       perform(async (signal) => {
+                        permitted(ref.hash)
                         const { output, receipt } = await processOriginal(
                           assets.get(first.asset)!.master,
                           recipe(first, ref),
                           form,
                           signal,
                           say,
+                          permitted,
                         )
                         await publish(output, receipt.output.sha256, receipt, signal, true)
                       })
@@ -653,6 +843,31 @@ function App() {
           drawing={false}
           onLine={() => {}}
         />
+        {!layout.items.length && !busy && !pending && rows && (
+          <div className="welcome">
+            <h1>Build a scene</h1>
+            Browse terrain or drop a binary STL here. For modular trenches, choose Tile editor in
+            Workspaces.
+            {scenes.length > 0 && (
+              <>
+                <h2>Open an editable example</h2>
+                <div className="samples">
+                  {scenes.slice(0, 4).map((scene, i) => (
+                    <button
+                      key={i}
+                      onClick={() =>
+                        void open(new File([JSON.stringify(scene.layout)], 'example.json'))
+                      }
+                    >
+                      <img alt="" src={'/field-scene-' + i + '.png'} />
+                      <strong>{scene.title}</strong>
+                    </button>
+                  ))}
+                </div>
+              </>
+            )}
+          </div>
+        )}
         <div className="note">
           Display only · Drag to move · Shift-click to select · Scroll to zoom
         </div>

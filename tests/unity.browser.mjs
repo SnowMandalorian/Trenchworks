@@ -12,7 +12,7 @@ const button=(p,name)=>p.getByRole('button',{name,exact:true})
 async function go(p,name,popup){
   await button(p,'Workspaces').click()
   const menu=p.getByRole('navigation',{name:'Trenchworks workspaces'})
-  assert.equal(await menu.getByRole('link').count(),3)
+  assert.equal(await menu.getByRole('link').count(),4)
   const link=menu.getByRole('link',{name:new RegExp(name)})
   const target=popup?p.waitForEvent('popup'):p
   await link.click()
@@ -99,5 +99,8 @@ try {
   const editor=await go(field,'Tile editor',true)
   await button(editor,'Workspaces').waitFor()
   assert.deepEqual(errors,[])
-  console.log('PASS four workspaces')
+  const studio=await go(editor,'Scenic Studio',true)
+  await button(studio,'Workspaces').waitFor()
+  if(process.env.UNITY_SHELF) await studio.locator('button.browse:enabled').waitFor()
+  console.log('PASS five workspaces')
 }finally{await browser.close()}

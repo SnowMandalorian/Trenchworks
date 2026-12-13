@@ -2,28 +2,30 @@ import type { Master } from './bake'
 import type { Recipe } from './model'
 
 export function qualify(file: Blob, hash: string, signal: AbortSignal) {
-  return new Promise<{ strict: boolean; reason?: string }>((resolve, reject) => {
-    signal.throwIfAborted()
-    const worker = new Worker(new URL('./gate.worker.ts', import.meta.url), { type: 'module' })
-    const finish = () => {
-      worker.terminate()
-      signal.removeEventListener('abort', stop)
-      clearTimeout(timer)
-    }
-    const stop = () => {
-      finish()
-      reject(Error('Validation stopped.'))
-    }
-    const timer = setTimeout(stop, 90000)
-    signal.addEventListener('abort', stop, { once: true })
-    worker.onerror = stop
-    worker.onmessage = ({ data }) => {
-      finish()
-      if (data.error) reject(Error(data.error))
-      else resolve(data)
-    }
-    worker.postMessage({ file, hash })
-  })
+  return new Promise<{ strict: boolean; topology?: boolean; reason?: string }>(
+    (resolve, reject) => {
+      signal.throwIfAborted()
+      const worker = new Worker(new URL('./gate.worker.ts', import.meta.url), { type: 'module' })
+      const finish = () => {
+        worker.terminate()
+        signal.removeEventListener('abort', stop)
+        clearTimeout(timer)
+      }
+      const stop = () => {
+        finish()
+        reject(Error('Validation stopped.'))
+      }
+      const timer = setTimeout(stop, 90000)
+      signal.addEventListener('abort', stop, { once: true })
+      worker.onerror = stop
+      worker.onmessage = ({ data }) => {
+        finish()
+        if (data.error) reject(Error(data.error))
+        else resolve(data)
+      }
+      worker.postMessage({ file, hash })
+    },
+  )
 }
 
 export async function processOriginal(
@@ -32,6 +34,7 @@ export async function processOriginal(
   form: FormData,
   signal: AbortSignal,
   say: (s: string) => void,
+  checkTool: (hash: string) => void,
 ) {
   const op = String(form.get('operation'))
   const vector = (key: string) => ['X', 'Y', 'Z'].map((axis) => Number(form.get(key + axis)))
@@ -47,9 +50,11 @@ export async function processOriginal(
   if (boolean) {
     const bytes = await tool!.arrayBuffer()
     const digest = new Uint8Array(await crypto.subtle.digest('SHA-256', bytes))
+    const toolSha256 = Array.from(digest, (n) => n.toString(16).padStart(2, '0')).join('')
+    checkTool(toolSha256)
     operations.push({
       op,
-      toolSha256: Array.from(digest, (n) => n.toString(16).padStart(2, '0')).join(''),
+      toolSha256,
     })
   }
   const job = { ...pose, operations }

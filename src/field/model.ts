@@ -32,6 +32,15 @@ export type Card = {
   title: string
   creator?: string
   terms?: string
+  allowed?: boolean
+  reason?: string
+  licence?: string
+  licence_source_url?: string
+  licence_verified_at?: string
+  licence_notes?: string
+  obligations?: string[]
+  scaleHint?: string
+  parentHash?: string
   category: string
   dense: boolean
   thumb?: boolean

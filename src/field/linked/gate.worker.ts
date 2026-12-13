@@ -1,4 +1,4 @@
-import { verifyStl } from '../../geometry/binaryStl'
+import { inspectStl } from '../../geometry/binaryStl'
 import { sha256 } from '@noble/hashes/sha256'
 import { bytesToHex } from '@noble/hashes/utils'
 
@@ -16,7 +16,7 @@ self.onmessage = async ({ data: { file, hash } }) => {
       reason: 'Above the 600,000-face browser validation budget.',
     })
   try {
-    verifyStl(bytes)
+    const { steep } = inspectStl(bytes)
     const lo = [Infinity, Infinity, Infinity],
       hi = lo.map(() => -Infinity)
     let bed = false,
@@ -33,7 +33,18 @@ self.onmessage = async ({ data: { file, hash } }) => {
     }
     if (!(volume > 0) || !bed || lo[2] !== 0 || hi.some((x, i) => x - lo[i] > 245))
       throw Error('Check orientation, footprint, Z = 0 and 245 mm envelope.')
-    self.postMessage({ strict: true, facets, lo, hi, volumeMm3: volume / 6 })
+    self.postMessage({
+      strict: !steep,
+      topology: true,
+      steep,
+      facets,
+      lo,
+      hi,
+      volumeMm3: volume / 6,
+      reason: steep
+        ? steep + ' faces exceed 45°. Slice with supports and inspect contact.'
+        : undefined,
+    })
   } catch (e) {
     self.postMessage({ strict: false, reason: String(e) })
   }

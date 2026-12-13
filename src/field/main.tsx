@@ -332,6 +332,7 @@ function App() {
   function choose(key: string, x = 0, y = 0) {
     void task(async (lib, s) => {
       const card = shelf.find((c) => c.hash === key)
+      if (card?.allowed === false) throw Error('Preview only. Use Workspaces → Scenic Studio to inspect this original. Verify its licence before editing.')
       if (card?.dense) {
         const stored = dense.find((d) => d.hash === key)
         return denseOpen(

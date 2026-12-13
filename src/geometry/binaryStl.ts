@@ -5,6 +5,11 @@ function normal(a:ArrayLike<number>,b:ArrayLike<number>,c:ArrayLike<number>){
  return [y*k-z*j,z*i-x*k,x*j-y*i]
 }
 export function verifyStl(bytes:ArrayBuffer,expectedShells=1){
+ return inspectStl(bytes,expectedShells,true).facets
+}
+// Always finish topology checks on supported parts. This never issues a strict pass.
+export function inspectStl(bytes:ArrayBuffer,expectedShells=1,strict=false){
+ let steep=0
  const data=new DataView(bytes),n=data.getUint32(80,true)
  if(!n||84+n*50!==bytes.byteLength)throw Error('Invalid STL triangle table.')
  const vertices=new Map<string,number>(),edges=new Map<number,number>(),parent=new Int32Array(n)
@@ -20,7 +25,10 @@ export function verifyStl(bytes:ArrayBuffer,expectedShells=1){
    }
    const v=normal(points[0],points[1],points[2]),length=Math.hypot(...v)
    if(!length)throw Error('Degenerate STL triangle.')
-   if(v[2]/length < -Math.SQRT1_2-.0002 && points.some(p=>p[2]>.0001))throw Error('A downward face exceeds the 45° print limit at '+points[0].join(', ')+'.')
+   if(v[2]/length < -Math.SQRT1_2-.0002 && points.some(p=>p[2]>.0001)){
+    if(strict)throw Error('A downward face exceeds the 45° print limit at '+points[0].join(', ')+'.')
+    steep++
+   }
    for(let j=0;j<3;j++){
     const a=ids[j],b=ids[(j+1)%3],key=Math.min(a,b)*radix+Math.max(a,b),sign=a<b?1:-1,other=edges.get(key)
     if(other===undefined)edges.set(key,sign*(i+1))
@@ -33,7 +41,7 @@ export function verifyStl(bytes:ArrayBuffer,expectedShells=1){
  for(const count of edges.values())if(count!==0)throw Error('The STL has an open edge.')
  let shells=0;for(let i=0;i<n;i++)if(parent[i]===i)shells++
  if(shells!==expectedShells)throw Error('Expected '+expectedShells+' closed shells, found '+shells+'.')
- return n
+ return {facets:n,steep}
 }
 // Raw working copy only. Production export must call binaryStl below.
 export function encodeMesh(mesh:MeshData){

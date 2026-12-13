@@ -4,12 +4,12 @@ import { preflight, type Reference } from '../../foundry/dense'
 import { recipe, type Placement } from './model'
 
 export type Master = { kind: 'original'; meta: Reference; file: Blob }
-export type BakeJob = { master: Master; placement: Placement }
+export type BakeJob = { master: Master; placement: Placement; plate?: boolean }
 
 // Return one *unqualified* transformed mesh only after digest, bounds and facets agree.
 // The source is always a re-read binary STL, never a viewport buffer.
 export async function bake(
-  { master, placement }: BakeJob,
+  { master, placement, plate }: BakeJob,
   progress: (pct: number) => void = () => {},
 ) {
   if (master.kind !== 'original' || !(master.file instanceof Blob))
@@ -54,6 +54,8 @@ export async function bake(
           high[k] = Math.max(high[k], v)
           const p = k * 4
           b[target + k] = a[p] * x + a[p + 1] * y + a[p + 2] * z + a[p + 3]
+          // Plate-only contact normalization, recorded separately from the affine recipe.
+          if (plate && k === 2 && Math.abs(b[target+k]) <= 0.00001) b[target+k] = 0
           const o = b[target + k]
           if (!Number.isFinite(o)) throw Error('Non-finite input or transformed coordinate.')
           outLow[k] = Math.min(outLow[k], o)
@@ -89,6 +91,7 @@ export async function bake(
     output: new Blob(pieces, { type: 'model/stl' }),
     receipt: {
       recipe: job,
+      bedRoundoffMm: plate ? 0.00001 : undefined,
       facets: count,
       low: outLow,
       high: outHigh,

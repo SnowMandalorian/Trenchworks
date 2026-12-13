@@ -6,9 +6,11 @@ import reelUrl from '../../examples/scenic-props/cable-reel.stl?url&inline'
 import cairnUrl from '../../examples/scenic-props/survey-cairn.stl?url&inline'
 import louverUrl from '../../examples/industrial-scenery/louver-box.stl?url&inline'
 import kilnUrl from '../../examples/industrial-scenery/kiln-stack.stl?url&inline'
+import orchardUrl from '../../examples/orchard-cargo/orchard-skid.stl?url&inline'
 // Display metadata only; project serialization still uses the regular imported STL definition.
-interface ScenicSample {name:string;url:string;mm:number;category:string;keywords:string[];zones?:Zone[];thumbnail?:string;nozzle?:number;steepDownwardFaces?:number}
+interface ScenicSample {name:string;url:string;mm:number;category:string;keywords:string[];zones?:Zone[];thumbnail?:string;nozzle?:number;steepDownwardFaces?:number;qualification?:'blocked'|'corrected'}
 const scenery:readonly ScenicSample[] = [
+ {name:'Orchard Skid', url:orchardUrl, mm:14, category:'Supplies', keywords:['cargo','chests','orchard','skid']},
  {name:'Cable reel', url:reelUrl, mm:14, category:'Industrial', keywords:['spool','cable','winding']},
  {name:'Survey cairn', url:cairnUrl, mm:16, category:'Landmarks', keywords:['stones','rock','marker']},
  {name:'Louver box', url:louverUrl, mm:16, category:'Industrial', keywords:['vent','ventilation','cooling','louvered']},
@@ -24,7 +26,7 @@ const thumbUrls=import.meta.glob<string>('../assets/siege-lines/*.png',{eager:tr
 const siegeSamples:ScenicSample[]=Object.values(generated).flat().flatMap(record=>{
  const url=meshUrls['../assets/siege-lines/'+record.file]
  if(!url||!record.zones.length||!Number.isFinite(record.mm)||record.mm<=0||record.mm>256||record.triangles>180000)return []
- return [{name:record.name,url,mm:record.mm,category:record.category,keywords:record.keywords,zones:record.zones,nozzle:record.nozzle,steepDownwardFaces:record.steepDownwardFaces,thumbnail:record.thumbnail?thumbUrls['../assets/siege-lines/'+record.thumbnail]:undefined}]
+ return [{name:record.name,url,mm:record.mm,category:record.category,keywords:record.keywords,zones:record.zones,nozzle:record.nozzle,steepDownwardFaces:record.steepDownwardFaces,qualification:record.id.startsWith('sl-duckboards-relief-')?'corrected':'blocked',thumbnail:record.thumbnail?thumbUrls['../assets/siege-lines/'+record.thumbnail]:undefined}]
 })
 const siegeCategories=Array.from(new Set(siegeSamples.map(s=>s.category))).sort()
 export function ImportPanel({busy,submit}:{busy:boolean;submit:(file:File,settings:ImportSettings)=>Promise<void>}){
@@ -67,7 +69,7 @@ export function ImportPanel({busy,submit}:{busy:boolean;submit:(file:File,settin
  <details className="siege-collection">
  <summary>Siege Lines collection · {siegeSamples.length} mesh variants</summary>
  {siegeSamples.length===0?<small>Collection meshes have not been generated in this build. See release instructions.</small>:<>
- <p>Scenic candidates at their designed scale. Import and placement checks still apply. Fused or hybrid export may refuse steep faces; check the slicer and print separately where necessary.</p>
+ <p>Original variants passed import and placement but failed the current support-free export checks. Corrected relief candidates passed computational qualification; physical printing remains untested. Existing export guards remain active.</p>
  <fieldset disabled={locked} style={{border:0,padding:0,margin:0}}>
   <label>Search Siege Lines<input type="search" value={siegeQuery} onChange={e=>setSiegeQuery(e.target.value)} placeholder="Name or category"/></label>
   <label>Siege Lines category<select value={siegeCategory} onChange={e=>setSiegeCategory(e.target.value)}><option value="">All categories</option>{siegeCategories.map(c=><option key={c}>{c}</option>)}</select></label>
@@ -75,7 +77,7 @@ export function ImportPanel({busy,submit}:{busy:boolean;submit:(file:File,settin
   {siegeMatches.map(sample=><button type="button" className="rotate-tile" key={sample.name} style={{display:'flex',flexDirection:'column',alignItems:'stretch',height:'auto',whiteSpace:'normal',padding:6,textAlign:'left'}} onClick={()=>void chooseSample(sample)}>
    {sample.thumbnail&&<img src={sample.thumbnail} loading="lazy" alt="" style={{width:'100%',aspectRatio:'4/3',objectFit:'cover',borderRadius:4}}/>}
    <strong>{sample.name}</strong><small>{sample.mm.toFixed(1)} mm · {sample.nozzle} mm nozzle</small>
-   <small>{sample.steepDownwardFaces?'Slicing review needed':'Mesh screened'}</small>
+   <small>{sample.qualification==='corrected'?'Computationally qualified candidate':'Support-free export blocked'}</small>
   </button>)}
   </div>
   {!siegeMatches.length&&<small role="status">No matching Siege Lines assets.</small>}

@@ -4,3 +4,6 @@ dist/
 
 .iron/
 __pycache__/
+src/assets/siege-lines/
+src/assets/siege-lines-tiles/
+examples/siege-lines-corrections/generated/

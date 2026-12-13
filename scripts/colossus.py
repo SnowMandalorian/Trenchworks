@@ -1,5 +1,7 @@
 """Serve only the compiled UI and one bounded, same-origin native job at a time."""
 import hashlib
+import io
+import collection
 import http.client
 import json
 import os
@@ -34,19 +36,8 @@ def shelf_files():
     config = ROOT / ".iron/shelf.txt"
     default = config.read_text(encoding="utf-8-sig").strip() if config.is_file() else ROOT.parent/"Iron Foundry Library/Eva"
     root = Path(os.environ.get("TRENCHWORKS_SHELF", default))
-    catalog = root / "shelf.json"
-    if not catalog.is_file():
-        return {}
-    files = {"/field-shelf.json": (catalog, "application/json"),
-             "/field-example.field": (root/"Trench network.field", "application/octet-stream")}
-    for row in json.loads(catalog.read_text(encoding="utf-8-sig")):
-        key = row["hash"]
-        if not re.fullmatch("[a-f0-9]{64}", key):
-            raise ValueError("Invalid shelf key")
-        models = root/"models" if row.get("thumb") else root.parent/"Warhammer"/"meshes"
-        files[f"/field-source/{key}.stl"] = (models/(key+".stl"), "application/octet-stream")
-        files[f"/field-thumb/{key}.png"] = (root/"thumb"/(key+".png"), "image/png")
-    return files
+    library = Path(os.environ.get("TRENCHWORKS_LIBRARY", ROOT/".iron/library"))
+    return collection.mount(root, library)
 
 
 def worker(name):
@@ -137,13 +128,13 @@ class Preview(SimpleHTTPRequestHandler):
                 return
             path, mime = entry
             try:
-                stream = path.open("rb")
+                stream = io.BytesIO(path) if isinstance(path, bytes) else path.open("rb")
             except OSError:
                 self.send_error(404)
                 return
             self.send_response(200)
             self.send_header("Content-Type", mime)
-            self.send_header("Content-Length", str(os.fstat(stream.fileno()).st_size))
+            self.send_header("Content-Length", str(len(path) if isinstance(path, bytes) else os.fstat(stream.fileno()).st_size))
             self.send_header("Cache-Control", "private, no-store")
             self.send_header("Cross-Origin-Resource-Policy", "same-origin")
             self.send_header("X-Content-Type-Options", "nosniff")
@@ -176,6 +167,9 @@ class Preview(SimpleHTTPRequestHandler):
             spec = json.loads(raw)
             if not isinstance(spec, dict) or not 1 <= len(spec.get("operations", [])) <= 4:
                 raise ValueError("Expected one to four operations.")
+            keys = [spec.get("sourceSha256")] + [op.get("toolSha256") for op in spec["operations"] if isinstance(op, dict)]
+            if any(key in getattr(self.server, "held", set()) for key in keys):
+                raise ValueError("Shelf licence hold. Verify the source and restart Trenchworks.")
             if psutil.virtual_memory().available < LIMIT + 512*MIB or shutil.disk_usage(tempfile.gettempdir()).free < 2*LIMIT:
                 raise ValueError("Free 2.5 GiB RAM and 4 GiB temporary disk space before editing.")
             with tempfile.TemporaryDirectory(prefix="iron-") as td:
@@ -217,22 +211,23 @@ if __name__ == "__main__":
     if sys.argv[1:2] == ["--worker"]:
         worker(sys.argv[2])
     route = "/src/field/linked/index.html"
-    url = "http://127.0.0.1:4879" + route
+    port = int(os.environ.get("TRENCHWORKS_PORT", "4879"))
+    url = f"http://127.0.0.1:{port}" + route
     try:
-        preview = LocalServer(("127.0.0.1", 4879), Preview)
+        preview = LocalServer(("127.0.0.1", port), Preview)
     except OSError:
-        connection = http.client.HTTPConnection("127.0.0.1", 4879, timeout=2)
+        connection = http.client.HTTPConnection("127.0.0.1", port, timeout=2)
         connection.request("GET", route)
         if connection.getresponse().read(65536) != (ROOT/"dist"/route[1:]).read_bytes():
-            sys.exit("Port 4879 is busy. Close the old preview and retry.")
+            sys.exit(f"Port {port} is busy. Close the old preview and retry.")
         if "--quiet" not in sys.argv:
             webbrowser.open(url)
         sys.exit(0)
     with preview as server:
         try:
-            server.shelf = shelf_files()
+            server.shelf, server.held = shelf_files()
         except (OSError, ValueError, KeyError, TypeError):
-            print("Optional shelf unavailable. Check shelf.json or open STLs directly.")
+            sys.exit("Collection unavailable. Check shelf.json and rights.json before editing.")
         print(url, flush=True)
         if "--quiet" not in sys.argv:
             webbrowser.open(url)
