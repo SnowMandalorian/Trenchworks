@@ -1,0 +1,101 @@
+name: Desktop asset delivery
+on:
+  push:
+    branches: ['integration/desktop-asset-delivery']
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: desktop-asset-delivery
+  cancel-in-progress: true
+jobs:
+  package:
+    if: github.ref == 'refs/heads/integration/desktop-asset-delivery'
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 10
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: pnpm
+      - run: python -m pip install -r examples/siege-lines/source/requirements.txt -r examples/siege-lines-tiles/source/requirements.txt
+      - run: sudo apt-get update && sudo apt-get install -y xvfb libgl1 libegl1 fonts-dejavu-core
+      - run: xvfb-run -a python scripts/prepare-siege-lines.py
+      - run: mkdir -p examples/siege-lines-tiles/{stl,previews,validation}
+      - run: python examples/siege-lines-tiles/source/generate.py
+      - run: python examples/siege-lines-tiles/source/verify.py
+      - run: xvfb-run -a python examples/siege-lines-tiles/source/render.py
+      - run: xvfb-run -a python scripts/generate-siege-lines-duckboards.py
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm exec tsx scripts/qualify-siege-lines.ts tiles
+      - run: python scripts/compare-siege-lines-mating.py
+      - run: pnpm exec tsx scripts/qualify-siege-lines.ts corrections
+      - name: Stage verified assets
+        run: |
+          python - <<'PY'
+          import json, hashlib, shutil
+          from pathlib import Path
+          scenic=Path('src/assets/siege-lines')
+          tile_src=Path('examples/siege-lines-tiles')
+          tile_dest=Path('src/assets/siege-lines-tiles')
+          corrections=Path('examples/siege-lines-corrections/generated')
+          tile_dest.mkdir(parents=True,exist_ok=True)
+          def verified_copy(src,dest,expected):
+              if hashlib.sha256(src.read_bytes()).hexdigest()!=expected: raise ValueError(str(src))
+              shutil.copy2(src,dest)
+          rows=json.loads((scenic/'catalog.json').read_text())
+          fixed=json.loads((corrections/'catalog.json').read_text())
+          assert len(rows)==20 and len(fixed)==2
+          for item in fixed:
+              item['name'] += ' ('+str(item['nozzle'])+' mm)'
+              verified_copy(corrections/item['file'],scenic/item['file'],item['sha256'])
+              shutil.copy2(corrections/item['thumbnail'],scenic/item['thumbnail'])
+          (scenic/'catalog.json').write_text(json.dumps(rows+fixed,indent=2)+'\n')
+          tiles=json.loads((tile_src/'manifest.json').read_text())
+          assert len(tiles)==4
+          for item in tiles:
+              verified_copy(tile_src/item['stl'],tile_dest/(item['id']+'.stl'),item['validation']['sha256'])
+              shutil.copy2(tile_src/item['preview'],tile_dest/(item['id']+'.png'))
+          PY
+      - run: pnpm test && pnpm build
+      - run: |
+          npm install --prefix /tmp/trenchworks-browser playwright
+          /tmp/trenchworks-browser/node_modules/.bin/playwright install --with-deps chromium
+      - name: Test assembled production build
+        env:
+          PLAYWRIGHT_MODULE: /tmp/trenchworks-browser/node_modules/playwright/index.mjs
+          TRENCHWORKS_URL: http://127.0.0.1:4198/
+        run: |
+          pnpm exec vite preview --host 127.0.0.1 --port 4198 > /tmp/vite.log 2>&1 &
+          trap 'cat /tmp/vite.log' EXIT
+          for i in $(seq 1 30); do curl -fsS "$TRENCHWORKS_URL" >/dev/null && break; sleep 1; done
+          node --import tsx tests/tileShapesCross.browser.mjs "$TRENCHWORKS_URL"
+          node --import tsx tests/visual/scenic-palette.mjs "$TRENCHWORKS_URL"
+          node --import tsx tests/visual/siege-lines-catalog.mjs "$TRENCHWORKS_URL"
+          node --import tsx tests/battlefield-frontier-browser.mjs
+      - name: Commit generated runtime assets after passing checks
+        run: |
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add -f src/assets/siege-lines src/assets/siege-lines-tiles
+          if ! git diff --cached --quiet; then
+            git commit -m 'Bundle validated terrain candidates and previews'
+            git push origin HEAD:integration/desktop-asset-delivery
+          fi
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: desktop-terrain-delivery
+          path: |
+            src/assets/siege-lines
+            src/assets/siege-lines-tiles
+            qualification/
+            dist/
+          if-no-files-found: warn
