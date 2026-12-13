@@ -429,7 +429,7 @@ i {
 }
 .dense-detail {
   display: grid;
-  grid-template-columns: 1fr 300px;
+  grid-template-columns: 1fr 328px;
   gap: 18px;
   height: min(74vh, 740px);
 }
@@ -442,8 +442,52 @@ i {
 }
 .dense-info button {
   width: 100%;
-  margin: 20px 0 8px;
+  margin: 6px 0 2px;
 }
+.dense-info fieldset {
+  display: grid;
+  gap: 6px;
+}
+.dense-info input[type="range"] {
+  margin: -3px 0;
+  padding: 0;
+  accent-color: var(--accent);
+}
+.dense-info h3 {
+  padding-top: 10px;
+  margin: 12px 0 8px;
+}
+.dense-info {
+  padding-right: 8px;
+}
+.dense-info .warn {
+  color: #ffcb9c;
+}
+.dense-range {
+  display: grid;
+  grid-template-columns: 22px 1fr 1fr;
+  gap: 6px;
+  align-items: center;
+  color: #bec9c6;
+  font-size: 12px;
+}
+.dense-receipt {
+  margin-top: 10px;
+  padding: 10px;
+  border-radius: 6px;
+  background: #25332f;
+  border: 1px solid #446052;
+}
+.dense-receipt b { color: #afe0c3; }
+.dense-receipt small { color: #bdcdc5; }
+.dense-receipt .row { gap: 5px; }
+.dense-receipt .row button { padding: 5px; }
+.dense-detail { min-height: 0; }
+.dense-detail section { min-height: 0; }
+.dense-detail .caption { color: #ffcf99; }
+.dense-detail .caption small { color: #c5d4d2; }
+.dense-dialog .row button { flex-shrink: 0; }
+.dense-dialog .dense-receipt .row button { flex-shrink: 1; }
 @media (max-width: 760px) {
   .dense-detail {
     grid-template-columns: auto;

@@ -1,9 +1,11 @@
 import { useEffect, useRef } from 'react'
 import * as T from 'three'
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js'
-import type { Mesh } from './mesh'
+import type { Mesh, V } from './mesh'
 
-export function Viewport({ meshes, reset }: { meshes: Mesh[]; reset: number }) {
+export type CutGuide = { low: V; high: V }
+export function Viewport({ meshes, reset, guide }: { meshes: Mesh[]; reset: number; guide?: CutGuide }) {
+  const updateGuide = useRef<((guide?: CutGuide) => void) | null>(null)
   const host = useRef<HTMLDivElement>(null)
   useEffect(() => {
     const div = host.current!
@@ -82,6 +84,38 @@ export function Viewport({ meshes, reset }: { meshes: Mesh[]; reset: number }) {
     camera.near = span / 500
     camera.far = span * 100
     const draw = () => renderer.render(scene, camera)
+    // Overlay only. The guide lives in source coordinates, beside (never in)
+    // the display mesh, and updating it does not rebuild the WebGL context.
+    const guideRoot = new T.Group()
+    guideRoot.rotation.x = -Math.PI / 2
+    models.add(guideRoot)
+    let shape: T.Mesh<T.BoxGeometry, T.MeshBasicMaterial> | undefined
+    let wire: T.LineSegments<T.EdgesGeometry, T.LineBasicMaterial> | undefined
+    const disposeGuide = () => {
+      if (!shape || !wire) return
+      shape.geometry.dispose()
+      shape.material.dispose()
+      wire.geometry.dispose()
+      wire.material.dispose()
+      shape.removeFromParent()
+      shape = wire = undefined
+    }
+    updateGuide.current = (box) => {
+      disposeGuide()
+      if (box) {
+        const dimensions = box.high.map((x, i) => x - box.low[i]) as V
+        shape = new T.Mesh(new T.BoxGeometry(...dimensions),
+          new T.MeshBasicMaterial({ color: 0xffbe62, transparent: true, opacity: 0.19,
+            depthWrite: false, side: T.DoubleSide }))
+        shape.position.set(...box.low.map((v, i) => (v + box.high[i]) / 2) as V)
+        wire = new T.LineSegments(new T.EdgesGeometry(shape.geometry),
+          new T.LineBasicMaterial({ color: 0xfed195, depthTest: false, transparent: true }))
+        wire.renderOrder = 2
+        shape.add(wire)
+        guideRoot.add(shape)
+      }
+      draw()
+    }
     const resize = () => {
       const { clientWidth: w, clientHeight: h } = div
       if (!w || !h) return
@@ -97,6 +131,8 @@ export function Viewport({ meshes, reset }: { meshes: Mesh[]; reset: number }) {
     controls.addEventListener('change', draw)
     resize()
     return () => {
+      updateGuide.current = null
+      disposeGuide()
       observer.disconnect()
       controls.dispose()
       materials.forEach((m) => m.dispose())
@@ -109,5 +145,6 @@ export function Viewport({ meshes, reset }: { meshes: Mesh[]; reset: number }) {
       renderer.domElement.remove()
     }
   }, [meshes, reset])
+  useEffect(() => { updateGuide.current?.(guide) }, [guide, meshes, reset])
   return <div className="viewport" ref={host} />
 }

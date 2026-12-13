@@ -31,7 +31,7 @@ import {
 import { blank, History, parseScene, snap, type Scene, type Output } from './scene'
 import { DenseSTL } from './DenseSTL'
 import { Viewport } from './Viewport'
-import type { Mesh, V } from './mesh'
+import { MAX_FACES, MAX_BYTES, type Mesh, type V } from './mesh'
 import type { Op } from './operations'
 import demo from '../../examples/iron-foundry/relay.iron?url'
 import './styles.css'
@@ -86,6 +86,7 @@ function App() {
     [op, selectOp] = useState<Op['kind']>('pose')
   const [selection, select] = useState(''),
     [project, title] = useState('Workshop')
+  const [denseFile, openDense] = useState<File>()
   const controller = useRef<AbortController | null>(null)
   const { scene, view } = state,
     asset = rows.find((a) => a.id === state.asset),
@@ -203,6 +204,17 @@ function App() {
   }
   function importFiles(files: File[]) {
     void task(async (db, signal) => {
+      // Only reroute a single oversized binary STL. Do not take normal
+      // ASCII imports, GLBs or mixed batch/directory imports out of the library.
+      const file = files[0]
+      if (files.length === 1 && /[.]stl$/i.test(file.name) && file.size > 84 + 50 * MAX_FACES) {
+        const header = new DataView(await file.slice(0, 84).arrayBuffer())
+        signal.throwIfAborted()
+        if (file.size > MAX_BYTES || 84 + header.getUint32(80, true) * 50 === file.size) {
+          openDense(file)
+          return 'Opened separately in Dense STL. The library and scene are unchanged.'
+        }
+      }
       const { errors, results, duplicates } = await batch(db, files, {}, signal, say)
       catalog(await db.list())
       filter(false)
@@ -399,8 +411,8 @@ function App() {
                 />
               </label>
             </div>
-            <p>STL in mm · GLB in metres · 24 MiB each</p>
-            <DenseSTL download={download} />
+            <p>Library: 24 MiB · STL in mm · GLB in metres. Open larger STLs one at a time.</p>
+            <DenseSTL download={download} source={denseFile} setSource={openDense} />
             <div className="row find">
               <Magnifier />
               <input

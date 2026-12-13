@@ -54,7 +54,7 @@ if (process.env.DENSE_METRICS === '1') {
 
 page.on('pageerror', (e) => errors.push(e.message))
 const button = (name) => page.getByRole('button', { name, exact: true })
-const dialog = page.getByRole('dialog', { name: 'Reference preview' })
+const dialog = page.getByRole('dialog', { name: 'Dense STL · Cut & crop' })
 const file = 'examples/iron-foundry/ruin-and-pier.stl'
 const fixture = await readFile(file)
 
@@ -108,12 +108,12 @@ async function verify(path, receipt) {
   )
   const ms = Math.round(performance.now() - start)
   const info = await dialog.innerText()
-  assert.match(info, /Read-only/)
+  assert.match(info, /Full-resolution edit|View only/i)
   assert.match(info, /Display only/)
-  assert.deepEqual(
-    (await dialog.getByRole('button').allTextContents()).map(t => t.trim()),
-    ['Close', 'Save original', 'Place original in Field Studio ↗'],
-  )
+  const buttons = (await dialog.getByRole('button').allTextContents()).map(t => t.trim())
+  for (const label of ['Close', 'Save original', 'Place original in Field Studio ↗'])
+    assert(buttons.includes(label))
+  assert(!buttons.includes('Save working STL'))
   const previewFaces = Number(info.match(/(\d+) preview faces?/)[1])
   assert.ok(previewFaces > 0 && previewFaces <= 100000)
   if (receipt) {

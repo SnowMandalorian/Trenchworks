@@ -1,19 +1,21 @@
 import { useEffect, useRef, useState } from 'react'
-import { Download, ScanEye, X } from 'lucide-react'
+import { ScanEye, X } from 'lucide-react'
 import type { DenseMessage, DenseResult } from './dense'
-import { Viewport } from './Viewport'
+import { DenseTools } from './DenseTools'
 
 type Props = { download: (name: string, source: Blob) => void }
 
-export function DenseSTL({ download }: Props) {
+export function DenseSTL({ download, source, setSource }: Props & {
+  source?: File
+  setSource: (file?: File) => void
+}) {
   const picker = useRef<HTMLInputElement>(null)
-  const [source, setSource] = useState<File>()
   return (
     <>
       <button
         className="dense-open"
         onClick={() => picker.current?.click()}
-        title="Reference only · binary STL · 256 MiB · 5 million facets"
+        title="Binary STL · inspect original, cut and crop at full resolution"
       >
         <ScanEye /> Open Dense STL
       </button>
@@ -35,8 +37,6 @@ export function DenseSTL({ download }: Props) {
     </>
   )
 }
-
-const xyz = (values: number[]) => values.map((v) => Number(v.toPrecision(7))).join(' × ')
 
 function ReferenceDialog({ file, download, close }: Props & { file: File; close: () => void }) {
   const dialog = useRef<HTMLDialogElement>(null)
@@ -68,7 +68,7 @@ function ReferenceDialog({ file, download, close }: Props & { file: File; close:
           setResult(data.result)
         }
       }
-      worker.postMessage({ blob: file, name: file.name })
+      worker.postMessage({ blob: file, name: file.name, lane: 'editor' })
     } catch (e) {
       fail(String(e))
     }
@@ -78,7 +78,6 @@ function ReferenceDialog({ file, download, close }: Props & { file: File; close:
     }
   }, [file])
 
-  const meta = result?.meta
   return (
     <dialog
       ref={dialog}
@@ -87,68 +86,15 @@ function ReferenceDialog({ file, download, close }: Props & { file: File; close:
       onCancel={close}
     >
       <div className="row">
-        <h2 id="reference-title">Reference preview</h2>
+        <h2 id="reference-title">Dense STL · Cut &amp; crop</h2>
         <div className="fill" />
         <button onClick={close}>
           <X />
           {result || error ? 'Close' : 'Cancel'}
         </button>
       </div>
-      {meta && result ? (
-        <div className="dense-detail">
-          <section>
-            {result.preview.indices.length ? (
-              <Viewport meshes={[result.preview]} reset={0} />
-            ) : (
-              <p>No visible triangles. All source faces have zero area.</p>
-            )}
-            <div className="caption">
-              <small>
-                Display only · {result.preview.indices.length / 3} preview{' '}
-                {result.preview.indices.length === 3 ? 'face' : 'faces'}
-              </small>
-            </div>
-          </section>
-          <div className="dense-info">
-            <b>{file.name}</b>
-            <p>
-              Read-only · No editing or print qualification. The preview may omit small details and
-              separate shells.
-            </p>
-            <h3>Source dimensions · mm</h3>
-            <b>{xyz(meta.high.map((v, i) => v - meta.low[i]))}</b>
-            <small>Min {xyz(meta.low)}</small>
-            <small>Max {xyz(meta.high)}</small>
-            <h3>Binary STL</h3>
-            <div>{meta.facets.toLocaleString()} facets</div>
-            <div>{meta.size.toLocaleString()} bytes</div>
-            <small>{meta.degenerate.toLocaleString()} zero-area facets</small>
-            <h3>Source SHA-256</h3>
-            <code>{meta.hash}</code>
-            <button className="primary" onClick={() => download(file.name, file)}>
-              <Download />
-              Save original
-            </button>
-            <button
-              onClick={() => {
-                const id = crypto.randomUUID()
-                const channel = new BroadcastChannel(id)
-                const timer = setTimeout(() => channel.close(), 60000)
-                channel.onmessage = () => {
-                  channel.postMessage({ file, hash: meta.hash })
-                  clearTimeout(timer)
-                  channel.close()
-                }
-                window.open('../field/linked/index.html#transfer=' + id, '_blank', 'noopener')
-              }}
-            >
-              Place original in Field Studio ↗
-            </button>
-            <small>
-              Original bytes only. Closing this preview leaves the library and scene unchanged.
-            </small>
-          </div>
-        </div>
+      {result ? (
+        <DenseTools file={file} original={result} download={download} />
       ) : error ? (
         <p role="alert" className="warn">
           {error}

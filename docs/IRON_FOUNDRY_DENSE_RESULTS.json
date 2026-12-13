@@ -1,0 +1,606 @@
+{
+  "baseline": "4ad8b981d16f66fa14671e7a2a8ca64cfd6cae3f",
+  "environment": "Managed Linux cloud, x86-64, Chromium 133.0.6943.0, software WebGL. Not Windows.",
+  "measurement": "Milliseconds and bytes. Browser process tree RSS sampled every 50 ms, may include shared pages. See IRON_FOUNDRY_DENSE_EDITING.md for protocol.",
+  "cases": [
+    {
+      "case": "frame",
+      "synthetic": false,
+      "file": "power_steel_frame.stl",
+      "source": {
+        "bytes": 9786684,
+        "facets": 195732,
+        "sha256": "544b594bb2a301407e6cfd22f2571a11a2156e11d82385620f6f50a7fc751c4f"
+      },
+      "plane": {
+        "axis": "Z",
+        "keep": "below",
+        "mm": 7.125
+      },
+      "before": {
+        "initialTreeRSS": 551895040,
+        "peakTreeRSS": 681230336,
+        "open": {
+          "elapsedMs": 823,
+          "ticks": 14,
+          "maxGapMs": 153
+        },
+        "edit": "not available",
+        "preserved": true
+      },
+      "after": {
+        "initialTreeRSS": 619700224,
+        "peakTreeRSS": 932732928,
+        "open": {
+          "elapsedMs": 806,
+          "ticks": 9,
+          "maxGapMs": 331
+        },
+        "cut": {
+          "workerAndUi": {
+            "elapsedMs": 824,
+            "ticks": 16,
+            "maxGapMs": 73
+          },
+          "download": {
+            "elapsedMs": 49,
+            "ticks": 0,
+            "maxGapMs": 49
+          },
+          "receipt": {
+            "version": 1,
+            "source": "power_steel_frame.stl",
+            "operation": {
+              "kind": "cut",
+              "plane": {
+                "axis": 2,
+                "mm": 7.125,
+                "side": -1
+              }
+            },
+            "steps": [
+              {
+                "axis": 2,
+                "mm": 7.125,
+                "side": -1,
+                "before": 195732,
+                "copied": 67092,
+                "crossing": 852,
+                "loops": 6,
+                "capFaces": 840,
+                "capMm2": 199.25497114056634,
+                "after": 69264
+              }
+            ],
+            "input": {
+              "vertices": 97896,
+              "shells": 15,
+              "voids": 0,
+              "volumeMm3": 21177.845801689316,
+              "facets": 195732,
+              "bytes": 9786684,
+              "hash": "544b594bb2a301407e6cfd22f2571a11a2156e11d82385620f6f50a7fc751c4f",
+              "retained": 67092,
+              "retainedHash": "7ca468439b805c7cfb7b54804688818986298e4d257edef6873120a5ac60d850"
+            },
+            "output": {
+              "vertices": 34644,
+              "shells": 6,
+              "voids": 0,
+              "volumeMm3": 8393.001337364358,
+              "facets": 69264,
+              "bytes": 3463284,
+              "hash": "71b1922700e87aad3f985c9d1be438fe4051bc8389980781d275664066628069",
+              "retained": 67092,
+              "retainedHash": "7ca468439b805c7cfb7b54804688818986298e4d257edef6873120a5ac60d850"
+            },
+            "tableBytes": 12824416,
+            "ms": {
+              "original": 378,
+              "clipping": 69,
+              "readback": 149,
+              "preview": 101,
+              "total": 696
+            },
+            "note": "Working copy only. Not a support-free or print-qualified export."
+          }
+        },
+        "crop": {
+          "workerAndUi": {
+            "elapsedMs": 884,
+            "ticks": 16,
+            "maxGapMs": 123
+          },
+          "download": {
+            "elapsedMs": 44,
+            "ticks": 0,
+            "maxGapMs": 44
+          },
+          "receipt": {
+            "version": 1,
+            "source": "power_steel_frame.stl",
+            "operation": {
+              "kind": "crop",
+              "low": [
+                -65.125,
+                -37.5,
+                -35
+              ],
+              "high": [
+                75,
+                37.5,
+                7.125
+              ]
+            },
+            "steps": [
+              {
+                "axis": 0,
+                "mm": -65.125,
+                "side": 1,
+                "before": 195732,
+                "copied": 130492,
+                "crossing": 136,
+                "loops": 2,
+                "capFaces": 132,
+                "capMm2": 700,
+                "after": 130768
+              },
+              {
+                "axis": 2,
+                "mm": 7.125,
+                "side": -1,
+                "before": 130768,
+                "copied": 44830,
+                "crossing": 644,
+                "loops": 6,
+                "capFaces": 632,
+                "capMm2": 134.08664608214895,
+                "after": 46464
+              }
+            ],
+            "input": {
+              "vertices": 97896,
+              "shells": 15,
+              "voids": 0,
+              "volumeMm3": 21177.845801689316,
+              "facets": 195732,
+              "bytes": 9786684,
+              "hash": "544b594bb2a301407e6cfd22f2571a11a2156e11d82385620f6f50a7fc751c4f",
+              "retained": 44728,
+              "retainedHash": "397f28e8fe04582cd9af6438a183b5bee959553744cdea0e523bccfdb28a1c8c"
+            },
+            "output": {
+              "vertices": 23244,
+              "shells": 6,
+              "voids": 0,
+              "volumeMm3": 5647.990429750114,
+              "facets": 46464,
+              "bytes": 2323284,
+              "hash": "88f2d04599f89d51f13064635f2e38fb295b58c329b4a095225148c965a39935",
+              "retained": 44728,
+              "retainedHash": "397f28e8fe04582cd9af6438a183b5bee959553744cdea0e523bccfdb28a1c8c"
+            },
+            "tableBytes": 12824416,
+            "ms": {
+              "original": 407,
+              "clipping": 116,
+              "readback": 107,
+              "preview": 78,
+              "total": 707
+            },
+            "note": "Working copy only. Not a support-free or print-qualified export."
+          }
+        },
+        "originalDownload": "byte digest and length match after both edits",
+        "preserved": true
+      }
+    },
+    {
+      "case": "wall",
+      "synthetic": false,
+      "file": "terrainBlocks_trench_wall4.stl",
+      "source": {
+        "bytes": 12571484,
+        "facets": 251428,
+        "sha256": "1f25f0fd69d246b5ae41449862499d83d87a59d8d912f9c80979e84c8054d416"
+      },
+      "plane": {
+        "axis": "Z",
+        "keep": "below",
+        "mm": 18
+      },
+      "before": {
+        "initialTreeRSS": 607453184,
+        "peakTreeRSS": 653676544,
+        "ordinary": "0 added · 0 duplicates · 1 rejected. terrainBlocks_trench_wall4.stl · Error: Error: STL face budget exceeded or empty mesh.",
+        "open": {
+          "elapsedMs": 827,
+          "ticks": 16,
+          "maxGapMs": 94
+        },
+        "edit": "not available",
+        "preserved": true
+      },
+      "after": {
+        "initialTreeRSS": 575787008,
+        "peakTreeRSS": 689221632,
+        "ordinary": "routed to dense editor",
+        "open": {
+          "elapsedMs": 843,
+          "ticks": 14,
+          "maxGapMs": 190
+        },
+        "edit": "View only. 6 zero-area triangles cannot form a solid. No repair was made.",
+        "preserved": true
+      }
+    },
+    {
+      "case": "corner1",
+      "synthetic": false,
+      "file": "terrainBlocks_trench_corner1.stl",
+      "source": {
+        "bytes": 50690284,
+        "facets": 1013804,
+        "sha256": "2cad42ff499f246017e3cb533dce73e29f76fdefc3ca8853dc3284adcb86dec9"
+      },
+      "plane": {
+        "axis": "Z",
+        "keep": "below",
+        "mm": 18
+      },
+      "before": {
+        "initialTreeRSS": 590286848,
+        "peakTreeRSS": 731201536,
+        "ordinary": "0 added · 0 duplicates · 1 rejected. terrainBlocks_trench_corner1.stl · Error: Expected STL or embedded GLB up to 24 MiB.",
+        "open": {
+          "elapsedMs": 1814,
+          "ticks": 36,
+          "maxGapMs": 73
+        },
+        "edit": "not available",
+        "preserved": true
+      },
+      "after": {
+        "initialTreeRSS": 619556864,
+        "peakTreeRSS": 654458880,
+        "ordinary": "routed to dense editor",
+        "open": {
+          "elapsedMs": 2443,
+          "ticks": 48,
+          "maxGapMs": 80
+        },
+        "edit": "View only. 12 zero-area triangles cannot form a solid. No repair was made.",
+        "preserved": true
+      }
+    },
+    {
+      "case": "corner4",
+      "synthetic": false,
+      "file": "terrainBlocks_trench_corner4.stl",
+      "source": {
+        "bytes": 106397484,
+        "facets": 2127948,
+        "sha256": "074ac0bd8ec8c0fb2d6c72fa56af644685a84d60ab1f8619231a678e7f2b5598"
+      },
+      "plane": {
+        "axis": "Z",
+        "keep": "below",
+        "mm": 18
+      },
+      "before": {
+        "initialTreeRSS": 620736512,
+        "peakTreeRSS": 738926592,
+        "ordinary": "0 added · 0 duplicates · 1 rejected. terrainBlocks_trench_corner4.stl · Error: Expected STL or embedded GLB up to 24 MiB.",
+        "open": {
+          "elapsedMs": 3336,
+          "ticks": 65,
+          "maxGapMs": 105
+        },
+        "edit": "not available",
+        "preserved": true
+      },
+      "after": {
+        "initialTreeRSS": 552407040,
+        "peakTreeRSS": 665329664,
+        "ordinary": "routed to dense editor",
+        "open": {
+          "elapsedMs": 3415,
+          "ticks": 67,
+          "maxGapMs": 104
+        },
+        "edit": "View only. 149 zero-area triangles cannot form a solid. No repair was made.",
+        "preserved": true
+      }
+    },
+    {
+      "case": "crate",
+      "synthetic": false,
+      "file": "supplyCrate1.stl",
+      "source": {
+        "bytes": 234609284,
+        "facets": 4692184,
+        "sha256": "5c801c417468d32d17808ee6e9af891a2f1db3000c6734f158fa71a71b9ac2bb"
+      },
+      "plane": {
+        "axis": "Z",
+        "keep": "below",
+        "mm": 18
+      },
+      "before": {
+        "initialTreeRSS": 549650432,
+        "peakTreeRSS": 685985792,
+        "ordinary": "0 added · 0 duplicates · 1 rejected. supplyCrate1.stl · Error: Expected STL or embedded GLB up to 24 MiB.",
+        "open": {
+          "elapsedMs": 5352,
+          "ticks": 106,
+          "maxGapMs": 105
+        },
+        "edit": "not available",
+        "preserved": true
+      },
+      "after": {
+        "initialTreeRSS": 547024896,
+        "peakTreeRSS": 1552121856,
+        "ordinary": "routed to dense editor",
+        "open": {
+          "elapsedMs": 5905,
+          "ticks": 117,
+          "maxGapMs": 138
+        },
+        "cancelEdit": "in progress; no export exposed, retried",
+        "cut": {
+          "workerAndUi": {
+            "elapsedMs": 24741,
+            "ticks": 494,
+            "maxGapMs": 90
+          },
+          "download": {
+            "elapsedMs": 242,
+            "ticks": 4,
+            "maxGapMs": 50
+          },
+          "receipt": {
+            "version": 1,
+            "source": "supplyCrate1.stl",
+            "operation": {
+              "kind": "cut",
+              "plane": {
+                "axis": 2,
+                "mm": 18,
+                "side": -1
+              }
+            },
+            "steps": [
+              {
+                "axis": 2,
+                "mm": 18,
+                "side": -1,
+                "before": 4692184,
+                "copied": 3260700,
+                "crossing": 6192,
+                "loops": 1,
+                "capFaces": 6190,
+                "capMm2": 464.4792660770181,
+                "after": 3276222
+              }
+            ],
+            "input": {
+              "vertices": 2346102,
+              "shells": 11,
+              "voids": 10,
+              "volumeMm3": 5955.1163214774815,
+              "facets": 4692184,
+              "bytes": 234609284,
+              "hash": "5c801c417468d32d17808ee6e9af891a2f1db3000c6734f158fa71a71b9ac2bb",
+              "retained": 3260700,
+              "retainedHash": "ff6998c9dc4cd077673adfc7feadbb85fd3426547115bf194d5b6741201edeca"
+            },
+            "output": {
+              "vertices": 1638109,
+              "shells": 1,
+              "voids": 0,
+              "volumeMm3": 5189.851702234036,
+              "facets": 3276222,
+              "bytes": 163811184,
+              "hash": "20198432c1e5564f0858999ba1289e3792feb52ed58e47df160c44357fdebc87",
+              "retained": 3260700,
+              "retainedHash": "ff6998c9dc4cd077673adfc7feadbb85fd3426547115bf194d5b6741201edeca"
+            },
+            "tableBytes": 307431944,
+            "ms": {
+              "original": 11214,
+              "clipping": 1725,
+              "readback": 8005,
+              "preview": 3677,
+              "total": 24620
+            },
+            "note": "Working copy only. Not a support-free or print-qualified export."
+          }
+        },
+        "crop": {
+          "workerAndUi": {
+            "elapsedMs": 23677,
+            "ticks": 473,
+            "maxGapMs": 81
+          },
+          "download": {
+            "elapsedMs": 239,
+            "ticks": 4,
+            "maxGapMs": 50
+          },
+          "receipt": {
+            "version": 1,
+            "source": "supplyCrate1.stl",
+            "operation": {
+              "kind": "crop",
+              "low": [
+                -186.125,
+                33.511348724365234,
+                6.921041488647461
+              ],
+              "high": [
+                -154.14193725585938,
+                48.56005859375,
+                18
+              ]
+            },
+            "steps": [
+              {
+                "axis": 0,
+                "mm": -186.125,
+                "side": 1,
+                "before": 4692184,
+                "copied": 3860114,
+                "crossing": 3471,
+                "loops": 1,
+                "capFaces": 3469,
+                "capMm2": 185.05327694935477,
+                "after": 3868794
+              },
+              {
+                "axis": 2,
+                "mm": 18,
+                "side": -1,
+                "before": 3868794,
+                "copied": 2615451,
+                "crossing": 5820,
+                "loops": 1,
+                "capFaces": 5818,
+                "capMm2": 420.376637507492,
+                "after": 2629662
+              }
+            ],
+            "input": {
+              "vertices": 2346102,
+              "shells": 11,
+              "voids": 10,
+              "volumeMm3": 5955.1163214774815,
+              "facets": 4692184,
+              "bytes": 234609284,
+              "hash": "5c801c417468d32d17808ee6e9af891a2f1db3000c6734f158fa71a71b9ac2bb",
+              "retained": 2609790,
+              "retainedHash": "76e1d3e3d933a4fc780c1dceaed5e1773e785e4fc5d4d375fd9175d4401874d6"
+            },
+            "output": {
+              "vertices": 1314829,
+              "shells": 1,
+              "voids": 0,
+              "volumeMm3": 4668.819017228766,
+              "facets": 2629662,
+              "bytes": 131483184,
+              "hash": "437fc8fe245958bbd4173f57d167375d29f699ba62c77c650da6ad06c46b7c7e",
+              "retained": 2609790,
+              "retainedHash": "76e1d3e3d933a4fc780c1dceaed5e1773e785e4fc5d4d375fd9175d4401874d6"
+            },
+            "tableBytes": 307431944,
+            "ms": {
+              "original": 12268,
+              "clipping": 1921,
+              "readback": 6393,
+              "preview": 2955,
+              "total": 23536
+            },
+            "note": "Working copy only. Not a support-free or print-qualified export."
+          }
+        },
+        "originalDownload": "byte digest and length match after both edits",
+        "preserved": true
+      }
+    },
+    {
+      "case": "stress",
+      "synthetic": true,
+      "file": "synthetic-30-disjoint-frames.stl",
+      "source": {
+        "bytes": 293598084,
+        "facets": 5871960,
+        "sha256": "ba0dbdd8f6a3671ee81a1519152d95e82d01932bb9979c9423048ade8d001b56"
+      },
+      "plane": {
+        "axis": "Z",
+        "keep": "below",
+        "mm": 39.125
+      },
+      "after": {
+        "initialTreeRSS": 537124864,
+        "peakTreeRSS": 1338953728,
+        "ordinary": "routed to dense editor",
+        "open": {
+          "elapsedMs": 7871,
+          "ticks": 156,
+          "maxGapMs": 128
+        },
+        "cut": {
+          "workerAndUi": {
+            "elapsedMs": 46068,
+            "ticks": 917,
+            "maxGapMs": 165
+          },
+          "download": {
+            "elapsedMs": 356,
+            "ticks": 7,
+            "maxGapMs": 50
+          },
+          "receipt": {
+            "version": 1,
+            "source": "synthetic-30-disjoint-frames.stl",
+            "operation": {
+              "kind": "cut",
+              "plane": {
+                "axis": 2,
+                "mm": 39.125,
+                "side": -1
+              }
+            },
+            "steps": [
+              {
+                "axis": 2,
+                "mm": 39.125,
+                "side": -1,
+                "before": 5871960,
+                "copied": 5865660,
+                "crossing": 6120,
+                "loops": 90,
+                "capFaces": 5940,
+                "capMm2": 31500,
+                "after": 5883480
+              }
+            ],
+            "input": {
+              "vertices": 2936880,
+              "shells": 450,
+              "voids": 0,
+              "volumeMm3": 635335.5576618375,
+              "facets": 5871960,
+              "bytes": 293598084,
+              "hash": "ba0dbdd8f6a3671ee81a1519152d95e82d01932bb9979c9423048ade8d001b56",
+              "retained": 5865660,
+              "retainedHash": "412387f58d26b1ed5c2d9acde32989191efc572e313cd150657047f5f9835269"
+            },
+            "output": {
+              "vertices": 2942640,
+              "shells": 450,
+              "voids": 0,
+              "volumeMm3": 607773.0576618371,
+              "facets": 5883480,
+              "bytes": 294174084,
+              "hash": "62a38f83643e19325007c57dedbd26149d5db4c747c29dedd274085ae0b23511",
+              "retained": 5865660,
+              "retainedHash": "412387f58d26b1ed5c2d9acde32989191efc572e313cd150657047f5f9835269"
+            },
+            "tableBytes": 384730868,
+            "ms": {
+              "original": 18474,
+              "clipping": 1570,
+              "readback": 18887,
+              "preview": 7005,
+              "total": 45936
+            },
+            "note": "Working copy only. Not a support-free or print-qualified export."
+          }
+        },
+        "preserved": true
+      }
+    }
+  ]
+}

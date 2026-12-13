@@ -18,11 +18,9 @@ Run `pnpm install --frozen-lockfile`, `pnpm build` and `pnpm preview --port 4286
 
 ## Open Dense STL
 
-In the asset panel, choose **Open Dense STL** and select one binary STL. **Reference preview** shows the original dimensions and bounds in mm, facet and byte counts, zero-area count and SHA-256. Drag to orbit, scroll to zoom and right-drag to pan. Cancel or press Escape to stop. Use **Save original** while the preview is open to download the selected file byte-for-byte. Keep the source in place and unchanged until the download finishes.
+Open one binary STL with **Open Dense STL**. A single oversized STL selected via **Import meshes** also opens here. Choose X, Y or Z, set the cut location and kept side, then **Cut & cap**; alternatively use **Crop box** and set its limits. **Save working STL** writes the full-resolution, rechecked result; **Save receipt** records the parameters and SHA-256. Each edit restarts from the original. Save the copy before closing. See the [large-STL workflow, measured ceilings and Windows handoff](IRON_FOUNDRY_DENSE_EDITING.md).
 
-This is a session-only viewer. Closing it discards the preview. Reopen the source from disk to inspect it again. Dense references stay out of the editable library, backup, repair, Boolean, placement and print paths. Surface simplification can hide shells and small features. The scan does not qualify topology, supports or printability.
-
-Both limits apply, 256 MiB and 5,000,000 facets. The largest valid binary STL under the facet limit is 250,000,084 bytes (84 + 50 per facet). Ordinary import remains available for compatible ASCII STL, binary STL and GLB at its existing limits.
+The dense editor is separate from the workshop library and strict print controls. Preview geometry is display-only. A working STL is not print-qualified. Save original uses the unmodified selected file. Keep it in place until downloads finish. The standalone scanner accepts larger binary files; Field Studio links still have both limits, 256 MiB and 5,000,000 facets. Exact edit work tables are separately bounded. The ordinary library, ASCII STL and GLB paths retain their existing limits.
 
 The worker checks the facet table length before allocation. It reads at most 16,384 facets per slice, hashes every byte and checks all normal and vertex coordinates. A second pass uses an 88 by 88 by 88 grid and a deterministic reservoir of at most 100,000 triangles. The UI receives transferred display buffers. Save original uses a Blob URL for the original File, independent of those buffers.
 

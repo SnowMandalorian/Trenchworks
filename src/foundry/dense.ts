@@ -14,15 +14,18 @@ export interface Reference {
   high: V
   degenerate: number
 }
-export async function preflight(b: Blob) {
-  if (b.size > DENSE_BYTES) throw Error('Dense preview limit is 256 MiB.')
+// Linked originals keep their existing contract. The standalone editor can
+// stream larger sources for inspection, with its own bounded edit budget.
+export type DenseLane = 'linked' | 'editor'
+export async function preflight(b: Blob, lane: DenseLane = 'linked') {
+  if (lane === 'linked' && b.size > DENSE_BYTES) throw Error('Dense preview limit is 256 MiB.')
   if (b.size < 84) throw Error('Expected a binary STL header (84 bytes).')
   const header = new Uint8Array(await b.slice(0, 84).arrayBuffer())
   if (header.length !== 84) throw Error('Truncated STL header.')
   const count = new DataView(header.buffer).getUint32(80, true)
   if (!count || 84 + 50 * count !== b.size)
     throw Error('Invalid binary STL length. Use normal import for ASCII STL or GLB up to 24 MiB.')
-  if (count > DENSE_FACES) throw Error('Dense preview limit is 5,000,000 facets.')
+  if (lane === 'linked' && count > DENSE_FACES) throw Error('Dense preview limit is 5,000,000 facets.')
   return { header, count }
 }
 // No per-facet storage. Pass 1 measures and hashes the whole source. Pass 2
@@ -32,11 +35,12 @@ export async function scan(
   name: string,
   signal: AbortSignal,
   progress: (percent: number) => void,
+  lane: DenseLane = 'linked',
 ) {
   signal.throwIfAborted()
   if (!/\.stl$/i.test(name))
     throw Error('Dense mode accepts binary STL only. GLB is limited to 24 MiB.')
-  const { header, count } = await preflight(b),
+  const { header, count } = await preflight(b, lane),
     hash = sha256.create().update(header)
   const low: V = [Infinity, Infinity, Infinity],
     high: V = [-Infinity, -Infinity, -Infinity]
