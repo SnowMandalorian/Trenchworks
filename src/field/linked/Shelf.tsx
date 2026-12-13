@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import type { Card } from '../model'
 import { DENSE_BYTES, DENSE_FACES } from '../../foundry/dense'
 
@@ -16,17 +16,37 @@ export function Shelf({ rows, place }: { rows: Card[]; place: (card: Card) => vo
   const [category, filter] = useState('')
   const [scope, setScope] = useState('ready')
   const [page, turn] = useState(0)
-  const matches = rows.filter(
-    (c) =>
-      (!category || category === c.category) &&
-      (scope === 'all' ||
-        (scope === 'dense' ? c.dense : scope === 'ready' ? c.allowed : c.thumb)) &&
-      [c.title, c.file, c.category, c.creator, c.hash, ...(c.tags ?? [])]
-        .join(' ')
-        .toLowerCase()
-        .includes(query.toLowerCase().trim()),
-  )
-  const size = 24
+  const [archive, index] = useState<Record<string, string>[]>([])
+  useEffect(() => {
+    fetch('/field-archive.json')
+      .then((r) => r.json())
+      .then((data) => {
+        if (Array.isArray(data)) index(data)
+      })
+      .catch(() => {})
+  }, [])
+  const listings = scope === 'archive'
+  const sources = listings
+    ? archive.filter(
+        (r) =>
+          (!category || category === r.collection) &&
+          Object.values(r).join(' ').toLowerCase().includes(query.trim().toLowerCase()),
+      )
+    : []
+  const matches = listings
+    ? []
+    : rows.filter(
+        (c) =>
+          (!category || category === c.category) &&
+          (scope === 'all' ||
+            (scope === 'dense' ? c.dense : scope === 'ready' ? c.allowed : c.thumb)) &&
+          [c.title, c.file, c.category, c.creator, c.hash, ...(c.tags ?? [])]
+            .join(' ')
+            .toLowerCase()
+            .includes(query.toLowerCase().trim()),
+      )
+  const size = 24,
+    count = listings ? sources.length : matches.length
   return (
     <>
       <button
@@ -57,15 +77,18 @@ export function Shelf({ rows, place }: { rows: Card[]; place: (card: Card) => vo
             }}
           >
             <option value="">All categories</option>
-            {[...new Set(rows.map((c) => c.category))].sort().map((s) => (
-              <option key={s}>{s}</option>
-            ))}
+            {[...new Set(listings ? archive.map((r) => r.collection) : rows.map((c) => c.category))]
+              .sort()
+              .map((s) => (
+                <option key={s}>{s}</option>
+              ))}
           </select>
           <select
             aria-label="Availability"
             value={scope}
             onChange={(e) => {
               turn(0)
+              filter('')
               setScope(e.target.value)
             }}
           >
@@ -73,6 +96,9 @@ export function Shelf({ rows, place }: { rows: Card[]; place: (card: Card) => vo
             <option value="pictures">With previews</option>
             <option value="dense">Dense models</option>
             <option value="all">All local files</option>
+            {archive.length > 0 && (
+              <option value="archive">Black Archive · {archive.length} listings</option>
+            )}
           </select>
           <button onClick={() => dialog.current?.close()}>Close</button>
         </div>
@@ -80,17 +106,52 @@ export function Shelf({ rows, place }: { rows: Card[]; place: (card: Card) => vo
           <button disabled={!page} onClick={() => turn(page - 1)}>
             Previous
           </button>
-          {matches.length} matches · Page {page + 1} /{' '}
-          {Math.max(1, Math.ceil(matches.length / size))}
-          <button disabled={(page + 1) * size >= matches.length} onClick={() => turn(page + 1)}>
+          {count} matches · Page {page + 1} / {Math.max(1, Math.ceil(count / size))}
+          <button disabled={(page + 1) * size >= count} onClick={() => turn(page + 1)}>
             Next
           </button>
           <small>
-            STL units assumed mm. Compare height with a 32 mm miniature. Each export is checked
-            separately.
+            {listings
+              ? 'Archive records only. Placement requires an exact local match. Verify terms before use.'
+              : 'STL units assumed mm. Compare height with a 32 mm miniature. Each export is checked separately.'}
           </small>
         </section>
         <div className="gallery" key={page + query + category + scope}>
+          {sources.slice(page * size, (page + 1) * size).map((r) => {
+            const c = rows.find((row) => row.hash === r.sha256)
+            return (
+              <div style={{ padding: 14 }} key={r.id}>
+                <small>
+                  {r.id} · {r.collection}
+                </small>
+                <h2>{r.name}</h2>
+                <p>
+                  {r.creator} · {r.format} · {r.price}
+                </p>
+                <p>{r.licence || 'Unverified rights'}</p>
+                <p>Archive status · {r.download_status.replaceAll('_', ' ')}</p>
+                {/^https?:\/\//.test(r.url) && (
+                  <p>
+                    <a href={r.url} target="_blank" rel="noreferrer">
+                      Source ↗
+                    </a>
+                  </p>
+                )}
+                {c ? (
+                  <button
+                    onClick={() => {
+                      dialog.current?.close()
+                      place(c)
+                    }}
+                  >
+                    {c.allowed ? 'Place' : 'Inspect'} local match
+                  </button>
+                ) : (
+                  <small>No matching local STL</small>
+                )}
+              </div>
+            )
+          })}
           {matches.slice(page * size, page * size + size).map((c) => {
             const faces = (c.size - 84) / 50
             const ok =
@@ -143,7 +204,7 @@ export function Shelf({ rows, place }: { rows: Card[]; place: (card: Card) => vo
               </div>
             )
           })}
-          {!matches.length && <p>Try All local files or clear the category and search.</p>}
+          {!count && <p>Try All local files or clear the category and search.</p>}
         </div>
       </dialog>
     </>

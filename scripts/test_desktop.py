@@ -13,6 +13,10 @@ def check():
     scenes = json.loads(files["/field-scenes.json"][0])
     if not scenes:
         raise ValueError("No installed example index")
+    listings = json.loads(files["/field-archive.json"][0])
+    if any(not row["id"] or not row["name"] for row in listings):
+        raise ValueError("Invalid Black Archive listing")
+    print(f"Mounted {len(listings)} archive listings, {len(held)} local originals on hold.")
     with app.LocalServer(("127.0.0.1", 0), app.Preview) as server:
         server.shelf, server.held = files, held
         threading.Thread(target=server.serve_forever, daemon=True).start()

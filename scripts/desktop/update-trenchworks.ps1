@@ -23,7 +23,10 @@ try {
   if (Test-Path -LiteralPath $active) {
     $previous = (Get-Content -LiteralPath $active -Raw).Trim()
     if ($previous -notmatch '^[a-f0-9]{40}-[a-f0-9]{8}$') { throw 'Unrecognized build pointer.' }
-    $current = $previous.Substring(0,40)
+    $installed = $previous.Substring(0,40)
+    & git -C $source merge-base --is-ancestor $installed $current
+    if ($LASTEXITCODE -eq 1) { $current = $installed }
+    elseif ($LASTEXITCODE -ne 0) { throw 'Cannot verify the installed revision.' }
   }
   & git -C $source merge-base --is-ancestor $current $candidate
   if ($LASTEXITCODE -eq 1) {

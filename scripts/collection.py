@@ -1,4 +1,5 @@
 """Mount hash-named originals only. Never accept a filesystem path from the browser."""
+import csv
 import json
 from pathlib import Path
 import re
@@ -41,6 +42,15 @@ def mount(root, library):
             files[f'/field-source/{key}.stl'] = (model, 'application/octet-stream')
             files[f'/field-thumb/{key}.png'] = (thumb, 'image/png')
     files['/field-example.field'] = (root/'Trench network.field', 'application/octet-stream')
+    listings = []
+    archive = library/'black-archive-free-download-list.csv'
+    if archive.is_file():
+        with archive.open(encoding='utf-8-sig', newline='') as stream:
+            for r in csv.DictReader(stream):
+                listings.append({k: r.get(k) or '' for k in (
+                    'id', 'collection', 'name', 'creator', 'url', 'licence', 'sha256',
+                    'format', 'price', 'download_status', 'kitbash_use')})
+    files['/field-archive.json'] = (json.dumps(listings).encode(), 'application/json')
     for i in range(4):
         files[f'/field-scene-{i}.png'] = (library/f'scene-{i}.png', 'image/png')
     for path, data in [('/field-shelf.json', list(rows.values())),
