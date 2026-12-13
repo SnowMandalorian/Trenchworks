@@ -1,0 +1,156 @@
+[
+  {
+    "key": "trench",
+    "label": "Shattered planks and earth",
+    "filename": "trenchline-blown-B.stl",
+    "sha256": "3f8a85f9b3aa75aa94f80a54e2de3423fdec44008a2261043b19cfcec6250bcb",
+    "creator": "Terrain4Print",
+    "sourceUrl": "https://www.thingiverse.com/thing:4581049",
+    "rights": "CC BY-NC-SA (archive README.txt + LICENSE.txt declares cc-nc-sa); private comparisons, no STL in repository.",
+    "rightsSource": "https://www.thingiverse.com/thing:4581049",
+    "mmPerUnit": 1.0,
+    "target": [
+      47.588,
+      92.73,
+      10.129
+    ],
+    "eye": [
+      0.3,
+      -1.0,
+      0.7
+    ],
+    "span": 24.0
+  },
+  {
+    "key": "ruin",
+    "label": "Broken Gothic arch",
+    "filename": "corner-1-middle-A.stl",
+    "sha256": "ccec1f201d837c778850bd7ded631281dc5b1bf0de8596677c92935ca0dc178a",
+    "creator": "Terrain4Print",
+    "sourceUrl": "https://www.thingiverse.com/thing:4907352",
+    "rights": "CC BY-NC-SA (archive README.txt + LICENSE.txt declares cc-nc-sa); private comparisons, no STL in repository.",
+    "rightsSource": "https://www.thingiverse.com/thing:4907352",
+    "mmPerUnit": 1.0,
+    "target": [
+      157.46,
+      -2.44,
+      182.05
+    ],
+    "eye": [
+      0.3,
+      -1.0,
+      0.7
+    ],
+    "span": 40.0
+  },
+  {
+    "key": "knot",
+    "label": "Woven stone relief",
+    "filename": "cut_stone_floor.2x1.celtic_knot.straight.stl",
+    "sha256": "32ae07190207db0669877deaa37c5e616d3cea0c9082321157eb15e8e1274d3b",
+    "creator": "Devon Jones",
+    "sourceUrl": "https://github.com/devonjones/openforge-cut_stone-internal/blob/a6e68152b32163bbce123df94c53f5b4fc98c14b/accessories/celtic_knot_floor/cut_stone_floor.2x1.celtic_knot.straight.stl",
+    "rights": "Exact filename present on creator listing, CC BY-SA; comparison crops are modified views, same licence. No STL distributed.",
+    "rightsSource": "https://pinshape.com/items/24279-openforge-20-cut-stone-celtic-knotwork-floor",
+    "mmPerUnit": 1.0,
+    "target": [
+      24.0,
+      12.5,
+      3.8
+    ],
+    "eye": [
+      0.2,
+      -0.44,
+      1.0
+    ],
+    "span": 20.0
+  },
+  {
+    "key": "saint",
+    "label": "Saint Hugh \u00b7 miniature-scale scan",
+    "filename": "St_Hugh.stl",
+    "sha256": "5f851cec79f72c14890f54fe556debc1b3aeffd8115706c0a3dc3c3cce976092",
+    "creator": "Unknown sculptor; Lincoln 3D Scans / Oliver Laric",
+    "sourceUrl": "https://threedscans.com/lincoln/saint-hughs/",
+    "rights": "Lincoln scan project permits reuse without copyright restrictions; archive measurements are not physical-figure measurements.",
+    "rightsSource": "https://www.lincoln3dscans.co.uk/info",
+    "mmPerUnit": 10.0,
+    "target": [
+      5.925,
+      31.802,
+      0.475
+    ],
+    "eye": [
+      0.1,
+      -0.1,
+      -1.0
+    ],
+    "span": 11.0
+  },
+  {
+    "key": "pitted",
+    "label": "Pitted masonry",
+    "filename": "block_heavy_pitting_00.stl",
+    "sha256": "3965a02a437ca4913815aa009a31aeb2c248dd1c09083745f60b92fcc0666fbc",
+    "creator": "Devon Jones",
+    "sourceUrl": "https://github.com/devonjones/openforge-components/blob/564605bc23a0f4ef70e2b410973b99471632eaa9/blocks/block_heavy_pitting_00.stl",
+    "rights": "Author describes blocks as components and explicitly invites building Blender models with them. No blanket redistribution licence asserted. Private inspection/evaluation only; no STL distributed.",
+    "rightsSource": "https://github.com/devonjones/openforge-components/blob/564605bc23a0f4ef70e2b410973b99471632eaa9/README.md",
+    "mmPerUnit": 1.0,
+    "target": [
+      1.0,
+      -3.0,
+      2.0
+    ],
+    "eye": [
+      0.7,
+      -1.0,
+      0.65
+    ],
+    "span": 7.0
+  },
+  {
+    "key": "conduit",
+    "label": "Industrial conduit",
+    "filename": "chip_conduit_class.stl",
+    "sha256": "8548279706f9c31f7c364b89149d19a0f70c9467a0153676dcca23e0f4a90cbf",
+    "creator": "medicationforall / CQIndustry",
+    "sourceUrl": "https://github.com/medicationforall/cqindustry/blob/c5830783dc7c8743d9d787698dc1a5bb0c7a79bc/stl/chip_conduit_class.stl",
+    "rights": "Apache-2.0 as in source repository. Private thumbnails labelled; no STL distributed.",
+    "rightsSource": "https://github.com/medicationforall/cqindustry/blob/c5830783dc7c8743d9d787698dc1a5bb0c7a79bc/LICENSE",
+    "mmPerUnit": 1.0,
+    "target": [
+      0.0,
+      0.0,
+      3.0
+    ],
+    "eye": [
+      0.07,
+      1.0,
+      0.25
+    ],
+    "span": 23.0
+  },
+  {
+    "key": "tower",
+    "label": "Can Tower cladding",
+    "filename": "can_tower.stl",
+    "sha256": "009c52a3246104bd80bd533dca6213f4e42680e1868477ea7a677416dbf1af8f",
+    "creator": "medicationforall / CQIndustry",
+    "sourceUrl": "https://github.com/medicationforall/cqindustry/blob/c5830783dc7c8743d9d787698dc1a5bb0c7a79bc/stl/can_tower.stl",
+    "rights": "Apache-2.0 as in source repository. Private thumbnails labelled; no STL distributed.",
+    "rightsSource": "https://github.com/medicationforall/cqindustry/blob/c5830783dc7c8743d9d787698dc1a5bb0c7a79bc/LICENSE",
+    "mmPerUnit": 1.0,
+    "target": [
+      0.0,
+      -26.0,
+      95.0
+    ],
+    "eye": [
+      0.35,
+      -1.0,
+      0.3
+    ],
+    "span": 52.0
+  }
+]

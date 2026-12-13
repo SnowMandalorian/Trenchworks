@@ -1,0 +1,56 @@
+# Iron Colossus — measured display LODs
+
+**Experimental, offline, display-only.** A sidecar comparison, not a replacement for the production dense inspector or its validators. It takes a binary STL and an explicit mm-per-STL-unit factor. It never writes to the source, changes a production setting, or emits print geometry. No source or derivative artist meshes, or their renders, are tracked in Git. The separate private evidence bundle contains receipts, numerical measurements and renders (no STL).
+
+## What changed from Iron Unity
+
+Unity's bounded browser preview is a deliberately inexpensive display sample; dense editing is not enabled there. This experiment intentionally spends more CPU/RAM on an offline **reviewable** geometric LOD. It compares Blender's collapse decimator against existing repository-pinned meshoptimizer 0.22.0, plain and with a weighted vertex-normal attribute. It does not yet compare Unity's clustering output, integrate the candidates into the UI, or preserve editable full-resolution topology for CSG. A preview hash identifies a child, never an original.
+
+**Sampled evidence changes the decision.** On seven acquired designs (4,636–602,550 source facets) we tested 50% and 15% face targets for all three methods. A fresh process replayed all six Celtic floor settings and matched all output geometry hashes, two-way distances, crease probes and topology counts. See [measurements.csv](evidence/measurements.csv) for all 42 actual runs; [cases.json](cases.json) identifies artist, source, rights evidence, hash, crop camera and scale. Units: mm. Source STL geometry was not repaired first.
+
+| Actual asset | Observation under matched settings | Recommendation |
+|---|---|---|
+| Terrain4Print Gothic arch (602,550 faces) | Blender 50%: 301,274 faces; 0.055 mm worst of two area-sampled directions, 0.111 mm max sampled sharp-edge probe, 7 edge-connected components retained. At 15%, sharp probe grows to 0.397 mm. Plain meshoptimizer at 15% has 1 component instead of 7. The smallest original component is only 0.0000055 mm²: counts alone do not demonstrate visible detail loss. | 50% Blender is a plausible mid-distance cached preview. Keep original for close inspection and export. |
+| Terrain4Print damaged trench | Blender 50%: 0.039 mm sampled two-way worst, 0.055 mm sharp probe. At 15%, 0.366 mm two-way worst; soil around the battered decking visibly breaks into facets. | Use 15% only at distance; don't hide the join by smoothing preview normals without disclosing it. |
+| Devon Jones Celtic knot floor | Plain meshoptimizer at 50% looks excellent by forward p95 (0.0019 mm), yet a reverse sample hits a point 0.9512 mm from the source. In physical coordinates the witness (41.578, 8.783, 1.500) maps to nearest source point (40.906, 9.456, 1.500). Blender on the same ratio has 0.0182 mm reverse maximum; weighting normals reduces meshoptimizer's reverse maximum here to 0.0290 mm. Original has 45 nonmanifold fan edges. | A one-direction or p95-only check would miss the localized false surface. Require two directions, inspect outliers, and don't call the existing source solid. |
+| Lincoln Saint Hugh scan, intentionally sized to 35 mm longest extent | 15% Blender retains one component and has only 0.0313 mm two-way sampled worst, yet the matched 11 mm close-up exposes triangulation across the face. Original already has 43 nonmanifold fan edges. | Choose LOD using camera distance and surface appearance, not just positional agreement or component count. |
+| OpenForge pitted stone block | 15% Blender: 0.0623 mm two-way worst, 0.1305 mm crease probe. Both low-detail candidates visibly flatten pits in a 7 mm close-up. | Favor a denser preview for hero rubble. |
+| CQIndustry small conduit, tower | Conduit at 15%: plain meshopt two-way worst 0.147 mm versus 0.486 mm with weighted normals. Tower at the same 15% ratio fared differently; see raw figures. | Normal weighting is not a universal improvement. Don't transfer an ornamental-floor tuning to an industrial pipe untested. |
+
+At 602,550 facets, **single-run isolated simplification stage** was 4.51 s for Blender 50% and 1.08 s for plain meshoptimizer 50%. For 15%, 5.41 s and 1.10 s, respectively. These include Blender object import/evaluation or staging/subprocess/return for Node, but exclude original parsing, BVH evaluation, candidate topology, metrics, rendering and STL I/O. They are not equivalent to full app latency or isolated compute kernels. Concurrent cloud jobs affect timings. Cloud Linux x86-64 (AMD EPYC 9V74 family), Blender 4.3.2, Node 24.24.0, meshoptimizer 0.22.0; no owner-PC, GPU, physical nozzle, or real-time framerate measurements. This lane does not claim five-million-face evaluation.
+
+### Printing and physical budgets
+
+For 0.4 **and** 0.2 mm nozzles, keep full geometry as the automatic export input: **none** of these shortcuts is print-qualified. A sampled surface distance is not a feature-width measurement, maximum-error proof, material shrinkage allowance, line-width prediction or slicer/toolpath comparison. Slicing/printing a matched detail coupon and calipering/dry-fitting any connectors remains necessary before adopting even a conservative reduction for print. Pits, grooves, thin walls, relief edges and locator tolerances are more relevant than face count. Any optional reduced export must be a separate, labelled derivative, with independent validation and explicit consent, not a change to the source. No arbitrary universal percentage is justified. For viewport LOD selection define the intended camera's mm-per-pixel and compare both directional and crease outliers to that scale; visually inspect faces/ornaments and topology surprises. Fall back to a denser preview where review fails.
+
+## Reproduce
+
+Prerequisites: Blender 4.3.x with NumPy and mathutils BVH; Node and repository-pinned dependencies (`pnpm install --frozen-lockfile`). Private shelf STL files must be available locally and must match [cases.json](cases.json). The experiment reads local files only, no cloud or HTTP service. One source/open uses memory proportional to all triangles and several BVHs/edge tables: run **one case at a time**, with private scratch space and an OS-level resource budget appropriate to the machine. It is not the chunked Unity inspector. No edits outside this experimental folder are required.
+
+From the repository root:
+
+```sh
+# Required invariant controls, including deliberately dropped shell, 0.5 mm offset,
+# point-only contact, malformed input, and refusing to overwrite originals.
+blender -b -t 1 --factory-startup --python-exit-code 2 --python experiments/iron-colossus/fidelity/test_fidelity.py
+
+# Quick check using existing repo-only geometry (explicitly not artist evidence):
+blender -b -t 1 --factory-startup --python-exit-code 2 --python experiments/iron-colossus/fidelity/fidelity.py -- examples/iron-foundry/ruin-and-pier.stl /tmp/fidelity-control-new --mm-per-unit 1 --samples 2048 --pixels 48
+
+# Owner has the private files. One or more directories searched non-recursively.
+python experiments/iron-colossus/fidelity/rerun.py --input /private/fixtures /private/real --out /private/fidelity-new
+python experiments/iron-colossus/fidelity/summarize.py /private/fidelity-new --gallery
+```
+
+Windows PowerShell: work in a **separate** A:\Projects checkout; use the same Python commands with `py -3`, Windows paths, and pass an installed Blender executable via `--blender 'C:\...\blender.exe'` if Blender is not on PATH. Put private outputs outside the checkout. For instance, run `py -3 experiments/iron-colossus/fidelity/rerun.py --input 'A:\PrivateTerrain\Fixtures' 'A:\PrivateTerrain\Originals' --out 'A:\PrivateTerrain\Checks\fidelity-001' --case knot --blender 'C:\Program Files\Blender Foundation\Blender 4.3\blender.exe'`. Output directory must not already exist. Run the synthetic controls before large real meshes. Native Windows commands are provided but were not run here.
+
+`--case` may be repeated. To measure one arbitrary eligible STL, use the direct Blender command with an explicit `--mm-per-unit`, optional `--eye`, `--look-at X Y Z`, `--span` in mm, `--ratios`, `--methods` and `--pixels 0` to skip images. Only `--write-previews` retains temporary labelled binary STLs. Make sure you have rights to adapt an input before generating render/LOD derivatives. `COLOSSUS_MESHOPT` may refer to a local installed meshoptimizer package directory when it is outside repo node_modules; do not substitute a different version. Pillow is optional and only used by the outer Python for gallery assembly. No private bytes are needed for synthetic controls.
+
+### Method and limits
+
+- Indexed on exactly equal float positions, no tolerance weld, no repair, no implicit axis change or recenter. STL does not guarantee units. Except for the deliberately sized Saint Hugh display model, 1 unit = 1 mm is the experimental placement assumption, not a universal scale claim.
+- Each candidate uses the same source, seed, target proportion, fixed lighting, crop, raster resolution and projection. Blender COLLAPSE uses QEM edge collapse. Meshoptimizer is permitted broad internal error to approach the requested face target; its plain version and experimental attribute version use LockBorder. Face fraction is a target; the achieved fraction is measured. Normals are area-weighted vertex normals, weight 0.25 per XYZ component. This is not an explicit lock on connector vertices or all creases. A connector needs separate semantic tags and a protected region before treating any LOD as dimensionally trustworthy.
+- Draw 8,192 area-uniform barycentric points on *each* surface (fixed seeds 4407, 4408); measure true nearest triangle distance using Blender BVH. Record median/p95/p99/max **sample**, its coordinates and nearest target triangle. A separate up-to-8,192-point sharp-edge test probes original midpoint positions where manifold dihedral exceeds 50 degrees. Narrow disconnected parts or tiny depressions may be missed. The two directions catch deleted vs introduced material; nearest distance alone cannot distinguish the wrong adjacent feature or an orientation change. Zero-area faces have zero sampling weight; nearby surfaces can still lead to incorrect correspondences.
+- Exact bounds drift (all six endpoints), incidence counts, count of edge-connected islands, minimum component area, same-direction adjacent face pairs, actual serialized bytes and hash are reported. These checks **do not certify solidness**, absence of intersections, supports or physical printability.
+- SHA-256 of original bytes is checked before and after. PNGs are ray hits on the actual geometry using the same orthographic camera, directional clay shading and flat face normals; they intentionally show faceting and are not representations of printed parts. No image generation.
+- Meshoptimizer and Blender currently each operate on a private fully indexed source in RAM. Input file validation rejects invalid binary sizes and nonfinite coordinates before editing. All-zero-area inputs fail; no auto-fix. Cancel by stopping the isolated job; use a new private output folder on retry. Interrupted directories without a completion receipt are not successful trials. Output is a preview, never a print master.
