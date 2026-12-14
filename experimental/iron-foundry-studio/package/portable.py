@@ -40,7 +40,8 @@ def assets(dist):
         raise ValueError("Expected a clean static build containing index.html")
     files = {}
     seen = set()
-    for path in sorted(dist.rglob("*")):
+    # Keep byte-for-byte ZIP member order consistent across host filesystems.
+    for path in sorted(dist.rglob("*"), key=lambda p: p.relative_to(dist).as_posix().casefold()):
         if path.is_symlink():
             raise ValueError("Links not permitted in build")
         if path.is_dir():

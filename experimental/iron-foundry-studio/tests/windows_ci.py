@@ -94,7 +94,7 @@ def launch(pw, command, env, root):
             time.sleep(.1)
         else:
             raise RuntimeError('No local packaged renderer found')
-        browser = pw.chromium.connect_over_cdp(endpoint,timeout=15000)
+        browser = pw.chromium.connect_over_cdp(endpoint,timeout=15000,is_local=True)
         pages = [page for c in browser.contexts for page in c.pages if page.url == URL]
         require(len(pages)==1,'Expected single Studio page')
         q = pages[0]
@@ -184,6 +184,82 @@ def exercise(pw, command, env, root):
     print('PASS: two process launches, offline UI, WebGL2, cut, saved bytes, replace, undo, redo, reopen, refusals and checked re-export',flush=True)
 
 
+def dense_check(pw, command, env, root):
+    """Separate synthetic exercise. No art or physical print claim."""
+    from dense_tray import cube, WARNING
+
+    def grab(page, label):
+        folder = root / label
+        folder.mkdir()
+        session = page.context.browser.new_browser_cdp_session()
+        session.send('Browser.setDownloadBehavior', {'behavior':'allow','downloadPath':str(folder),'eventsEnabled':True})
+        page.locator('#dense-download').click()
+        for _ in range(250):
+            files = list(folder.glob('*.stl'))
+            if len(files)==1 and files[0].stat().st_size>84:
+                data = files[0].read_bytes()
+                n, = struct.unpack_from('<I', data,80)
+                if len(data) == 84 + 50*n:
+                    session.detach()
+                    require(0 < n < 12*304*304, 'Invalid working copy facet count')
+                    return data
+            time.sleep(.1)
+        raise RuntimeError('No complete dense STL saved')
+
+    def check(data):
+        # The six faces of this synthetic axis-aligned cuboid are known in advance.
+        extent = (304., 304., 24.5)
+        area = Counter()
+        for rec in struct.iter_unpack('<12fH', memoryview(data)[84:]):
+            a,b,c = rec[3:6],rec[6:9],rec[9:12]
+            require(all(0 <= v[i] <= extent[i] for i in range(3) for v in (a,b,c)), 'Out of range')
+            planes = [i for i in range(3) if a[i]==b[i]==c[i] and a[i] in (0.,extent[i])]
+            require(len(planes)==1,'Invalid surface')
+            i, = planes
+            j,k = (i+1)%3, (i+2)%3
+            twice = (b[j]-a[j])*(c[k]-a[k]) - (b[k]-a[k])*(c[j]-a[j])
+            require((twice if a[i] else -twice)>0,'Bad winding or flat face')
+            area[i,a[i]] += abs(twice)/2
+        for i in range(3):
+            for side in (0., extent[i]):
+                require(area[i,side]==extent[i-1]*extent[i-2], 'Incomplete synthetic side')
+        print('DENSE OUTPUT',json.dumps(dict(facets=(len(data)-84)//50,bytes=len(data),
+              cap_mm2=area[2,24.5],sha256=sha256(data).hexdigest())),flush=True)
+
+    def expect_tray(q):
+        expect(q.locator('#dense-copy strong')).to_be_visible(timeout=150000)
+        expect(q.locator('#dense-copy strong')).to_have_text(WARNING)
+        expect(q.locator('#pieces')).to_contain_text(source.name)
+        for selector in ('#result','#apply','#export'):
+            expect(q.locator(selector)).to_be_hidden()
+
+    source = root/'Dense control.stl'
+    cube(source)
+    digest = sha256(source.read_bytes()).hexdigest()
+    print('DENSE SYNTHETIC', source.stat().st_size, 'bytes, 1108992 faces', digest,flush=True)
+    with launch(pw, command, env, root) as q:
+        q.set_input_files('#stl', str(source))
+        expect(q.locator('#status')).to_contain_text('1 new model',timeout=60000)
+        q.locator('#assets article').filter(has_text=source.name).get_by_role('button',name='Place on Table').click()
+        expect(q.locator('#selection')).to_have_text(source.name)
+        expect(q.locator('#save')).to_contain_text('Saved')
+        prepare(q, 'cut', 24.5)
+        expect(q.locator('#undo')).to_be_disabled()
+        q.locator('#cancel').click()
+        expect(q.locator('#last-cancel')).to_contain_text('cancelled')
+        expect(q.locator('#dense-copy')).to_be_hidden()
+        q.locator('#preview').click()
+        expect_tray(q)
+        output = grab(q, 'dense')
+        check(output)
+    with launch(pw, command, env, root) as q:
+        expect_tray(q)
+        require(grab(q,'dense-reopen')==output,'Reopened working copy differs')
+        require(sha256(source.read_bytes()).hexdigest()==digest,'Original synthetic input changed')
+        expect(q.locator('#last-cancel')).to_contain_text('cancelled')
+    print('PASS: dense cancel, retry, working-only Tray, saved file, persistent warning, reopened identical bytes',flush=True)
+
+
 def main():
     exe, archive = map(lambda p:Path(p).resolve(),sys.argv[1:3])
     windows = sys.platform=='win32'
@@ -205,6 +281,7 @@ def main():
         if windows or not env.get('IFS_FAST_LINUX'):
             inventory(archive, exe if windows else None)
         exercise(pw, command, env, root)
+        dense_check(pw, command, env, root)
 
 
 if __name__=='__main__':

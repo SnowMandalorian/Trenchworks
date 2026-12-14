@@ -39,7 +39,7 @@ function canChange(){
 const selectedPiece=()=>scene.pieces.find(p=>p.id===selected);
 const currentAsset=()=>{const p=selectedPiece();return p&&assets.get(p.hash);};
 const table=(()=>{try{return createTable(by('table'),pick,(id,p)=>pose(id,{position:p}),canChange);}catch{by('table').textContent='3D view unavailable. Enable hardware acceleration or use a compatible graphics driver. Placement controls still work.';return {cancelDrag:()=>{},render:()=>{},fit:()=>{},guide:()=>{},dispose:()=>{}};}})();
-function pick(id:string){if(!canChange()||id===selected)return; invalidate();selected=id; render();}
+function pick(id:string){if(!canChange()||id===selected)return; invalidate();selected=id; render();if(by("status").dataset.error==="true")status("Piece selected. Your originals are unchanged.");}
 function invalidate(){revision++;const had=Boolean(active||result);active?.abort();active=undefined;result=undefined;if(had)status('Preview cleared because the table changed. Your originals are unchanged.');}
 function queueSave(){
  const snapshot=structuredClone(scene),generation=++saveGeneration;
@@ -139,7 +139,7 @@ function friendly(e:unknown){
  if(/repair.*(unsupported|not)|not.*repair/i.test(m))return 'This problem is beyond face winding repair. Repair a copy in your slicer, then import it again.';
  if(/one connected shell|loose pieces/.test(lower))return 'This file contains several unconnected shells. Separate the pieces in your slicer and import the part you want to edit.';
  if(/kernel changed|changed a source vertex|retained face/.test(lower))return 'The geometry engine could not preserve detail outside the edit. Try a different cut or leave this file as a reference.';
- if(/overlap|disjoint|touch/.test(lower))return 'The pieces need to overlap as solids, not just touch. Move one slightly into the other and try again.';
+ if(/overlap|disjoint|just-touching/.test(lower))return 'The pieces need to overlap as solids, not just touch. Move one slightly into the other and try again.';
  if(/plane|cut height|range|crop/.test(lower))return 'The tool could not verify this cut. Move the cut height inside the piece, away from an existing flat face, and try again.';
  if(/manifold|solid|edge|winding|facet|seam|degenerate/.test(lower))return 'The tool could not verify a closed solid. Try a different cut or check the source mesh in your slicer.';
  if(/build plate|a1|footprint|z=0/.test(lower))return 'The output did not pass the build-plate check. Seat it on the bed or make the scene smaller.';
@@ -150,6 +150,11 @@ function showNote(kind:CheckNote,text:string){
  const el=by(kind==='cancel'?'last-cancel':'last-refusal');
  if(kind==='refusal')by('refusal-history').hidden=false;
  el.textContent=text;el.hidden=false;
+}
+function refuseJoin(info:(ShelfAsset|undefined)[],memory=false){
+ status(refusal,true);
+ const why=memory?'Not enough memory to verify safely. ':'No solve started. ';
+ record('refusal','Join refused — nothing changed. '+why+info.map(a=>a!.name).join(' + '));
 }
 function historyWarning(){
  by('check-history').hidden=false;
@@ -223,8 +228,7 @@ async function preview(){
  const dense=info.reduce((n,a)=>n+(a?.triangles??0),0)>STUDIO_SOLID_FACES;
  if(dense){
    if(kind==='join'){
-     status(refusal,true);
-     record('refusal','Join refused — nothing changed. '+info.map(a=>a!.name).join(' + '));
+     refuseJoin(info);
      return;
    }
    if(kind!=='cut'&&kind!=='crop'){
@@ -280,7 +284,13 @@ async function preview(){
    result={asset:edited,revision:stamp,sourceIds:src.map(p=>p.id),kind};
    const onBed=Math.abs(edited.bounds.min[2])<.001;
    status('Preview ready. You haven’t changed the table.\n'+edited.triangles.toLocaleString()+' triangles · '+(onBed?'seated at Z = 0':'not seated at Z = 0')+'. Check scale and supports in your slicer.');
- }catch(e){if(active===controller&&revision===stamp&&!controller.signal.aborted){console.warn('Edit refused',e);status(friendly(e)+(/checksum/i.test(String(e))?'':' Your models are unchanged.'),true);}}
+ }catch(e){
+   if(active!==controller||revision!==stamp||controller.signal.aborted)return;
+   console.warn('Edit refused',e);
+   if(kind==='join'&&/out of memory|not enough memory|allocation failed|bad_alloc|cannot enlarge memory|memory budget/i.test(String(e))){
+     refuseJoin(info,true);
+   }else status(friendly(e)+(/checksum/i.test(String(e))?'':' Your models are unchanged.'),true);
+ }
  finally{if(active===controller){active=undefined;render();renderShelf();if(result)by('result').scrollIntoView({block:'nearest',behavior:'instant'});}}
 }
 function fitToA1(a:AssetData){return Math.abs(a.bounds.min[2])<.001&&a.bounds.min.every((n,i)=>a.bounds.max[i]-n<=256);}
@@ -290,7 +300,7 @@ async function apply(){
  status('Saving the working copy and updating the table…');
  try{
    await storage.putAsset(output.asset);
-   assets.set(output.asset.hash,shelf(output.asset));
+   if(!assets.has(output.asset.hash))assets.set(output.asset.hash,shelf(output.asset));
    if(result!==output||revision!==output.revision){status('Working copy saved to the Shelf. The table is unchanged.');return;}
    const replacement=placed(output.asset);selected=replacement.id;
    const pieces=scene.pieces.flatMap(p=>p.id===output.sourceIds[0]?[replacement]:output.sourceIds.includes(p.id)?[]:[p]);
