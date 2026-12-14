@@ -42,6 +42,7 @@ jobs:
           python package/portable.py --dist dist --runtime "$env:RUNNER_TEMP/runtime.zip" --out "$env:RUNNER_TEMP/ifs.zip"
           Expand-Archive -LiteralPath "$env:RUNNER_TEMP/ifs.zip" -DestinationPath "$env:RUNNER_TEMP/unpacked"
       - name: Launch extracted EXE, verify native window and synthetic workflow
+        id: primary
         working-directory: experimental/iron-foundry-studio
         shell: pwsh
         run: |
@@ -63,3 +64,21 @@ jobs:
             if (-not $p.CloseMainWindow() -or -not $p.WaitForExit(15000) -or $p.ExitCode -ne 0) { throw "Unclean exit" }
           } finally { if (-not $p.HasExited) { $p.Kill() } }
           python -u tests/windows_ci.py "$exe" "$env:RUNNER_TEMP/ifs.zip"
+      - name: Synthetic 4,992,300-facet cut, cap, retained records and restart
+        id: ceiling
+        if: ${{ !cancelled() && steps.primary.outcome == 'success' }}
+        working-directory: experimental/iron-foundry-studio
+        shell: pwsh
+        timeout-minutes: 6
+        run: python -u tests/windows_ceiling_ci.py "$env:RUNNER_TEMP/unpacked/Iron Foundry Studio/Iron Foundry Studio.exe"
+      - name: Separate native Windows Save As and exact synthetic output
+        id: chooser
+        if: ${{ !cancelled() && steps.primary.outcome == 'success' }}
+        working-directory: experimental/iron-foundry-studio
+        shell: pwsh
+        timeout-minutes: 2
+        run: python -u tests/native_save_ci.py "$env:RUNNER_TEMP/unpacked/Iron Foundry Studio/Iron Foundry Studio.exe"
+      - name: Independent outcomes
+        if: ${{ always() }}
+        shell: pwsh
+        run: Write-Host "Primary=${{ steps.primary.outcome }} Ceiling=${{ steps.ceiling.outcome }} NativeDialog=${{ steps.chooser.outcome }}"
