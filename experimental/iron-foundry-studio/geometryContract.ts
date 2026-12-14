@@ -5,6 +5,7 @@ const ASCII_LIMIT = 24 * 1024 ** 2
 
 export interface GeometryPart {
   bytes: ArrayBuffer
+  hash?: string
   position: [number, number, number]
   rotation: number
   scale: number
@@ -58,5 +59,17 @@ export function checkRequest(job: GeometryRequest) {
       if (!/^\s*solid\s/i.test(prefix) || part.bytes.byteLength > ASCII_LIMIT)
         throw Error('Check STL length or format. ASCII sources must be under 24 MiB each.')
     }
+  }
+}
+
+// The UI worker only edits saved, named sources. Recheck after loading from
+// storage, before initializing WASM or building any solid. GeometryCore can
+// also be used by detached engineering tests which do not persist originals.
+export async function verifyPartSourceHashes(parts: GeometryPart[]) {
+  for (const { bytes, hash } of parts) {
+    if (!hash || !/^[a-f0-9]{64}$/.test(hash)) throw Error('Missing saved original checksum.')
+    const digest = new Uint8Array(await crypto.subtle.digest('SHA-256', bytes))
+    const text = Array.from(digest, n => n.toString(16).padStart(2, '0')).join('')
+    if (text !== hash) throw Error('Saved original checksum mismatch.')
   }
 }

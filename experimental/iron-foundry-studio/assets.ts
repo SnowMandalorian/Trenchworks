@@ -1,5 +1,6 @@
 export type AssetData = {
   name: string
+  catalog?: { title?: string; category?: string; tags: string[]; collections: string[] }
   creator?:string
   sourceUrl?:string
   edit?:{kind:string;parents:string[];recipe:string}

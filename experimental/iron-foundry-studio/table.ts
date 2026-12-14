@@ -1,5 +1,6 @@
 import * as THREE from 'three'
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js'
+import { addFinishControl, makeFinishPalette, type Finish } from './tableFinish'
 
 type XYZ = [number, number, number]
 export type TablePiece = {
@@ -63,6 +64,7 @@ export function createTable(
   host: HTMLElement,
   onSelect: (id: string) => void,
   onMove: (id: string, pos: XYZ) => void,
+  canMove: () => boolean = () => true,
 ) {
   const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true })
   renderer.shadowMap.enabled = true
@@ -115,6 +117,16 @@ export function createTable(
   const brass = makeClay(0xe8bf81)
   const meshes = new Map<string, THREE.Mesh>()
   const buffers = new Map<Float32Array, THREE.BufferGeometry>()
+  const palette = makeFinishPalette()
+  let finishMode: Finish = 'clay'
+  function surface(selected: boolean) {
+    return finishMode === 'clay' ? (selected ? brass : clay) : palette[finishMode]
+  }
+  const finishLabel = addFinishControl(host, mode => {
+    finishMode = mode
+    for (const mesh of meshes.values()) mesh.material = surface(mesh === brackets.parent)
+    draw()
+  })
   let disposed = false
   let frame = 0
   let width = 0
@@ -238,6 +250,8 @@ export function createTable(
     if (!hit) return // OrbitControls handles background gestures.
     e.stopImmediatePropagation()
     e.preventDefault()
+    // Leave the camera free. Reject a pick before capture or any transient move.
+    if (!canMove()) return
     const mesh = hit.object as THREE.Mesh
     drag = { pointerId: e.pointerId, mesh, origin: mesh.position.clone(), start: hit.point, x: e.clientX, y: e.clientY, moved: false }
     plane.constant = -hit.point.z
@@ -324,7 +338,7 @@ export function createTable(
         scene.add(mesh)
       }
       mesh.geometry = geometry
-      mesh.material = p.id === selected ? brass : clay
+      mesh.material = surface(p.id === selected)
       if (mesh !== drag?.mesh) mesh.position.fromArray(p.position)
       mesh.rotation.z = THREE.MathUtils.degToRad(p.rotation)
       mesh.scale.set(p.mirror ? -p.scale : p.scale, p.scale, p.scale)
@@ -373,9 +387,11 @@ export function createTable(
     key.shadow.dispose()
     clay.dispose()
     brass.dispose()
+    finishLabel.remove()
+    palette.dispose()
     renderer.dispose()
     canvas.remove()
   }
 
-  return { render, fit, dispose, guide }
+  return { render, fit, dispose, guide, cancelDrag: () => finish(false) }
 }
