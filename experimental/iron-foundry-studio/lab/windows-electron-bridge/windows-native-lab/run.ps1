@@ -8,7 +8,8 @@ Set-StrictMode -Version Latest
 if (-not $IsWindows -or -not [Environment]::Is64BitProcess) { throw 'Windows x64 only' }
 $GuardSource=(Resolve-Path -LiteralPath $GuardSource).Path
 $ElectronExe=(Resolve-Path -LiteralPath $ElectronExe).Path
-$python=(Get-Command python.exe -CommandType Application).Source
+$python=Join-Path $env:Python_ROOT_DIR 'python.exe'
+if (!(Test-Path -LiteralPath $python -PathType Leaf)) { throw 'Missing setup-python executable' }
 $root=Join-Path ([IO.Path]::GetTempPath()) ('ifs-win-bridge-ci-'+[guid]::NewGuid().ToString('N'))
 $null=New-Item -ItemType Directory -Path $root
 try {
