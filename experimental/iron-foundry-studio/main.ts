@@ -1,10 +1,13 @@
 import {drawShelf} from './shelf';
 import './style.css';
 import './tray.css';
+import './studioChrome.css';
 import {catalogParts,type CatalogPart} from './catalog';
 import {inspectAsset,type AssetData} from './assets';
 import {openStore,createHistory,type SavedScene,type ShelfAsset,type DenseRecord,type CheckNote} from './storage';
 import {createTable} from './table';
+import {mountSceneList} from './scene-list';
+import {mountProjects} from './projectShelf';
 import {runGeometry,STUDIO_SOLID_FACES} from './geometry';
 
 type Piece=SavedScene['pieces'][number];
@@ -38,7 +41,8 @@ function canChange(){
 }
 const selectedPiece=()=>scene.pieces.find(p=>p.id===selected);
 const currentAsset=()=>{const p=selectedPiece();return p&&assets.get(p.hash);};
-const table=(()=>{try{return createTable(by('table'),pick,(id,p)=>pose(id,{position:p}),canChange);}catch{by('table').textContent='3D view unavailable. Enable hardware acceleration or use a compatible graphics driver. Placement controls still work.';return {cancelDrag:()=>{},render:()=>{},fit:()=>{},guide:()=>{},dispose:()=>{}};}})();
+const table=(()=>{try{return createTable(by('table'),pick,(id,p)=>pose(id,{position:p}),canChange);}catch{by('table').textContent='3D view unavailable. Enable hardware acceleration or use a compatible graphics driver. Placement controls still work.';return {cancelDrag:()=>{},render:()=>{},dropPosition:()=>undefined,flipView:()=>{},fit:()=>{},guide:()=>{},dispose:()=>{}};}})();
+const pieceList=mountSceneList(by('pieces'),pick,(id,label)=>pose(id,{label}));
 function pick(id:string){if(!canChange()||id===selected)return; invalidate();selected=id; render();if(by("status").dataset.error==="true")status("Piece selected. Your originals are unchanged.");}
 function invalidate(){revision++;const had=Boolean(active||result);active?.abort();active=undefined;result=undefined;if(had)status('Preview cleared because the table changed. Your originals are unchanged.');}
 function queueSave(){
@@ -60,9 +64,11 @@ function shelf({bytes,...rest}:AssetData):ShelfAsset{return {...rest,byteLength:
 function placed(asset:Pick<AssetData,'hash'>,position:Piece['position']=[0,0,0]):Piece{
  return {id:crypto.randomUUID(),hash:asset.hash,position,rotation:0,scale:1,mirror:false};
 }
-function add(hash:string){
+function add(hash:string,drop?:DragEvent){
  const a=assets.get(hash);if(!canChange()||!a)return;
- const p=placed(a,[scene.pieces.length*12-a.bounds.min[0],-a.bounds.min[1],-a.bounds.min[2]]);
+ const where=drop?table.dropPosition(drop,a.bounds):undefined;
+ if(drop&&!where){status('Couldn’t find a surface at that angle. Try from above, or use Place on Table.');return;}
+ const p=placed(a,where??[scene.pieces.length*12-a.bounds.min[0],-a.bounds.min[1],-a.bounds.min[2]]);
  selected=p.id;setScene({...scene,pieces:[...scene.pieces,p]});if(scene.pieces.length===1)table.fit();
 }
 function button(text:string,fn:()=>void){const b=document.createElement('button');b.textContent=text;b.onclick=fn;return b;}
@@ -98,29 +104,28 @@ function modes(){
 
  by('plane').hidden=!['cut','crop','flatten'].includes(kind);
  const p=selectedPiece(),z=field('height').valueAsNumber;
- table.guide(p&&!by('plane').hidden&&Number.isFinite(z)?(dense?p.position[2]+z*p.scale:z):null);
+ table.guide(p&&field('show-guide').checked&&!by('plane').hidden&&Number.isFinite(z)?(dense?p.position[2]+z*p.scale:z):null);
  by('side').hidden=kind!=='cut';by('top').hidden=kind!=='crop';by('other-label').hidden=kind!=='join';
  btn('preview').textContent=kind==='export'?'Check selected STL':'Preview edit';
 }
 function render(){
- const piece=selectedPiece(),a=currentAsset();by('selection').textContent=a?.name??'Select a piece on the table.';
+ const piece=selectedPiece(),a=currentAsset();by('selection').textContent=piece?.label??a?.name??'Select a piece on the table.';
  const locked=Boolean(active);
  by<HTMLFieldSetElement>('pose').disabled=!piece||locked;
  field('stl').disabled=!loaded||locked;
  by('table-guidance').dataset.locked=String(locked);
- by('table-guidance').textContent=locked?'Checking · Table locked · Drag empty space to orbit · Scroll to zoom':'Drag a piece to move · Drag empty space to orbit · Scroll to zoom';
+ by('table-guidance').textContent=locked?'Checking · Table locked · Drag empty space to orbit · Scroll to zoom':'Drop a piece onto a surface · Alt-drag to keep height · Drag empty space to orbit';
  by<HTMLFieldSetElement>('tools').disabled=!piece||locked||Boolean(importAbort);
  btn('undo').disabled=locked||!history.canUndo;btn('redo').disabled=locked||!history.canRedo;
  btn('preview').disabled=false;
  if(piece){xyz.forEach((v,i)=>field(v).value=String(piece.position[i]));field('angle').value=String(piece.rotation);field('scale').value=String(piece.scale);}
  btn('mirror').setAttribute('aria-pressed',String(Boolean(piece?.mirror)));
  const old=select('other').value;
- select('other').replaceChildren(...scene.pieces.filter(p=>p.id!==selected).map(p=>new Option(assets.get(p.hash)?.name??'Piece',p.id)));
+ select('other').replaceChildren(...scene.pieces.flatMap((p,i)=>p.id===selected?[]:[new Option((i+1)+'. '+(p.label??assets.get(p.hash)?.name??'Piece'),p.id)]));
  if(Array.from(select('other').options).some(o=>o.value===old))select('other').value=old;
- const root=by('pieces');
- root.replaceChildren(...scene.pieces.map((p,i)=>{const b=button(i+1+'. '+(assets.get(p.hash)?.name??'Missing original'),()=>pick(p.id));b.setAttribute('aria-pressed',String(p.id===selected));b.disabled=locked;return b;}));
+ pieceList.render(scene.pieces,assets,selected,locked||!loaded);
  by('count').textContent=scene.pieces.length+' '+(scene.pieces.length===1?'piece':'pieces');
- table.render(scene.pieces.flatMap(p=>{const data=assets.get(p.hash);return data?[{...p,positions:data.preview}]:[];}),selected);
+ table.render(scene.pieces.flatMap(p=>{const data=assets.get(p.hash);return data?[{...p,positions:data.preview,sourceBounds:data.bounds}]:[];}),selected);
  by('cancel').hidden=!active||savingCopy;
  by('dense-copy').hidden=!denseCopy;
  by('dense-unavailable').hidden=!denseUnavailable;
@@ -322,7 +327,7 @@ document.addEventListener('pointerdown',e=>{
 field('stl').onchange=async()=>{
  const files=Array.from(field('stl').files??[]);field('stl').value='';if(!canChange()||importAbort||!storage||!files.length)return;
  const controller=new AbortController();importAbort=controller;render();by('progress').hidden=false;btn('cancel-import').hidden=false;
- let imported=0;
+ let imported=0,refreshed=0;
  try{for(const selectedFile of files){
    if(controller.signal.aborted)break;
    const inputs: (CatalogPart | {file:File;hash?:undefined;creator?:undefined;sourceUrl?:undefined})[]=selectedFile.name.toLowerCase().endsWith('.iron.bin')?await catalogParts(selectedFile):[{file:selectedFile}];
@@ -336,19 +341,25 @@ field('stl').onchange=async()=>{
      if(!assets.has(a.hash)){
        const annotated={...a,creator:input.creator,sourceUrl:input.sourceUrl,catalog:'catalog' in input?input.catalog:undefined};
        await storage.putAsset(annotated);assets.set(a.hash,shelf(annotated));imported++;
-     }else if(input.hash){
-       const updated=await storage.enrichShelf(a.hash,input);
-       if(updated)assets.set(a.hash,updated);
+     }else{
+       if(a.triangles>120_000){
+         const updated=await storage.refreshPreview(a);
+         if(updated){assets.set(a.hash,updated);refreshed++;}
+       }
+       if(input.hash){
+         const updated=await storage.enrichShelf(a.hash,input);
+         if(updated)assets.set(a.hash,updated);
+       }
      }
    }
  }
- status(controller.signal.aborted?'Import cancelled. Models already saved remain on the Shelf. Your table is unchanged.':imported?imported+' new model'+(imported===1?'':'s')+' on the Shelf.':'Already on the Shelf.');
+ status(controller.signal.aborted?'Import cancelled. Models already saved remain on the Shelf. Your table is unchanged.':imported?imported+' new model'+(imported===1?'':'s')+' on the Shelf.':refreshed?'Updated '+refreshed+' display preview'+(refreshed===1?'':'s')+'. Your originals and placements are unchanged.':'Already on the Shelf.');
  }catch(e){if(controller.signal.aborted)status('Import cancelled. Models already saved remain on the Shelf. Your table is unchanged.');else status((e instanceof Error?e.message:'Could not read the STL.')+' The table is unchanged.',true);}
  finally{importAbort=undefined;render();by('progress').hidden=true;btn('cancel-import').hidden=true;renderShelf();}
 };
 btn('cancel-import').onclick=()=>importAbort?.abort();
 field('search').oninput=renderShelf;field('favorites').onchange=renderShelf;
-by('table').ondragover=e=>e.preventDefault();by('table').ondrop=e=>{e.preventDefault();const hash=e.dataTransfer?.getData('application/x-ifs-asset');if(hash)add(hash);};
+by('table').ondragover=e=>e.preventDefault();by('table').ondrop=e=>{e.preventDefault();const hash=e.dataTransfer?.getData('application/x-ifs-asset');if(hash)add(hash,e);};
 xyz.forEach((v,i)=>{field(v).onchange=()=>{const p=selectedPiece();if(!p)return;const pos=[...p.position] as Piece['position'];pos[i]=field(v).valueAsNumber;pose(p.id,{position:pos});};});
 for(const id of [...xyz,'angle','scale'])field(id).oninput=()=>{if(!canChange())return;if(result){invalidate();by('result').hidden=true;by('result-image').hidden=true;btn('cancel').hidden=true;by<HTMLFieldSetElement>('tools').disabled=false;}btn('preview').disabled=!['x','y','z','angle','scale'].every(k=>Number.isFinite(field(k).valueAsNumber))||field('scale').valueAsNumber<0.01||field('scale').valueAsNumber>100;};
 for(const [id,key] of [['angle','rotation'],['scale','scale']] as const)field(id).onchange=()=>{const p=selectedPiece();if(p)pose(p.id,{[key]:field(id).valueAsNumber});};
@@ -360,7 +371,9 @@ btn('remove').onclick=()=>{if(selected)setScene({...scene,pieces:scene.pieces.fi
 btn('undo').onclick=()=>{if(!canChange())return;const prev=history.undo();if(prev){setScene(prev,false);renderShelf();status('Undone.');}};
 btn('redo').onclick=()=>{if(!canChange())return;const next=history.redo();if(next){setScene(next,false);renderShelf();status('Redone.');}};
 btn('fit').onclick=()=>table.fit();
+btn('flip-view').onclick=()=>table.flipView();
 select('kind').onchange=()=>{if(canChange()){invalidate();render();}};
+field('show-guide').onchange=()=>modes();
 for(const id of ['height','max-z','keep','other'])by(id).addEventListener(['height','max-z'].includes(id)?'input':'change',()=>{if(canChange()){invalidate();render();}});
 btn('preview').onclick=()=>void preview();btn('apply').onclick=()=>void apply();btn('export').onclick=download;
 btn('dismiss').onclick=()=>{if(!canChange())return;invalidate();render();status('Preview closed. Your models are unchanged.');};
@@ -380,4 +393,7 @@ openStore().then(async s=>{
    try{const text=await s.getNote(kind);if(text)showNote(kind,text);}catch{historyWarning();}
  }));
  if(old)scene=old;history=createHistory(scene);loaded=true;field('stl').disabled=false;by('save').textContent='Local workspace';renderShelf();render();if(old?.pieces.length)table.fit();void openTray();
+ mountProjects({store:s,assets,scene:()=>scene,revision:()=>revision,
+  ready:()=>loaded&&!active&&!applying&&!importAbort&&!savingCopy&&!denseBusy&&!result&&!pendingSaves,
+  activate:next=>{table.cancelDrag();selected=null;setScene(next);renderShelf();table.fit();},status});
 }).catch(e=>{console.warn('Workspace unavailable',e);by('save').textContent='Local storage unavailable';status('Cannot open the local workspace. This preview will not edit or save until local storage works.',true);});

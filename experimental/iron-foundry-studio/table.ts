@@ -1,5 +1,7 @@
 import * as THREE from 'three'
+import { createWorkbench } from './workbench'
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js'
+import { positionOnSurface, supportHit, wasRestingOn, type PlacementBounds } from './surfacePlacement'
 import { addFinishControl, makeFinishPalette, type Finish } from './tableFinish'
 
 type XYZ = [number, number, number]
@@ -7,6 +9,7 @@ export type TablePiece = {
   id: string
   /** Immutable, non-indexed local triangles, XYZ in mm. Reuse between edits. */
   positions: Float32Array
+  sourceBounds: PlacementBounds
   position: XYZ
   rotation: number
   scale: number
@@ -72,7 +75,7 @@ export function createTable(
   renderer.shadowMap.autoUpdate = false
   const canvas = renderer.domElement
   canvas.style.cssText = 'display:block;width:100%;height:100%;cursor:grab;touch-action:none;background:radial-gradient(ellipse at 50% 43%,#33362d,#181b17 86%)'
-  canvas.setAttribute('aria-label', '3D worktable. Drag a piece to move it, drag empty space to orbit, right-drag to pan, scroll to zoom. Escape cancels a move.')
+  canvas.setAttribute('aria-label', '3D worktable. Drag a piece to move it, drag empty space to orbit above and below, right-drag to pan, scroll to zoom. Escape cancels a move.')
   host.append(canvas)
 
   const scene = new THREE.Scene()
@@ -80,7 +83,9 @@ export function createTable(
   camera.up.set(0, 0, 1)
   camera.position.set(540, -800, 635)
   const controls = new OrbitControls(camera, canvas)
-  controls.maxPolarAngle = Math.PI * .464
+  // Leave only a tiny margin at the poles to avoid singular orbit controls.
+  controls.minPolarAngle = 0.01
+  controls.maxPolarAngle = Math.PI - 0.01
   controls.screenSpacePanning = false
   controls.zoomSpeed = 1.4
   controls.rotateSpeed = .75
@@ -88,10 +93,10 @@ export function createTable(
   const shadow = new THREE.Mesh(grid.geometry, new THREE.ShadowMaterial({ opacity: .46, depthWrite: false }))
   shadow.receiveShadow = true
   shadow.renderOrder = 1
-  const sky = new THREE.HemisphereLight(0xfff5e4, 0xb9aba1, 1.45)
+  const sky = new THREE.HemisphereLight(0xfff6eb, 0xb7ada3, 1.35)
   sky.position.set(0, 0, 1)
-  const key = new THREE.DirectionalLight(0xfff0d9, 2.35)
-  const rim = new THREE.DirectionalLight(0xd6e6fc, 1.6)
+  const key = new THREE.DirectionalLight(0xfff4e6, 2.00)
+  const rim = new THREE.DirectionalLight(0xdce8fa, 1.40)
   rim.position.set(2, 4, 2)
   key.castShadow = true
   key.shadow.mapSize.set(1024, 1024)
@@ -113,8 +118,8 @@ export function createTable(
   const makeClay = (color: number) => new THREE.MeshStandardMaterial({
     color, roughness: .86, flatShading: true, side: THREE.DoubleSide,
   })
-  const clay = makeClay(0xc8baa3)
-  const brass = makeClay(0xe8bf81)
+  const clay = makeClay(0xcfc8bc)
+  const brass = makeClay(0xdfd2bb)
   const meshes = new Map<string, THREE.Mesh>()
   const buffers = new Map<Float32Array, THREE.BufferGeometry>()
   const palette = makeFinishPalette()
@@ -133,6 +138,7 @@ export function createTable(
   let height = 0
   let pendingFit = true
   let span = 320
+  const bench = createWorkbench(host, scene, grid, shadow, draw)
 
   function guide(z: number | null) {
     cutZ = z !== null && Number.isFinite(z) ? z : null
@@ -148,6 +154,7 @@ export function createTable(
       grid.scale.set(size, size, 1)
       shadow.position.copy(grid.position)
       shadow.scale.copy(grid.scale)
+      bench.update(camera, controls.target)
       const selected = brackets.parent as THREE.Mesh | null
       cut.visible = false
       if (selected && cutZ !== null) {
@@ -175,6 +182,7 @@ export function createTable(
   }
 
   function relight(box: THREE.Box3) {
+    bench.fit(box)
     const extent = Math.max(5, box.getSize(new THREE.Vector3()).length() + Math.abs(box.min.z))
     const center = box.getCenter(key.target.position)
     key.position.set(-.78, -.65, 1.5).multiplyScalar(extent).add(center)
@@ -213,6 +221,19 @@ export function createTable(
     controls.update()
   }
 
+  function flipView() {
+    const offset = camera.position.clone().sub(controls.target)
+    const radius = offset.length()
+    if (!Number.isFinite(radius) || radius <= 0) return
+    const azimuth = Math.atan2(offset.y, offset.x)
+    const vertical = Math.max(0.35, Math.min(0.95, Math.abs(offset.z / radius))) * (offset.z >= 0 ? -1 : 1)
+    const horizontal = radius * Math.sqrt(1 - vertical * vertical)
+    camera.position.copy(controls.target).add(new THREE.Vector3(
+      horizontal * Math.cos(azimuth), horizontal * Math.sin(azimuth), radius * vertical))
+    controls.update()
+    draw()
+  }
+
   function resize() {
     width = host.clientWidth
     height = host.clientHeight
@@ -227,6 +248,14 @@ export function createTable(
   resize()
 
   const ray = new THREE.Raycaster()
+  const vertical = new THREE.Raycaster()
+  const worldBox = new THREE.Box3()
+  const priorBox = new THREE.Box3()
+  const offset = new THREE.Vector3()
+  const footprint = new THREE.Vector3()
+  const downVector = new THREE.Vector3(0, 0, -1)
+  const floor = new THREE.Plane(new THREE.Vector3(0, 0, 1))
+  const sourceBounds = new Map<string, PlacementBounds>()
   const pointer = new THREE.Vector2()
   const plane = new THREE.Plane(new THREE.Vector3(0, 0, 1))
   const point = new THREE.Vector3()
@@ -235,11 +264,46 @@ export function createTable(
     x: number; y: number; moved: boolean
   } | null = null
 
-  function aim(e: PointerEvent) {
+  function aim(e: Pick<MouseEvent, 'clientX' | 'clientY'>) {
     const rect = canvas.getBoundingClientRect()
     pointer.set(2 * (e.clientX - rect.left) / rect.width - 1, 1 - 2 * (e.clientY - rect.top) / rect.height)
     camera.updateMatrixWorld()
     ray.setFromCamera(pointer, camera)
+  }
+
+  function dropPosition(e: DragEvent, source: PlacementBounds): XYZ | undefined {
+    if (!canvas.clientWidth || !canvas.clientHeight) return
+    aim(e)
+    const target = !e.altKey && supportHit(ray, meshes.values())?.point
+    const location = target || ray.ray.intersectPlane(floor, point)
+    if (!location || !location.toArray().every(Number.isFinite)) return
+    return positionOnSurface(location.x, location.y, location.z, source)
+  }
+
+  function restAfterMove(mesh: THREE.Mesh, origin: THREE.Vector3) {
+    const source = sourceBounds.get(mesh.name)
+    if (!source) return
+    mesh.updateWorldMatrix(true, false)
+    footprint.set((source.min[0] + source.max[0]) / 2,
+      (source.min[1] + source.max[1]) / 2, source.min[2]).applyMatrix4(mesh.matrixWorld)
+    // Bounded to one vertical ray on release, not every drag frame.
+    const localBox = mesh.geometry.boundingBox
+    if (!localBox) return
+    priorBox.copy(localBox).applyMatrix4(mesh.matrixWorld).translate(offset.copy(origin).sub(mesh.position))
+    let top = 0
+    const supports: THREE.Mesh[] = []
+    for (const candidate of meshes.values()) if (candidate !== mesh) {
+      candidate.updateWorldMatrix(true, false)
+      const box = candidate.geometry.boundingBox
+      if (!box) continue
+      worldBox.copy(box).applyMatrix4(candidate.matrixWorld)
+      if (wasRestingOn(worldBox, priorBox)) continue
+      top = Math.max(top, worldBox.max.z)
+      supports.push(candidate)
+    }
+    vertical.set(point.set(footprint.x, footprint.y, top + 1), downVector)
+    const support = supportHit(vertical, supports)
+    mesh.position.z = (support?.point.z ?? 0) - source.min[2] * mesh.scale.z
   }
 
   function down(e: PointerEvent) {
@@ -274,7 +338,7 @@ export function createTable(
     draw()
   }
 
-  function finish(commit: boolean) {
+  function finish(commit: boolean, preserveHeight = false) {
     if (!drag) return
     const { mesh, origin, pointerId, moved } = drag
     drag = null
@@ -283,6 +347,7 @@ export function createTable(
     if (canvas.hasPointerCapture(pointerId)) canvas.releasePointerCapture(pointerId)
     if (!moved) return
     if (!commit) mesh.position.copy(origin)
+    else if (!preserveHeight) restAfterMove(mesh, origin)
     relight(bounds())
     draw()
     if (commit && origin.distanceToSquared(mesh.position) > 1e-10) onMove(mesh.name, mesh.position.toArray())
@@ -290,7 +355,7 @@ export function createTable(
   function up(e: PointerEvent) {
     if (e.pointerId !== drag?.pointerId) return
     move(e)
-    finish(true)
+    finish(true, e.altKey)
   }
   function cancel(e: PointerEvent) {
     if (e.pointerId === drag?.pointerId) finish(false)
@@ -315,12 +380,14 @@ export function createTable(
     for (const [id, mesh] of meshes) if (!ids.has(id)) {
       mesh.removeFromParent()
       meshes.delete(id)
+      sourceBounds.delete(id)
     }
     for (const [data, geometry] of buffers) if (!used.has(data)) {
       geometry.dispose()
       buffers.delete(data)
     }
     for (const p of pieces) {
+      sourceBounds.set(p.id, p.sourceBounds)
       let geometry = buffers.get(p.positions)
       if (!geometry) {
         geometry = new THREE.BufferGeometry()
@@ -374,6 +441,8 @@ export function createTable(
     for (const geometry of buffers.values()) geometry.dispose()
     buffers.clear()
     meshes.clear()
+    sourceBounds.clear()
+    bench.dispose()
     scene.clear()
     brackets.removeFromParent()
     brackets.geometry.dispose()
@@ -393,5 +462,5 @@ export function createTable(
     canvas.remove()
   }
 
-  return { render, fit, dispose, guide, cancelDrag: () => finish(false) }
+  return { render, fit, flipView, dispose, guide, dropPosition, cancelDrag: () => finish(false) }
 }

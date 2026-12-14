@@ -24,6 +24,7 @@ export type SavedScene = {
   pieces: {
     id: string
     hash: string
+    label?: string
     position: Vec3
     rotation: number
     scale: number
@@ -31,6 +32,10 @@ export type SavedScene = {
   }[]
   favoriteHashes: string[]
 }
+
+const safeName = (s: unknown): s is string =>
+  typeof s === 'string' && s.length > 0 && s.length <= 64 && s.trim() === s &&
+  !/[\u0000-\u001f\u007f-\u009f\u061c\u200e\u200f\u202a-\u202e\u2066-\u2069]/.test(s)
 
 const sourceHash = (s: unknown): s is string => typeof s === 'string' && /^[0-9a-f]{64}$/.test(s)
 const vector = (a: unknown): a is Vec3 =>
@@ -49,13 +54,14 @@ function snapshot(scene: SavedScene, known?: Set<IDBValidKey>): SavedScene {
     version: 1,
     pieces: Array.from(scene.pieces, p => {
       if (!p || typeof p.id !== 'string' || !p.id || ids.has(p.id) || !validHash(p.hash) ||
+          (p.label !== undefined && !safeName(p.label)) ||
           !vector(p.position) || !Number.isFinite(p.rotation) || !Number.isFinite(p.scale) ||
           p.scale <= 0 || typeof p.mirror !== 'boolean') {
         throw new Error('Invalid placement or missing STL. The last saved project was not replaced.')
       }
       ids.add(p.id)
       return {
-        id: p.id, hash: p.hash, position: [...p.position] as Vec3,
+        id: p.id, hash: p.hash, ...(p.label === undefined ? {} : {label: p.label}), position: [...p.position] as Vec3,
         rotation: p.rotation, scale: p.scale, mirror: p.mirror,
       }
     }),
@@ -129,6 +135,32 @@ function restore(value: SavedScene | undefined, keys: Set<IDBValidKey>) {
   try { return value && snapshot(value, keys) } catch { return undefined }
 }
 
+// Immutable, local, named arrangements. Reuse the existing revision store to
+// keep v2 profiles and the original app mutually readable. A checkpoint refers
+// only to original hashes, never the transient check result or a preview mesh.
+export type LocalProject = {
+  id: string
+  name: string
+  created: number
+  rescue: boolean
+  pieces: SavedScene['pieces']
+}
+
+const projectPrefix = 'table-v1:'
+const projectKey = (id: string) => {
+  if (typeof id !== 'string' || !/^[a-f0-9-]{36}$/.test(id)) throw Error('Invalid project ID.')
+  return projectPrefix + id
+}
+function readProject(row: LocalProject, known?: Set<IDBValidKey>): LocalProject {
+  if (!row || !safeName(row.name) || !Number.isSafeInteger(row.created) ||
+      row.created < 1 || !Number.isFinite(new Date(row.created).getTime()) ||
+      typeof row.rescue !== 'boolean') throw Error('Invalid project.')
+  projectKey(row.id)
+  const {pieces} = snapshot({version:1, pieces:row.pieces, favoriteHashes:[]}, known)
+  if (!pieces.length || pieces.some(p => p.scale < .01 || p.scale > 100)) throw Error('Invalid project size.')
+  return {id:row.id, name:row.name, created:row.created, rescue:row.rescue, pieces}
+}
+
 export async function openStore() {
   const opening = indexedDB.open('iron-foundry-standalone', 2)
   opening.onupgradeneeded = event => {
@@ -174,6 +206,40 @@ export async function openStore() {
 
   return {
     close: () => db.close(),
+    async saveProject(name: string, scene: SavedScene, rescue = false): Promise<LocalProject> {
+      // Freeze only the table. Favorites belong to the local library, not a project.
+      const row = readProject({id:crypto.randomUUID(), name:name.trim(), created:Date.now(),
+        rescue, pieces:scene.pieces})
+      await transaction(db, ['revisions','shelf','sources'], 'readwrite', async tx => {
+        const shelf = tx.objectStore('shelf'), sources = tx.objectStore('sources')
+        // Keys only: neither preview nor original buffers are fetched while saving.
+        for (const hash of new Set(row.pieces.map(p => p.hash))) {
+          if (await request(shelf.getKey(hash)) !== hash || await request(sources.getKey(hash)) !== hash)
+            throw Error('A project source is missing.')
+        }
+        // Even same-name saves always append, never edit a prior version.
+        await request(tx.objectStore('revisions').add(row, projectKey(row.id)))
+      })
+      return row
+    },
+    async listProjects() {
+      const rows: LocalProject[] = await transaction(db, ['revisions'], 'readonly', tx =>
+        request(tx.objectStore('revisions').getAll(IDBKeyRange.bound(projectPrefix, projectPrefix + '\uffff'))))
+      const projects: LocalProject[] = []
+      for (const row of rows) {
+        try { projects.push(readProject(row)) } catch { /* Bad records stay untouched and are counted. */ }
+      }
+      projects.sort((a,b) => b.created-a.created || a.id.localeCompare(b.id))
+      return {projects, unreadable:rows.length-projects.length}
+    },
+    async readProject(id: string): Promise<LocalProject> {
+      const key = projectKey(id)
+      return transaction(db, ['revisions','shelf'], 'readonly', async tx => {
+        const row = await request(tx.objectStore('revisions').get(key))
+        if (row?.id !== id) throw Error('Project unavailable.')
+        return readProject(row, new Set(await request(tx.objectStore('shelf').getAllKeys())))
+      })
+    },
     // A single, separate working file. Never put it in the Shelf, placement or
     // undo chain. add() is intentional: another window may have filled the slot.
     async getDenseCopy(): Promise<DenseRecord | null> {
@@ -223,6 +289,28 @@ export async function openStore() {
         if (await request(store.getKey(hash)) !== undefined) return
         await request(store.add({ hash, source }))
         await request(tx.objectStore('shelf').add(entry))
+      })
+    },
+    // Caller re-inspected an explicitly reimported dense STL in the asset worker.
+    // Only swap its display triangles. Never re-store or decode the original.
+    async refreshPreview(asset: AssetData): Promise<ShelfAsset | undefined> {
+      if (!sourceHash(asset.hash) || asset.triangles <= 120_000 ||
+          !(asset.preview instanceof Float32Array) || asset.preview.length > 120_000 * 9 ||
+          !(asset.bytes instanceof ArrayBuffer) || !vector(asset.bounds?.min) ||
+          !vector(asset.bounds?.max)) return
+      const {hash, triangles, bounds, bytes} = asset
+      const min = [...bounds.min], max = [...bounds.max], byteLength = bytes.byteLength
+      const preview = asset.preview.slice()
+      if (!preview.length || preview.length % 9 || !preview.every(Number.isFinite)) return
+      return transaction(db, ['shelf'], 'readwrite', async tx => {
+        const shelf = tx.objectStore('shelf')
+        const old: ShelfAsset | undefined = await request(shelf.get(hash))
+        if (!old || old.hash !== hash || old.byteLength !== byteLength || old.triangles !== triangles ||
+            min.some((v,i) => v !== old.bounds.min[i]) || max.some((v,i) => v !== old.bounds.max[i])) return
+        const next = {...old, preview}
+        checkAsset(next)
+        await request(shelf.put(next))
+        return next
       })
     },
     // Called only after re-inspecting the collection STL and matching its digest.

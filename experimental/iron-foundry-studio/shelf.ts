@@ -21,7 +21,9 @@ function element<K extends keyof HTMLElementTagNameMap>(name: K, text = '', clas
 // One proxy in flight; scrolling/search clears stale requests, and the LRU
 // holds up to ~8 MiB of RGBA. No WebGL contexts or STL reads per card.
 const waiting = new Map<HTMLCanvasElement,ShelfAsset>()
-const painted = new Map<string,ImageData>()
+// Reimport may regenerate a proxy under the same immutable source hash.
+// Do not retain up to 24 obsolete position arrays just to identify cache hits.
+const painted = new Map<string,{ source: WeakRef<Float32Array>; image: ImageData }>()
 let worker: Worker | undefined
 let busy = false
 let observer: IntersectionObserver | undefined
@@ -39,10 +41,10 @@ function next() {
     waiting.delete(canvas)
     if (!canvas.isConnected) continue
     const cached = painted.get(a.hash)
-    if (cached) {
+    if (cached?.source.deref() === a.preview) {
       painted.delete(a.hash)
       painted.set(a.hash, cached)
-      paint(canvas, cached)
+      paint(canvas, cached.image)
       continue
     }
     busy = true
@@ -61,9 +63,11 @@ function next() {
       worker.onmessage = ({data}) => {
         window.clearTimeout(timeout)
         const image = new ImageData(data,width,height)
-        painted.set(a.hash,image)
-        if (painted.size > 24) painted.delete(painted.keys().next().value!)
-        if (canvas.isConnected) paint(canvas,image)
+        if (canvas.isConnected) {
+          painted.set(a.hash, { source: new WeakRef(a.preview), image })
+          if (painted.size > 24) painted.delete(painted.keys().next().value!)
+          paint(canvas,image)
+        }
         busy = false
         next()
       }

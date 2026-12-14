@@ -1,8 +1,9 @@
 import type { AssetData, AssetMessage } from './assets'
+import { PREVIEW_LIMIT, PreviewCluster } from './previewCluster'
 
 const MAX_BYTES = 256 * 1024 * 1024
 const MAX_FACETS = 5_000_000
-const PREVIEW_LIMIT = 120_000
+
 type Progress = (fraction: number) => void
 
 // Seeded reservoir: stable across retries and independent of source ordering patterns.
@@ -63,8 +64,8 @@ function numeric(token: string) {
 
 // Parse standard line-oriented ASCII STL (including multiple solids) without
 // building a whole-file string or an array of millions of lines.
-function ascii(bytes: ArrayBuffer, progress: Progress) {
-  const scan = new Scan(Math.floor(bytes.byteLength / 9))
+function ascii(bytes: ArrayBuffer, progress: Progress, cluster?: PreviewCluster) {
+  const scan = new Scan(cluster ? 0 : Math.floor(bytes.byteLength / 9))
   let step = 0
   const line = (raw: string) => {
     if (raw.length > 4096 || raw.includes('\0')) throw new Error('Invalid ASCII STL line.')
@@ -82,7 +83,8 @@ function ascii(bytes: ArrayBuffer, progress: Progress) {
     } else if (step === 6 && s === 'endloop') {
       // Wait until the complete facet closes to count it.
     } else if (step === 7 && s === 'endfacet') {
-      scan.accept()
+      if (cluster) cluster.accept(scan.face)
+      else scan.accept()
       step = 1
       return
     } else throw new Error('Malformed or truncated ASCII STL.')
@@ -130,8 +132,23 @@ export async function scanFile(file: File, progress: Progress): Promise<AssetDat
   if (!crypto.subtle) throw new Error('SHA-256 requires localhost or HTTPS.')
   const digest = await crypto.subtle.digest('SHA-256', bytes)
   const hash = Array.from(new Uint8Array(digest), b => b.toString(16).padStart(2, '0')).join('')
-  const preview = sample.length === triangles * 9 || triangles >= PREVIEW_LIMIT
+  let preview = sample.length === triangles * 9 || triangles >= PREVIEW_LIMIT
     ? sample : sample.slice(0, triangles * 9)
+  if (triangles > PREVIEW_LIMIT) {
+    // Replay only validated immutable bytes in the same cancellable worker.
+    // Keep the seeded display sample as a fallback for collapsed input.
+    const cluster = new PreviewCluster(bounds)
+    const advance = (p: number) => progress(.78 + p * .21)
+    advance(0)
+    if (count >= 0 && bytes.byteLength === 84 + 50 * count) {
+      for (let i = 0, offset = 96; i < count; i++, offset += 50) {
+        for (let j = 0; j < 9; j++) scan.face[j] = view.getFloat32(offset + 4 * j, true)
+        cluster.accept(scan.face)
+        if ((i & 32767) === 32767) advance((i + 1) / count)
+      }
+    } else ascii(bytes, advance, cluster)
+    preview = cluster.finish() ?? preview
+  }
   return { name: file.name, hash, bytes, preview, triangles, bounds }
 }
 

@@ -1,0 +1,45 @@
+/* The workshop frame is intentionally quieter than the workbench and the sculpts. */
+:root {
+  --bg:#181816; --panel:#22211e; --line:#494239;
+  --muted:#c4b8a8; --gold:#e7b979; --ink:#fff1dc;
+}
+header {
+  background:linear-gradient(150deg,#2b2822 0%,#211f1b 55%,#1c1a17 100%);
+  box-shadow:0 1px 0 #ffffff0d inset,0 4px 24px #0002;
+}
+header .mark {
+  display:grid;place-items:center;width:34px;height:34px;border:1px solid #806845;
+  border-radius:9px;background:#33291e;line-height:1;font-size:21px;
+}
+header .edition {border-color:#63513a;background:#34281d;color:#edd1a6}
+.shelf,.tray {background:linear-gradient(150deg,#27241e 0%,#201e1a 65%);}
+.work {background:linear-gradient(180deg,#25221e,#1b1a17 640px);}
+.workbar {align-items:center;min-height:49px;padding-inline:16px}
+.workbar .heading span,.shelf .heading span,.tray .heading span {opacity:.74}
+.workbar button {min-height:32px}
+#table {
+  margin-inline:12px;border-radius:10px;overflow:hidden;border:1px solid #554737;
+  box-shadow:0 6px 20px #0005;
+}
+.tablefoot {padding-inline:16px;line-height:1.6}
+#assets {padding-right:4px;scrollbar-color:#836849 #27221c}
+.asset {
+  background:#302a22;border-color:#564839;padding:9px;border-radius:9px;
+  box-shadow:0 2px 4px #100c0729;
+}
+.asset canvas,#result-image {background:#2a241e}
+.asset b {margin:3px 0 1px;letter-spacing:.01em}
+.asset small {color:#cbb8a1}
+.tray fieldset {background:#00000019;border-radius:9px;padding:9px}
+.tray legend {color:#e3c69f}
+.tray input,.tray select {background:#302a22}
+#selection {color:var(--ink);font-size:15px;overflow-wrap:anywhere}
+@media(min-width:1200px) {
+  main {grid-template-columns:clamp(236px,17vw,290px) minmax(380px,1fr) clamp(270px,18vw,315px)}
+  #table {height:clamp(420px,70vh,1000px)}
+}
+@media(max-width:540px) {
+  header {padding-inline:12px;gap:9px;flex-wrap:wrap}
+  #table {margin-inline:6px}
+  .workbar,.tablefoot {padding-inline:10px}
+}
