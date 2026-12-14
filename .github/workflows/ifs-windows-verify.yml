@@ -1,0 +1,68 @@
+name: Isolated Studio Windows verification
+on:
+  push:
+    branches: ['eva/ifs-windows-verify']
+permissions:
+  contents: read
+jobs:
+  synthetic:
+    if: github.repository == 'SnowMandalorian/Trenchworks' && github.ref == 'refs/heads/eva/ifs-windows-verify'
+    runs-on: windows-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Build Studio static files at the triggering commit
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $PSNativeCommandUseErrorActionPreference = $true
+          git rev-parse HEAD
+          npm install -g pnpm@10.24.0 --ignore-scripts --no-fund --no-audit
+          pnpm install --frozen-lockfile --ignore-scripts
+          pnpm exec vite build --config experimental/iron-foundry-studio/vite.studio.config.ts
+      - name: Package and verify SHA-256, x64 PE, CRC and static assets
+        working-directory: experimental/iron-foundry-studio
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $PSNativeCommandUseErrorActionPreference = $true
+          curl.exe -fsSL --retry 2 --max-time 150 https://github.com/electron/electron/releases/download/v45.7.0/electron-v45.7.0-win32-x64.zip -o "$env:RUNNER_TEMP/runtime.zip"
+          python package/portable.py --dist dist --runtime "$env:RUNNER_TEMP/runtime.zip" --out "$env:RUNNER_TEMP/ifs.zip"
+          Expand-Archive -LiteralPath "$env:RUNNER_TEMP/ifs.zip" -DestinationPath "$env:RUNNER_TEMP/unpacked"
+      - name: Launch extracted EXE, verify native window and synthetic workflow
+        working-directory: experimental/iron-foundry-studio
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $PSNativeCommandUseErrorActionPreference = $true
+          $exe = "$env:RUNNER_TEMP/unpacked/Iron Foundry Studio/Iron Foundry Studio.exe"
+          Get-FileHash -LiteralPath $exe -Algorithm SHA256
+          if (Test-Path "$env:APPDATA/IronFoundryStudio-Standalone-v1") { throw "Expected fresh runner profile" }
+          $p = Start-Process -FilePath $exe -PassThru
+          try {
+            for ($i = 0; $i -lt 60; $i++) {
+              Start-Sleep -Seconds 1
+              $p.Refresh()
+              if ($p.HasExited) { throw "Exited before native window" }
+              if ($p.MainWindowHandle -and $p.MainWindowTitle -like '*Iron Foundry Studio*' -and $p.Responding) { break }
+            }
+            if ($i -eq 60) { throw "No responsive Studio main window" }
+            Write-Host "Native Windows main window: $($p.MainWindowTitle)"
+            if (-not $p.CloseMainWindow() -or -not $p.WaitForExit(15000) -or $p.ExitCode -ne 0) { throw "Unclean exit" }
+          } finally { if (-not $p.HasExited) { $p.Kill() } }
+          Expand-Archive -LiteralPath "$env:RUNNER_TEMP/runtime.zip" -DestinationPath "$env:RUNNER_TEMP/electron"
+          $env:ELECTRON_ENABLE_LOGGING = '1'
+          # Matching Windows runtime exercises the packaged entry without modifying the tested folder.
+          $h = Start-Process -FilePath "$env:RUNNER_TEMP/electron/electron.exe" -ArgumentList @('--use-angle=swiftshader', 'package/smoke.cjs', ('"' + "$env:RUNNER_TEMP/unpacked/Iron Foundry Studio/resources/app/main.cjs" + '"')) -PassThru -RedirectStandardOutput "$env:RUNNER_TEMP/smoke.out" -RedirectStandardError "$env:RUNNER_TEMP/smoke.err"
+          if (-not $h.WaitForExit(75000)) { $h.Kill(); throw 'Smoke timed out' }
+          Get-Content "$env:RUNNER_TEMP/smoke.out"
+          Get-Content "$env:RUNNER_TEMP/smoke.err" -Tail 12
+          if ($h.ExitCode -ne 0 -or -not (Select-String -Path "$env:RUNNER_TEMP/smoke.out" -SimpleMatch 'PASS: STL download event' -Quiet)) { throw 'No positive smoke evidence' }
