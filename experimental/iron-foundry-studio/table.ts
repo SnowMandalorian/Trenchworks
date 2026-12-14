@@ -1,0 +1,381 @@
+import * as THREE from 'three'
+import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js'
+
+type XYZ = [number, number, number]
+export type TablePiece = {
+  id: string
+  /** Immutable, non-indexed local triangles, XYZ in mm. Reuse between edits. */
+  positions: Float32Array
+  position: XYZ
+  rotation: number
+  scale: number
+  mirror: boolean
+}
+
+// The corners follow the local bounding box, not the (larger) world AABB.
+// No edge extraction, second mesh or wireframe over the sculpt's fine detail.
+function selectionBrackets() {
+  const lines: number[] = []
+  for (const x of [-1, 1]) for (const y of [-1, 1]) for (const z of [-1, 1]) {
+    lines.push(x,y,z, .78*x,y,z, x,y,z, x,.78*y,z, x,y,z, x,y,.78*z)
+  }
+  const geometry = new THREE.BufferGeometry()
+  geometry.setAttribute('position', new THREE.Float32BufferAttribute(lines, 3))
+  const brackets = new THREE.LineSegments(geometry, new THREE.LineBasicMaterial({
+    color: 0xffda8a, transparent: true, depthWrite: false, depthTest: false,
+  }))
+  brackets.renderOrder = 3
+  return brackets
+}
+
+// Analytic 10 mm grid with 50 mm majors. Fade subpixel lines instead of
+// showing moiré at grazing angles or when fitting a very large scene.
+function workPlane() {
+  return new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.ShaderMaterial({
+    transparent: true, depthWrite: false,
+    vertexShader: `
+      varying vec2 world;
+      void main() {
+        vec4 pos = modelMatrix * vec4(position, 1.);
+        world = pos.xy;
+        gl_Position = projectionMatrix * viewMatrix * pos;
+      }`,
+    fragmentShader: `
+      varying vec2 world;
+      float lines(float pitch) {
+        vec2 t = world / pitch;
+        vec2 w = max(fwidth(t), vec2(0.000001));
+        vec2 d = abs(fract(t - .5) - .5) / w;
+        vec2 ink = (1. - smoothstep(vec2(.05), vec2(.9), d))
+                 * (1. - smoothstep(vec2(.14), vec2(.48), w));
+        return max(ink.x, ink.y);
+      }
+      void main() {
+        vec2 d = abs(world) / max(fwidth(world), vec2(0.000001));
+        float axis = 1. - smoothstep(.2, 1., min(d.x, d.y));
+        float a = max(.105 * lines(10.), .19 * lines(50.));
+        gl_FragColor = vec4(mix(vec3(.68,.70,.62),vec3(.87,.72,.42),axis), max(a, axis*.34));
+      }`,
+  }))
+}
+
+export function createTable(
+  host: HTMLElement,
+  onSelect: (id: string) => void,
+  onMove: (id: string, pos: XYZ) => void,
+) {
+  const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true })
+  renderer.shadowMap.enabled = true
+  renderer.shadowMap.type = THREE.PCFSoftShadowMap
+  renderer.shadowMap.autoUpdate = false
+  const canvas = renderer.domElement
+  canvas.style.cssText = 'display:block;width:100%;height:100%;cursor:grab;touch-action:none;background:radial-gradient(ellipse at 50% 43%,#33362d,#181b17 86%)'
+  canvas.setAttribute('aria-label', '3D worktable. Drag a piece to move it, drag empty space to orbit, right-drag to pan, scroll to zoom. Escape cancels a move.')
+  host.append(canvas)
+
+  const scene = new THREE.Scene()
+  const camera = new THREE.OrthographicCamera(-160, 160, 160, -160, .1, 4000)
+  camera.up.set(0, 0, 1)
+  camera.position.set(540, -800, 635)
+  const controls = new OrbitControls(camera, canvas)
+  controls.maxPolarAngle = Math.PI * .464
+  controls.screenSpacePanning = false
+  controls.zoomSpeed = 1.4
+  controls.rotateSpeed = .75
+  const grid = workPlane()
+  const shadow = new THREE.Mesh(grid.geometry, new THREE.ShadowMaterial({ opacity: .46, depthWrite: false }))
+  shadow.receiveShadow = true
+  shadow.renderOrder = 1
+  const sky = new THREE.HemisphereLight(0xfff5e4, 0xb9aba1, 1.45)
+  sky.position.set(0, 0, 1)
+  const key = new THREE.DirectionalLight(0xfff0d9, 2.35)
+  const rim = new THREE.DirectionalLight(0xd6e6fc, 1.6)
+  rim.position.set(2, 4, 2)
+  key.castShadow = true
+  key.shadow.mapSize.set(1024, 1024)
+  key.shadow.bias = -.0003
+  const brackets = selectionBrackets()
+  // World-space display only: shared quad, no pick target or fit/print bounds.
+  const cut = new THREE.Mesh(grid.geometry, new THREE.MeshBasicMaterial({
+    color: 0xef9d30, transparent: true, opacity: .32, depthWrite: false,
+    polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1,
+  }))
+  const border = new THREE.LineSegments(new THREE.EdgesGeometry(grid.geometry),
+    new THREE.LineBasicMaterial({ color: 0xffb643, transparent: true, depthTest: false, depthWrite: false }))
+  cut.renderOrder = 2
+  border.renderOrder = 2
+  cut.add(border)
+  const cutBox = new THREE.Box3()
+  let cutZ: number | null = null
+  scene.add(grid, shadow, sky, key, key.target, rim, cut)
+  const makeClay = (color: number) => new THREE.MeshStandardMaterial({
+    color, roughness: .86, flatShading: true, side: THREE.DoubleSide,
+  })
+  const clay = makeClay(0xc8baa3)
+  const brass = makeClay(0xe8bf81)
+  const meshes = new Map<string, THREE.Mesh>()
+  const buffers = new Map<Float32Array, THREE.BufferGeometry>()
+  let disposed = false
+  let frame = 0
+  let width = 0
+  let height = 0
+  let pendingFit = true
+  let span = 320
+
+  function guide(z: number | null) {
+    cutZ = z !== null && Number.isFinite(z) ? z : null
+    draw()
+  }
+
+  function draw() {
+    if (disposed || frame || !width || !height) return
+    frame = requestAnimationFrame(() => {
+      frame = 0
+      const size = Math.max(camera.right, camera.top) * 28 / camera.zoom
+      grid.position.set(controls.target.x, controls.target.y, -.015)
+      grid.scale.set(size, size, 1)
+      shadow.position.copy(grid.position)
+      shadow.scale.copy(grid.scale)
+      const selected = brackets.parent as THREE.Mesh | null
+      cut.visible = false
+      if (selected && cutZ !== null) {
+        selected.updateMatrixWorld()
+        cutBox.copy(selected.geometry.boundingBox!).applyMatrix4(selected.matrixWorld)
+        if (!cutBox.isEmpty()) {
+          cutBox.getCenter(cut.position).z = cutZ
+          cutBox.getSize(cut.scale)
+          const margin = Math.max(cut.scale.x, cut.scale.y, 1) * .2
+          cut.scale.set(cut.scale.x + margin, cut.scale.y + margin, 1)
+          cut.visible = true
+        }
+      }
+      renderer.render(scene, camera)
+    })
+  }
+  controls.addEventListener('change', draw)
+  canvas.addEventListener('webglcontextrestored', draw)
+
+  function bounds() {
+    const box = new THREE.Box3()
+    for (const mesh of meshes.values()) box.expandByObject(mesh)
+    if (box.isEmpty()) box.setFromCenterAndSize(new THREE.Vector3(), new THREE.Vector3(210, 160, 0))
+    return box
+  }
+
+  function relight(box: THREE.Box3) {
+    const extent = Math.max(5, box.getSize(new THREE.Vector3()).length() + Math.abs(box.min.z))
+    const center = box.getCenter(key.target.position)
+    key.position.set(-.78, -.65, 1.5).multiplyScalar(extent).add(center)
+    const r = extent * .83
+    Object.assign(key.shadow.camera, { left: -r, right: r, top: r, bottom: -r, far: 4 * extent })
+    key.shadow.camera.updateProjectionMatrix()
+    key.shadow.normalBias = extent * .001
+    renderer.shadowMap.needsUpdate = true
+  }
+
+  function project() {
+    const aspect = width / height
+    const halfY = span / (2 * Math.min(aspect, 1))
+    camera.top = halfY
+    camera.bottom = -halfY
+    camera.right = halfY * aspect
+    camera.left = -camera.right
+    camera.updateProjectionMatrix()
+    draw()
+  }
+
+  function fit() {
+    if (disposed) return
+    pendingFit = !width || !height
+    if (pendingFit) return
+    const box = bounds()
+    const direction = camera.position.clone().sub(controls.target).normalize()
+    box.getCenter(controls.target)
+    span = Math.max(5, box.getSize(new THREE.Vector3()).length() * 1.12)
+    camera.position.copy(controls.target).addScaledVector(direction, Math.max(1000, 4 * span))
+    camera.far = 2 * camera.position.distanceTo(controls.target)
+    camera.zoom = 1
+    controls.minZoom = .025
+    controls.maxZoom = Math.max(16, span / 2)
+    project()
+    controls.update()
+  }
+
+  function resize() {
+    width = host.clientWidth
+    height = host.clientHeight
+    if (!width || !height) return
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.75))
+    renderer.setSize(width, height, false)
+    if (pendingFit) fit()
+    else project()
+  }
+  const observer = new ResizeObserver(resize)
+  observer.observe(host)
+  resize()
+
+  const ray = new THREE.Raycaster()
+  const pointer = new THREE.Vector2()
+  const plane = new THREE.Plane(new THREE.Vector3(0, 0, 1))
+  const point = new THREE.Vector3()
+  let drag: {
+    pointerId: number; mesh: THREE.Mesh; origin: THREE.Vector3; start: THREE.Vector3;
+    x: number; y: number; moved: boolean
+  } | null = null
+
+  function aim(e: PointerEvent) {
+    const rect = canvas.getBoundingClientRect()
+    pointer.set(2 * (e.clientX - rect.left) / rect.width - 1, 1 - 2 * (e.clientY - rect.top) / rect.height)
+    camera.updateMatrixWorld()
+    ray.setFromCamera(pointer, camera)
+  }
+
+  function down(e: PointerEvent) {
+    if (drag) { e.stopImmediatePropagation(); return }
+    if (!e.isPrimary || e.button !== 0 || e.shiftKey || e.ctrlKey || e.metaKey) return
+    aim(e)
+    const hit = ray.intersectObjects([...meshes.values()], false)[0]
+    if (!hit) return // OrbitControls handles background gestures.
+    e.stopImmediatePropagation()
+    e.preventDefault()
+    const mesh = hit.object as THREE.Mesh
+    drag = { pointerId: e.pointerId, mesh, origin: mesh.position.clone(), start: hit.point, x: e.clientX, y: e.clientY, moved: false }
+    plane.constant = -hit.point.z
+    controls.enabled = false
+    canvas.setPointerCapture(e.pointerId)
+    canvas.style.cursor = 'grabbing'
+    onSelect(mesh.name)
+  }
+
+  function move(e: PointerEvent) {
+    if (!drag || drag.pointerId !== e.pointerId) return
+    if (!drag.moved && Math.hypot(e.clientX - drag.x, e.clientY - drag.y) < 3) return
+    aim(e)
+    if (!ray.ray.intersectPlane(plane, point)) return
+    drag.moved = true
+    const p = drag.mesh.position
+    p.copy(drag.origin).add(point).sub(drag.start)
+    p.z = drag.origin.z
+    renderer.shadowMap.needsUpdate = true
+    draw()
+  }
+
+  function finish(commit: boolean) {
+    if (!drag) return
+    const { mesh, origin, pointerId, moved } = drag
+    drag = null
+    controls.enabled = true
+    canvas.style.cursor = 'grab'
+    if (canvas.hasPointerCapture(pointerId)) canvas.releasePointerCapture(pointerId)
+    if (!moved) return
+    if (!commit) mesh.position.copy(origin)
+    relight(bounds())
+    draw()
+    if (commit && origin.distanceToSquared(mesh.position) > 1e-10) onMove(mesh.name, mesh.position.toArray())
+  }
+  function up(e: PointerEvent) {
+    if (e.pointerId !== drag?.pointerId) return
+    move(e)
+    finish(true)
+  }
+  function cancel(e: PointerEvent) {
+    if (e.pointerId === drag?.pointerId) finish(false)
+  }
+  function escape(e: KeyboardEvent) { if (e.key === 'Escape') finish(false) }
+  function blur() { finish(false) }
+  canvas.addEventListener('pointerdown', down, true)
+  canvas.addEventListener('pointermove', move)
+  canvas.addEventListener('pointerup', up)
+  canvas.addEventListener('pointercancel', cancel)
+  canvas.addEventListener('lostpointercapture', cancel)
+  window.addEventListener('keydown', escape)
+  window.addEventListener('blur', blur)
+
+  function render(pieces: TablePiece[], selected: string | null) {
+    if (disposed) return
+    const wasEmpty = !meshes.size
+    const ids = new Set(pieces.map(p => p.id))
+    const used = new Set(pieces.map(p => p.positions))
+    if (drag && (!ids.has(drag.mesh.name) || drag.mesh.name !== selected)) finish(false)
+    brackets.removeFromParent()
+    for (const [id, mesh] of meshes) if (!ids.has(id)) {
+      mesh.removeFromParent()
+      meshes.delete(id)
+    }
+    for (const [data, geometry] of buffers) if (!used.has(data)) {
+      geometry.dispose()
+      buffers.delete(data)
+    }
+    for (const p of pieces) {
+      let geometry = buffers.get(p.positions)
+      if (!geometry) {
+        geometry = new THREE.BufferGeometry()
+        geometry.setAttribute('position', new THREE.BufferAttribute(p.positions, 3))
+        geometry.computeBoundingBox()
+        geometry.boundingSphere = geometry.boundingBox!.getBoundingSphere(new THREE.Sphere())
+        buffers.set(p.positions, geometry)
+      }
+      let mesh = meshes.get(p.id)
+      if (!mesh) {
+        mesh = new THREE.Mesh(geometry, clay)
+        mesh.name = p.id
+        mesh.castShadow = mesh.receiveShadow = true
+        meshes.set(p.id, mesh)
+        scene.add(mesh)
+      }
+      mesh.geometry = geometry
+      mesh.material = p.id === selected ? brass : clay
+      if (mesh !== drag?.mesh) mesh.position.fromArray(p.position)
+      mesh.rotation.z = THREE.MathUtils.degToRad(p.rotation)
+      mesh.scale.set(p.mirror ? -p.scale : p.scale, p.scale, p.scale)
+      if (p.id === selected) {
+        const box = geometry.boundingBox!
+        box.getCenter(brackets.position)
+        box.getSize(brackets.scale).multiplyScalar(.5)
+        brackets.scale.addScalar(brackets.scale.length() * .024)
+        mesh.add(brackets)
+      }
+    }
+    relight(bounds())
+    if (wasEmpty && meshes.size) fit()
+    draw()
+  }
+
+  function dispose() {
+    if (disposed) return
+    disposed = true
+    finish(false)
+    observer.disconnect()
+    cancelAnimationFrame(frame)
+    window.removeEventListener('keydown', escape)
+    window.removeEventListener('blur', blur)
+    canvas.removeEventListener('webglcontextrestored', draw)
+    canvas.removeEventListener('pointerdown', down, true)
+    canvas.removeEventListener('pointermove', move)
+    canvas.removeEventListener('pointerup', up)
+    canvas.removeEventListener('pointercancel', cancel)
+    canvas.removeEventListener('lostpointercapture', cancel)
+    controls.removeEventListener('change', draw)
+    controls.dispose()
+    for (const geometry of buffers.values()) geometry.dispose()
+    buffers.clear()
+    meshes.clear()
+    scene.clear()
+    brackets.removeFromParent()
+    brackets.geometry.dispose()
+    brackets.material.dispose()
+    grid.geometry.dispose()
+    grid.material.dispose()
+    cut.material.dispose()
+    border.geometry.dispose()
+    border.material.dispose()
+    shadow.material.dispose()
+    key.shadow.dispose()
+    clay.dispose()
+    brass.dispose()
+    renderer.dispose()
+    canvas.remove()
+  }
+
+  return { render, fit, dispose, guide }
+}
