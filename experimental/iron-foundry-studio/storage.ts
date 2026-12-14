@@ -1,4 +1,22 @@
 import type { AssetData } from './assets'
+import type { WorkingCopy, DenseAction } from './denseRun'
+
+export type DenseRecord = WorkingCopy & { id: string; name: string; op: DenseAction }
+export type CheckNote = 'refusal' | 'cancel'
+
+function validateCopy(row: DenseRecord) {
+  if (!row || !sourceHash(row.sha256) || !sourceHash(row.sourceSha256) ||
+      !Number.isSafeInteger(row.facets) || row.facets <= 0 || row.facets > 5_000_000 ||
+      !(row.file instanceof Blob) || row.file.size !== 84 + 50 * row.facets ||
+      typeof row.id !== 'string' || !row.id || typeof row.name !== 'string' || !row.name ||
+      !vector(row.bounds?.min) || !vector(row.bounds?.max) ||
+      !Number.isFinite(row.op?.z) ||
+      (row.op.kind === 'crop' ? !Number.isFinite(row.op.maxZ) || row.op.maxZ <= row.op.z
+        : row.op.kind !== 'cut' || !['above','below'].includes(row.op.keep))) {
+    throw new Error('Unreadable dense working copy.')
+  }
+  return row
+}
 
 type Vec3 = [number, number, number]
 export type SavedScene = {
@@ -150,12 +168,42 @@ export async function openStore() {
       return { entry, source }
     })
     if (!pair) return null
-    const { hash: key, name, preview, triangles, bounds, creator, sourceUrl, edit } = pair.entry
-    return { hash: key, name, preview, triangles, bounds, creator, sourceUrl, edit, bytes: await pair.source.arrayBuffer() }
+    const { hash: key, name, preview, triangles, bounds, creator, sourceUrl, edit, catalog } = pair.entry
+    return { hash: key, name, preview, triangles, bounds, creator, sourceUrl, edit, catalog, bytes: await pair.source.arrayBuffer() }
   }
 
   return {
     close: () => db.close(),
+    // A single, separate working file. Never put it in the Shelf, placement or
+    // undo chain. add() is intentional: another window may have filled the slot.
+    async getDenseCopy(): Promise<DenseRecord | null> {
+      const row = await transaction(db, ['revisions'], 'readonly',
+        tx => request(tx.objectStore('revisions').get('dense-copy')))
+      return row === undefined ? null : validateCopy(row)
+    },
+    async saveDenseCopy(copy: DenseRecord) {
+      validateCopy(copy)
+      await transaction(db, ['revisions'], 'readwrite',
+        tx => request(tx.objectStore('revisions').add(copy, 'dense-copy')))
+    },
+    async discardDenseCopy(id: string) {
+      await transaction(db, ['revisions'], 'readwrite', async tx => {
+        const store = tx.objectStore('revisions')
+        const copy = validateCopy(await request(store.get('dense-copy')))
+        if (copy.id !== id) throw new Error('Tray changed in another window.')
+        await request(store.delete('dense-copy'))
+      })
+    },
+    // Bounded, typed History, with no geometry or file handles attached.
+    async saveNote(kind: CheckNote, text: string) {
+      await transaction(db, ['revisions'], 'readwrite',
+        tx => request(tx.objectStore('revisions').put(text, 'check-' + kind)))
+    },
+    async getNote(kind: CheckNote): Promise<string> {
+      const text = await transaction(db, ['revisions'], 'readonly',
+        tx => request(tx.objectStore('revisions').get('check-' + kind)))
+      return typeof text === 'string' ? text : ''
+    },
     async getSourceBlob(hash:string):Promise<Blob|null>{
       if(!sourceHash(hash))return null;
       const rec=await transaction(db,['sources'],'readonly',tx=>request(tx.objectStore('sources').get(hash)));
@@ -164,10 +212,10 @@ export async function openStore() {
     async putAsset(asset: AssetData) {
       // The import worker already hashed these bytes. Blob captures an immutable
       // copy without converting the full source into a JS string or a mesh.
-      const { name, hash, bytes, preview, triangles, bounds, creator, sourceUrl, edit } = asset
+      const { name, hash, bytes, preview, triangles, bounds, creator, sourceUrl, edit, catalog } = asset
       if (!(bytes instanceof ArrayBuffer)) throw new Error('Missing original STL bytes.')
       const entry = { name, hash, byteLength: bytes.byteLength, preview: preview.slice(),
-        triangles, bounds: structuredClone(bounds), creator, sourceUrl, edit }
+        triangles, bounds: structuredClone(bounds), creator, sourceUrl, edit, catalog }
       checkAsset(entry)
       const source = new Blob([bytes])
       await transaction(db, ['shelf', 'sources'], 'readwrite', async tx => {
@@ -175,6 +223,29 @@ export async function openStore() {
         if (await request(store.getKey(hash)) !== undefined) return
         await request(store.add({ hash, source }))
         await request(tx.objectStore('shelf').add(entry))
+      })
+    },
+    // Called only after re-inspecting the collection STL and matching its digest.
+    // Fill gaps left by older versions and standalone imports; never touch the
+    // original blob, replace attribution or pair a known creator with a rival URL.
+    async enrichShelf(hash: string, meta: Pick<AssetData, 'creator'|'sourceUrl'|'catalog'>) {
+      return transaction(db, ['shelf'], 'readwrite', async tx => {
+        const rows = tx.objectStore('shelf')
+        const a: ShelfAsset | undefined = await request(rows.get(hash))
+        if (!a || a.edit || (a.creator && meta.creator && a.creator !== meta.creator) ||
+            (a.sourceUrl && meta.sourceUrl && a.sourceUrl !== meta.sourceUrl)) return
+        const b = a.catalog, c = meta.catalog
+        const catalog = c ? {
+          title: b?.title || c.title, category: b?.category || c.category,
+          tags: b?.tags.length ? b.tags : c.tags,
+          collections: b?.collections.length ? b.collections : c.collections,
+        } : b
+        const creator = a.creator || meta.creator, sourceUrl = a.sourceUrl || meta.sourceUrl
+        if (creator === a.creator && sourceUrl === a.sourceUrl &&
+            JSON.stringify(catalog) === JSON.stringify(b)) return
+        const enriched = { ...a, creator, sourceUrl, catalog }
+        await request(rows.put(enriched))
+        return enriched
       })
     },
     async getShelf(): Promise<ShelfAsset[]> {

@@ -1,0 +1,24 @@
+#dense-copy, #dense-unavailable, #check-history {
+  border-top:1px solid var(--line);
+  padding-top:12px;
+  margin-top:14px;
+  font-size:13px;
+  overflow-wrap:anywhere;
+}
+#dense-copy, #dense-unavailable {
+  padding:10px;
+  border:1px solid #987543;
+  border-radius:6px;
+  background:#2b2b21;
+}
+#dense-copy strong, #dense-unavailable strong, #history-warning { color:#ffcf90 }
+#dense-image { width:100%; height:auto; border-radius:4px }
+#dense-copy button { margin:4px 0 }
+#check-history h2 { margin:0; font-size:15px }
+#check-history summary { cursor:pointer }
+#job:has(#cancel:not([hidden])) {
+  position:sticky; bottom:0; background:var(--panel);
+  padding:10px 0; border-top:1px solid var(--line);
+}
+#table-guidance[data-locked=true] { color:var(--gold) }
+#selection, #pieces button { overflow-wrap:anywhere }
