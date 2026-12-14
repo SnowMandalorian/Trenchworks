@@ -36,6 +36,17 @@ def parts(value):
     return drive+'\\', segments
 
 
+def exact_handle_name(name, observed):
+    expected='\\\\?\\'+name
+    # A drive volume root can be rendered with or without the final '\'.
+    # Recognize only that exact root spelling; never trim a descendant,
+    # expand a DOS short name or accept a different device/volume.
+    if len(name)==3 and name[0].isascii() and name[0].isalpha() and name[1:]==':\\':
+        if observed.casefold()==expected[:-1].casefold():
+            return True
+    return observed.casefold()==expected.casefold()
+
+
 def synthetic():
     a,b=0,14
     p=[(a,0,0),(b,0,0),(b,10,0),(a,10,0),(a,0,10),(b,0,10),(b,10,10),(a,10,10)]
@@ -86,7 +97,10 @@ def make_native():
         buf=ctypes.create_unicode_buffer(1024)
         n=k.GetFinalPathNameByHandleW(h,buf,len(buf),0)
         checked(0<n<len(buf))
-        need(buf.value.casefold()==('\\\\?\\'+name).casefold(),'changed or aliased local path')
+        shape='DOS' if re.fullmatch(r'\\\\\?\\[A-Za-z]:.*',buf.value) else 'not-DOS'
+        depth=len([piece for piece in ntpath.splitdrive(name)[1].split('\\') if piece])
+        need(exact_handle_name(name,buf.value),
+             f'changed or aliased local path (depth={depth}, returned={shape}, lengths={len(name)+4}/{n})')
 
     def pin_folder(stack, folder):
         drive,dirs=parts(folder)
@@ -106,8 +120,10 @@ def make_native():
             # OPEN_REPARSE_POINT ensures an ancestor cannot be a junction.
             h=checked_handle(k.CreateFileW(name,0x80,1|2,None,3,0x02200000,None))
             stack.callback(k.CloseHandle,h)
+            # Check before opening any descendant; do not even traverse a
+            # previously unverified ancestor in this disposable experiment.
+            validate_pins([(h,name)])
             pinned.append((h,name))
-        validate_pins(pinned)
         return pinned
 
     def validate_pins(pinned):
@@ -177,7 +193,11 @@ def conformance():
         except ValueError:pass
         else:raise AssertionError('invalid path accepted')
     confirmed.append('UNC, device, drive-relative, traversal, ADS and reserved names refused')
-    with tempfile.TemporaryDirectory(prefix='ifs-win-rename-test-') as root:
+    # The synthetic harness chooses its own temp root. Expand any configured
+    # runner TEMP short name BEFORE generating the test directory; chooser
+    # destinations are still passed through unchanged to the strict matcher.
+    fixture_parent=Path(tempfile.gettempdir()).resolve(strict=True)
+    with tempfile.TemporaryDirectory(prefix='ifs-win-rename-test-',dir=fixture_parent) as root:
         directory=Path(root)
         exact=directory/'new.stl'
         need(save(str(exact)) and exact.read_bytes()==synthetic(),'save did not preserve exact bytes')
