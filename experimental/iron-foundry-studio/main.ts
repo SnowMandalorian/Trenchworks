@@ -1,0 +1,383 @@
+import {drawShelf} from './shelf';
+import './style.css';
+import './tray.css';
+import {catalogParts,type CatalogPart} from './catalog';
+import {inspectAsset,type AssetData} from './assets';
+import {openStore,createHistory,type SavedScene,type ShelfAsset,type DenseRecord,type CheckNote} from './storage';
+import {createTable} from './table';
+import {runGeometry,STUDIO_SOLID_FACES} from './geometry';
+
+type Piece=SavedScene['pieces'][number];
+type Kind='cut'|'join'|'crop'|'flatten'|'repair'|'export';
+const by=<T extends HTMLElement=HTMLElement>(id:string)=>document.getElementById(id) as T;
+const field=(id:string)=>by<HTMLInputElement>(id);
+const btn=(id:string)=>by<HTMLButtonElement>(id);
+const select=(id:string)=>by<HTMLSelectElement>(id);
+const xyz=['x','y','z'] as const;
+let scene:SavedScene={version:1,pieces:[],favoriteHashes:[]};
+let history=createHistory(scene);
+const assets=new Map<string,ShelfAsset>();
+let selected:string|null=null;
+let revision=0, saveGeneration=0, pendingSaves=0, applying=false, saveQueue=Promise.resolve(), importAbort:AbortController|undefined;
+let active:AbortController|undefined;
+// Only ordinary previews can become replacements or go through print export.
+let result:{asset:AssetData;revision:number;sourceIds:string[];kind:Kind}|undefined;
+let denseCopy:DenseRecord|undefined, denseBusy=false, denseUnavailable=false, savingCopy=false;
+let blockedMove=false;
+const refusal="Too big for me to check safely — I won't join these two yet. Nothing has changed, and both originals are untouched.";
+let storage:Awaited<ReturnType<typeof openStore>>|undefined;
+let loaded=false;
+const status=(s:string,error=false)=>{by('status').textContent=s;by('status').dataset.error=String(error);};
+function canChange(){
+ if(active){
+   blockedMove=true;
+   status('Finish or cancel the check first — nothing has changed.');
+   return false;
+ }
+ return loaded&&!applying;
+}
+const selectedPiece=()=>scene.pieces.find(p=>p.id===selected);
+const currentAsset=()=>{const p=selectedPiece();return p&&assets.get(p.hash);};
+const table=(()=>{try{return createTable(by('table'),pick,(id,p)=>pose(id,{position:p}),canChange);}catch{by('table').textContent='3D view unavailable. Enable hardware acceleration or use a compatible graphics driver. Placement controls still work.';return {cancelDrag:()=>{},render:()=>{},fit:()=>{},guide:()=>{},dispose:()=>{}};}})();
+function pick(id:string){if(!canChange()||id===selected)return; invalidate();selected=id; render();if(by("status").dataset.error==="true")status("Piece selected. Your originals are unchanged.");}
+function invalidate(){revision++;const had=Boolean(active||result);active?.abort();active=undefined;result=undefined;if(had)status('Preview cleared because the table changed. Your originals are unchanged.');}
+function queueSave(){
+ const snapshot=structuredClone(scene),generation=++saveGeneration;
+ pendingSaves++;
+ by('save').textContent='Saving…';
+ saveQueue=saveQueue.catch(()=>{}).then(async()=>{if(!storage)throw Error('Storage unavailable');await storage.saveScene(snapshot);if(generation===saveGeneration)by('save').textContent='Saved on this device';}).catch(()=>{if(generation===saveGeneration)by('save').textContent='Not saved. Local storage could not write this change.';}).finally(()=>{pendingSaves--;});
+}
+function setScene(next:SavedScene,makeHistory=true){
+ if(active){canChange();return;}
+ invalidate();scene=next;if(makeHistory)history.commit(next);
+ if(!scene.pieces.some(p=>p.id===selected))selected=null;
+ queueSave();render();
+}
+function pose(id:string,change:Partial<Piece>){if(!canChange())return;const p=scene.pieces.find(p=>p.id===id);if(!p)return;const next={...p,...change};if(!next.position.every(Number.isFinite)||!Number.isFinite(next.rotation)||!Number.isFinite(next.scale)||next.scale<0.01||next.scale>100){invalidate();render();status('Use finite coordinates and a scale from 0.01× to 100×. The last valid placement was restored.',true);return;}
+ setScene({...scene,pieces:scene.pieces.map(item=>item.id===id?next:item)});
+}
+function shelf({bytes,...rest}:AssetData):ShelfAsset{return {...rest,byteLength:bytes.byteLength};}
+function placed(asset:Pick<AssetData,'hash'>,position:Piece['position']=[0,0,0]):Piece{
+ return {id:crypto.randomUUID(),hash:asset.hash,position,rotation:0,scale:1,mirror:false};
+}
+function add(hash:string){
+ const a=assets.get(hash);if(!canChange()||!a)return;
+ const p=placed(a,[scene.pieces.length*12-a.bounds.min[0],-a.bounds.min[1],-a.bounds.min[2]]);
+ selected=p.id;setScene({...scene,pieces:[...scene.pieces,p]});if(scene.pieces.length===1)table.fit();
+}
+function button(text:string,fn:()=>void){const b=document.createElement('button');b.textContent=text;b.onclick=fn;return b;}
+function thumbnail(a:Pick<AssetData,'preview'|'bounds'>,canvas:HTMLCanvasElement){
+ const cx=canvas.getContext('2d');if(!cx)return;const data=a.preview,w=canvas.width,h=canvas.height;const min=[Infinity,Infinity],max=[-Infinity,-Infinity];
+ const center=a.bounds.min.map((v,i)=>(v+a.bounds.max[i])/2);
+ function point(x:number,y:number,z:number){x-=center[0];y-=center[1];z-=center[2];return [(x-y)*.866,-(x+y)*.44-z*.78];}
+ for(const x of [a.bounds.min[0],a.bounds.max[0]])for(const y of [a.bounds.min[1],a.bounds.max[1]])for(const z of [a.bounds.min[2],a.bounds.max[2]])point(x,y,z).forEach((v,i)=>{min[i]=Math.min(min[i],v);max[i]=Math.max(max[i],v);});
+ const k=Math.min((w-16)/Math.max(1e-9,max[0]-min[0]),(h-14)/Math.max(1e-9,max[1]-min[1]));
+ const project=(off:number)=>point(data[off],data[off+1],data[off+2]).map((v,i)=>(v-(min[i]+max[i])/2)*k+[w/2,h/2][i]);
+ const tris:number[]=[];for(let j=0,step=Math.max(1,Math.ceil(data.length/9/2200))*9;j+8<data.length;j+=step)tris.push(j);
+ const depth=(j:number)=>data[j]+data[j+1]+data[j+3]+data[j+4]+data[j+6]+data[j+7];
+ tris.sort((x,y)=>depth(y)-depth(x));
+ cx.fillStyle='#303329';cx.fillRect(0,0,w,h);cx.strokeStyle='#9c8560';cx.lineWidth=.35;
+ for(const j of tris){const p=project(j),q=project(j+3),r=project(j+6),side=(q[0]-p[0])*(r[1]-p[1])-(q[1]-p[1])*(r[0]-p[0]);cx.fillStyle=side>0?'#cfb895':'#998467';cx.beginPath();cx.moveTo(p[0],p[1]);cx.lineTo(q[0],q[1]);cx.lineTo(r[0],r[1]);cx.closePath();cx.fill();cx.stroke();}
+}
+function renderShelf(){
+ drawShelf({
+   assets,favorites:scene.favoriteHashes,canMutate:()=>loaded&&!active&&!applying,
+   place:add,toggle:hash=>{
+     const fav=scene.favoriteHashes.includes(hash);
+     setScene({...scene,favoriteHashes:fav?scene.favoriteHashes.filter(x=>x!==hash):[...scene.favoriteHashes,hash]});
+     renderShelf();
+   },
+ });
+}
+function modes(){
+ const kind=select('kind').value;
+ const a=currentAsset(),dense=Boolean(a&&a.triangles>STUDIO_SOLID_FACES);
+ by('dense-hint').hidden=!dense;
+ if(dense&&a)by('dense-hint').textContent='Dense cut/crop uses the original STL coordinates. Source Z: '+a.bounds.min[2].toFixed(3)+' to '+a.bounds.max[2].toFixed(3)+' mm. Table placement will stay put.';
+ by('height-label').textContent=dense?'Source cut height (mm)':'Cut height (mm)';
+
+ by('plane').hidden=!['cut','crop','flatten'].includes(kind);
+ const p=selectedPiece(),z=field('height').valueAsNumber;
+ table.guide(p&&!by('plane').hidden&&Number.isFinite(z)?(dense?p.position[2]+z*p.scale:z):null);
+ by('side').hidden=kind!=='cut';by('top').hidden=kind!=='crop';by('other-label').hidden=kind!=='join';
+ btn('preview').textContent=kind==='export'?'Check selected STL':'Preview edit';
+}
+function render(){
+ const piece=selectedPiece(),a=currentAsset();by('selection').textContent=a?.name??'Select a piece on the table.';
+ const locked=Boolean(active);
+ by<HTMLFieldSetElement>('pose').disabled=!piece||locked;
+ field('stl').disabled=!loaded||locked;
+ by('table-guidance').dataset.locked=String(locked);
+ by('table-guidance').textContent=locked?'Checking · Table locked · Drag empty space to orbit · Scroll to zoom':'Drag a piece to move · Drag empty space to orbit · Scroll to zoom';
+ by<HTMLFieldSetElement>('tools').disabled=!piece||locked||Boolean(importAbort);
+ btn('undo').disabled=locked||!history.canUndo;btn('redo').disabled=locked||!history.canRedo;
+ btn('preview').disabled=false;
+ if(piece){xyz.forEach((v,i)=>field(v).value=String(piece.position[i]));field('angle').value=String(piece.rotation);field('scale').value=String(piece.scale);}
+ btn('mirror').setAttribute('aria-pressed',String(Boolean(piece?.mirror)));
+ const old=select('other').value;
+ select('other').replaceChildren(...scene.pieces.filter(p=>p.id!==selected).map(p=>new Option(assets.get(p.hash)?.name??'Piece',p.id)));
+ if(Array.from(select('other').options).some(o=>o.value===old))select('other').value=old;
+ const root=by('pieces');
+ root.replaceChildren(...scene.pieces.map((p,i)=>{const b=button(i+1+'. '+(assets.get(p.hash)?.name??'Missing original'),()=>pick(p.id));b.setAttribute('aria-pressed',String(p.id===selected));b.disabled=locked;return b;}));
+ by('count').textContent=scene.pieces.length+' '+(scene.pieces.length===1?'piece':'pieces');
+ table.render(scene.pieces.flatMap(p=>{const data=assets.get(p.hash);return data?[{...p,positions:data.preview}]:[];}),selected);
+ by('cancel').hidden=!active||savingCopy;
+ by('dense-copy').hidden=!denseCopy;
+ by('dense-unavailable').hidden=!denseUnavailable;
+ for(const id of ['dense-discard','dense-remove','dense-retry'])btn(id).disabled=locked||denseBusy;
+ by('result').hidden=!result;by('result-image').hidden=!result;
+ btn('apply').hidden=result?.kind==='export';
+ if(result)thumbnail(result.asset,by<HTMLCanvasElement>('result-image'));
+ modes();
+}
+function friendly(e:unknown){
+ const m=e instanceof Error?e.message:String(e);const lower=m.toLowerCase();
+ if(/missing or incomplete|missing original/i.test(m))return 'I couldn’t read the whole original STL. Keep your source file and try a verified backup.';
+ if(/checksum/i.test(m))return 'The saved original didn’t match its checksum. The model on the Table is unchanged.';
+ if(/limit|too (large|many)|memory|budget/.test(lower))return 'This edit exceeds the tested size limit. Try a smaller section or keep the mesh as a reference.';
+ if(/already consistent/.test(lower))return 'Face winding is already consistent. No changes needed.';
+ if(/repair.*(unsupported|not)|not.*repair/i.test(m))return 'This problem is beyond face winding repair. Repair a copy in your slicer, then import it again.';
+ if(/one connected shell|loose pieces/.test(lower))return 'This file contains several unconnected shells. Separate the pieces in your slicer and import the part you want to edit.';
+ if(/kernel changed|changed a source vertex|retained face/.test(lower))return 'The geometry engine could not preserve detail outside the edit. Try a different cut or leave this file as a reference.';
+ if(/overlap|disjoint|just-touching/.test(lower))return 'The pieces need to overlap as solids, not just touch. Move one slightly into the other and try again.';
+ if(/plane|cut height|range|crop/.test(lower))return 'The tool could not verify this cut. Move the cut height inside the piece, away from an existing flat face, and try again.';
+ if(/manifold|solid|edge|winding|facet|seam|degenerate/.test(lower))return 'The tool could not verify a closed solid. Try a different cut or check the source mesh in your slicer.';
+ if(/build plate|a1|footprint|z=0/.test(lower))return 'The output did not pass the build-plate check. Seat it on the bed or make the scene smaller.';
+ return 'The operation could not be verified. Try one piece or a different cut.';
+}
+function showNote(kind:CheckNote,text:string){
+ by('check-history').hidden=false;
+ const el=by(kind==='cancel'?'last-cancel':'last-refusal');
+ if(kind==='refusal')by('refusal-history').hidden=false;
+ el.textContent=text;el.hidden=false;
+}
+function refuseJoin(info:(ShelfAsset|undefined)[],memory=false){
+ status(refusal,true);
+ const why=memory?'Not enough memory to verify safely. ':'No solve started. ';
+ record('refusal','Join refused — nothing changed. '+why+info.map(a=>a!.name).join(' + '));
+}
+function historyWarning(){
+ by('check-history').hidden=false;
+ by('history-warning').textContent='Some check history could not be saved or read.';
+ by('history-warning').hidden=false;
+}
+function record(kind:CheckNote,text:string){
+ showNote(kind,text);
+ pendingSaves++;
+ void storage!.saveNote(kind,text).catch(historyWarning).finally(()=>{pendingSaves--;});
+}
+
+async function checkCopy(copy:DenseRecord,signal?:AbortSignal){
+ const source=assets.get(copy.sourceSha256);
+ if(!source)throw Error('Missing original');
+ const inspected=await inspectAsset(new File([copy.file],copy.name),undefined,signal);
+ if(inspected.hash!==copy.sha256||inspected.triangles!==copy.facets||
+    xyz.some((_,i)=>inspected.bounds.min[i]!==copy.bounds.min[i]||inspected.bounds.max[i]!==copy.bounds.max[i]))
+   throw Error('Dense working file did not match its receipt.');
+ return shelf(inspected);
+}
+function displayCopy(copy:DenseRecord,info:ShelfAsset){
+ denseCopy=copy;
+ const from=assets.get(copy.sourceSha256)!;
+ by('dense-name').textContent=copy.name;
+ by('dense-description').textContent=copy.facets.toLocaleString()+' triangles · '+from.name+
+    (from.creator?' by '+from.creator:'')+'. Source coordinates only. Your Table and original are unchanged.';
+ thumbnail(info,by<HTMLCanvasElement>('dense-image'));
+}
+async function openTray(){
+ if(!storage||denseBusy||active)return;
+ denseBusy=true;render();
+ try{
+   const saved=await storage.getDenseCopy();
+   if(saved)displayCopy(saved,await checkCopy(saved));
+   else denseCopy=undefined;
+   if(denseUnavailable)status(saved?'Saved working copy recovered. Your Table is unchanged.':'Tray reopened. No working copy is saved.');
+   denseUnavailable=false;
+ }catch{denseUnavailable=true;}
+ finally{denseBusy=false;render();}
+}
+function offerDownload(file:Blob,name:string){
+ const url=URL.createObjectURL(file);const a=document.createElement('a');
+ a.href=url;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(url),10000);
+}
+btn('dense-download').onclick=()=>{
+ if(denseCopy)offerDownload(denseCopy.file,denseCopy.name);
+};
+btn('dense-retry').onclick=()=>void openTray();
+btn('dense-discard').onclick=()=>{if(canChange())by('dense-confirm').hidden=false;};
+btn('dense-keep').onclick=()=>{by('dense-confirm').hidden=true;};
+btn('dense-remove').onclick=async()=>{
+ if(!storage||denseBusy||!denseCopy||!canChange())return;
+ denseBusy=true;render();
+ try{
+   await storage.discardDenseCopy(denseCopy.id);
+   denseCopy=undefined;status('Working copy discarded. Your Table and original are unchanged.');
+ }catch{denseUnavailable=true;denseCopy=undefined;}
+ finally{denseBusy=false;by('dense-confirm').hidden=true;render();}
+};
+
+async function preview(){
+ const piece=selectedPiece();if(!piece||active||applying||importAbort)return;
+ const kind=select('kind').value as Kind;
+ const p2=scene.pieces.find(p=>p.id===select('other').value);
+ if(kind==='join'&&!p2){status('Place a second piece on the table, then choose it to join. Your model is unchanged.',true);return;}
+ const src=kind==='join'?[piece,p2!]:[piece];const z=field('height').valueAsNumber,maxZ=field('max-z').valueAsNumber;
+ if((['cut','crop','flatten'].includes(kind)&&!Number.isFinite(z))||(kind==='crop'&&(!Number.isFinite(maxZ)||z>=maxZ))){status('Enter valid cut heights first. Your model is unchanged.',true);return;}
+ const info=src.map(p=>assets.get(p.hash));
+ if(info.some(a=>!a)||!storage){status('Original not found. Your Table is unchanged.',true);return;}
+ const dense=info.reduce((n,a)=>n+(a?.triangles??0),0)>STUDIO_SOLID_FACES;
+ if(dense){
+   if(kind==='join'){
+     refuseJoin(info);
+     return;
+   }
+   if(kind!=='cut'&&kind!=='crop'){
+     status('Try Cut here or Keep between two planes for a dense working copy. Your model is unchanged.',true);return;
+   }
+   if(denseBusy){status('Wait for your Tray to open first. Nothing has changed.');return;}
+   if(denseUnavailable){
+     status("Couldn't read your Tray — nothing was deleted.",true);
+     by('dense-unavailable').scrollIntoView({block:'nearest'});return;
+   }
+   if(denseCopy){
+     status('Discard the saved working copy first. Download it if you want to keep it. Nothing has changed.');
+     by('dense-copy').scrollIntoView({block:'nearest'});return;
+   }
+ }
+ const stamp=revision,controller=new AbortController();
+ table.cancelDrag();active=controller;blockedMove=false;result=undefined;render();renderShelf();
+ status(kind==='join'?'Checking the joined copy carefully. This can take a minute. Your originals are untouched.':'Checking the original geometry. Your originals are untouched.');
+ by('cancel').scrollIntoView({block:'nearest'});
+ try{
+   const source=info[0]!.name.replace(/\.stl$/i,'');
+   if(dense&&(kind==='cut'||kind==='crop')){
+     const blob=await storage.getSourceBlob(piece.hash);
+     if(!blob)throw Error('Missing original');
+     if(active!==controller||revision!==stamp)return;
+     const {runDense}=await import('./denseRun');
+     if(active!==controller||revision!==stamp)return;
+     const op=kind==='cut'?{kind:'cut' as const,z,keep:select('keep').value as 'above'|'below'}:{kind:'crop' as const,z,maxZ};
+     const sliced=await runDense(new File([blob],info[0]!.name),op,controller.signal,message=>{
+       if(active===controller&&revision===stamp&&!blockedMove)status(message);
+     });
+     if(sliced.sourceSha256!==piece.hash)throw Error('Local source checksum mismatch.');
+     const copy={...sliced,op,id:crypto.randomUUID(),name:source+'-'+kind+'-working.stl'};
+     const checked=await checkCopy(copy,controller.signal);
+     if(active!==controller||revision!==stamp)return;
+     // Verification has finished. Do not promise cancellation mid-commit.
+     savingCopy=true;by('cancel').hidden=true;
+     status('Saving your working copy…');
+     try{await storage.saveDenseCopy(copy);}
+     catch{denseUnavailable=true;status('Could not save the working copy. Check the Tray before retrying. Your original is unchanged.',true);return;}
+     finally{savingCopy=false;}
+     displayCopy(copy,checked);
+     status('Working copy saved in the Tray. The original is still on the Table.');
+     render();by('dense-copy').scrollIntoView({block:'nearest'});return;
+   }
+   const parts=await Promise.all(src.map(async p=>{const a=await storage!.getAsset(p.hash);if(!a)throw Error('Missing original');return {...p,bytes:a.bytes};}));
+   if(active!==controller||revision!==stamp)return;
+   const bytes=await runGeometry({kind,parts,z,maxZ,keep:select('keep').value as 'above'|'below'},controller.signal);
+   if(active!==controller||revision!==stamp)return;
+   const processed=await inspectAsset(new File([bytes],source+'-'+kind+'.stl'),undefined,controller.signal);
+   const edited={...processed,edit:{kind,parents:src.map(p=>p.hash),recipe:JSON.stringify({kind,frame:'world',z,keep:select('keep').value,maxZ,transforms:src.map(({hash,position,rotation,scale,mirror})=>({hash,position,rotation,scale,mirror}))})}};
+   if(active!==controller||revision!==stamp)return;
+   result={asset:edited,revision:stamp,sourceIds:src.map(p=>p.id),kind};
+   const onBed=Math.abs(edited.bounds.min[2])<.001;
+   status('Preview ready. You haven’t changed the table.\n'+edited.triangles.toLocaleString()+' triangles · '+(onBed?'seated at Z = 0':'not seated at Z = 0')+'. Check scale and supports in your slicer.');
+ }catch(e){
+   if(active!==controller||revision!==stamp||controller.signal.aborted)return;
+   console.warn('Edit refused',e);
+   if(kind==='join'&&/out of memory|not enough memory|allocation failed|bad_alloc|cannot enlarge memory|memory budget/i.test(String(e))){
+     refuseJoin(info,true);
+   }else status(friendly(e)+(/checksum/i.test(String(e))?'':' Your models are unchanged.'),true);
+ }
+ finally{if(active===controller){active=undefined;render();renderShelf();if(result)by('result').scrollIntoView({block:'nearest',behavior:'instant'});}}
+}
+function fitToA1(a:AssetData){return Math.abs(a.bounds.min[2])<.001&&a.bounds.min.every((n,i)=>a.bounds.max[i]-n<=256);}
+async function apply(){
+ const output=result;if(!output||output.revision!==revision||!storage||output.kind==='export'||applying)return;
+ applying=true;const workspace=document.querySelector('main')!;workspace.inert=true;btn('apply').disabled=true;
+ status('Saving the working copy and updating the table…');
+ try{
+   await storage.putAsset(output.asset);
+   if(!assets.has(output.asset.hash))assets.set(output.asset.hash,shelf(output.asset));
+   if(result!==output||revision!==output.revision){status('Working copy saved to the Shelf. The table is unchanged.');return;}
+   const replacement=placed(output.asset);selected=replacement.id;
+   const pieces=scene.pieces.flatMap(p=>p.id===output.sourceIds[0]?[replacement]:output.sourceIds.includes(p.id)?[]:[p]);
+   setScene({...scene,pieces});status('Replaced on Table. Undo brings back the previous placement. The originals are still on the Shelf.');
+ }catch{status('Could not save this result. The table and originals are unchanged.',true);}
+ finally{applying=false;workspace.inert=false;btn('apply').disabled=false;renderShelf();}
+}
+function download(){
+ const out=result;if(!out||out.revision!==revision||applying)return;
+ if(!fitToA1(out.asset)){status('Not exported: the mesh must sit at Z = 0 and fit within 256 mm on every axis. Your originals are unchanged.',true);return;}
+ offerDownload(new Blob([out.asset.bytes],{type:'model/stl'}),out.asset.name);
+ status('Choose where to save the STL. Digital checks are not a print test. Review supports and orientation in your slicer.');
+}
+// Native disabled controls reject keyboard activation; explain pointer attempts
+// without blocking empty-space orbit, panning, zooming or Shelf filters.
+document.addEventListener('pointerdown',e=>{
+ if(active&&e.target instanceof Element&&e.target.closest('#pieces button,#pose,#tools,#undo,#redo,#assets button:disabled,label[for="stl"]'))canChange();
+},true);
+field('stl').onchange=async()=>{
+ const files=Array.from(field('stl').files??[]);field('stl').value='';if(!canChange()||importAbort||!storage||!files.length)return;
+ const controller=new AbortController();importAbort=controller;render();by('progress').hidden=false;btn('cancel-import').hidden=false;
+ let imported=0;
+ try{for(const selectedFile of files){
+   if(controller.signal.aborted)break;
+   const inputs: (CatalogPart | {file:File;hash?:undefined;creator?:undefined;sourceUrl?:undefined})[]=selectedFile.name.toLowerCase().endsWith('.iron.bin')?await catalogParts(selectedFile):[{file:selectedFile}];
+   for(const input of inputs){
+     if(controller.signal.aborted)break;
+     const file=input.file;
+     status('Reading '+file.name+'…');
+     const a=await inspectAsset(file,p=>{by<HTMLProgressElement>('progress').value=p;},controller.signal);
+     if(controller.signal.aborted)break;
+     if(input.hash&&a.hash!==input.hash)throw Error('The collection checksum did not match for '+file.name+'.');
+     if(!assets.has(a.hash)){
+       const annotated={...a,creator:input.creator,sourceUrl:input.sourceUrl,catalog:'catalog' in input?input.catalog:undefined};
+       await storage.putAsset(annotated);assets.set(a.hash,shelf(annotated));imported++;
+     }else if(input.hash){
+       const updated=await storage.enrichShelf(a.hash,input);
+       if(updated)assets.set(a.hash,updated);
+     }
+   }
+ }
+ status(controller.signal.aborted?'Import cancelled. Models already saved remain on the Shelf. Your table is unchanged.':imported?imported+' new model'+(imported===1?'':'s')+' on the Shelf.':'Already on the Shelf.');
+ }catch(e){if(controller.signal.aborted)status('Import cancelled. Models already saved remain on the Shelf. Your table is unchanged.');else status((e instanceof Error?e.message:'Could not read the STL.')+' The table is unchanged.',true);}
+ finally{importAbort=undefined;render();by('progress').hidden=true;btn('cancel-import').hidden=true;renderShelf();}
+};
+btn('cancel-import').onclick=()=>importAbort?.abort();
+field('search').oninput=renderShelf;field('favorites').onchange=renderShelf;
+by('table').ondragover=e=>e.preventDefault();by('table').ondrop=e=>{e.preventDefault();const hash=e.dataTransfer?.getData('application/x-ifs-asset');if(hash)add(hash);};
+xyz.forEach((v,i)=>{field(v).onchange=()=>{const p=selectedPiece();if(!p)return;const pos=[...p.position] as Piece['position'];pos[i]=field(v).valueAsNumber;pose(p.id,{position:pos});};});
+for(const id of [...xyz,'angle','scale'])field(id).oninput=()=>{if(!canChange())return;if(result){invalidate();by('result').hidden=true;by('result-image').hidden=true;btn('cancel').hidden=true;by<HTMLFieldSetElement>('tools').disabled=false;}btn('preview').disabled=!['x','y','z','angle','scale'].every(k=>Number.isFinite(field(k).valueAsNumber))||field('scale').valueAsNumber<0.01||field('scale').valueAsNumber>100;};
+for(const [id,key] of [['angle','rotation'],['scale','scale']] as const)field(id).onchange=()=>{const p=selectedPiece();if(p)pose(p.id,{[key]:field(id).valueAsNumber});};
+btn('turn').onclick=()=>{const p=selectedPiece();if(p)pose(p.id,{rotation:(p.rotation+15)%360});};
+btn('mirror').onclick=()=>{const p=selectedPiece();if(p)pose(p.id,{mirror:!p.mirror});};
+btn('snap').onclick=()=>{const p=selectedPiece();if(p)pose(p.id,{position:[Math.round(p.position[0]/10)*10,Math.round(p.position[1]/10)*10,p.position[2]]});};
+btn('duplicate').onclick=()=>{if(!canChange())return;const p=selectedPiece();if(p){const q:Piece={...p,id:crypto.randomUUID(),position:[p.position[0]+12,p.position[1]+12,p.position[2]]};selected=q.id;setScene({...scene,pieces:[...scene.pieces,q]});}};
+btn('remove').onclick=()=>{if(selected)setScene({...scene,pieces:scene.pieces.filter(p=>p.id!==selected)});};
+btn('undo').onclick=()=>{if(!canChange())return;const prev=history.undo();if(prev){setScene(prev,false);renderShelf();status('Undone.');}};
+btn('redo').onclick=()=>{if(!canChange())return;const next=history.redo();if(next){setScene(next,false);renderShelf();status('Redone.');}};
+btn('fit').onclick=()=>table.fit();
+select('kind').onchange=()=>{if(canChange()){invalidate();render();}};
+for(const id of ['height','max-z','keep','other'])by(id).addEventListener(['height','max-z'].includes(id)?'input':'change',()=>{if(canChange()){invalidate();render();}});
+btn('preview').onclick=()=>void preview();btn('apply').onclick=()=>void apply();btn('export').onclick=download;
+btn('dismiss').onclick=()=>{if(!canChange())return;invalidate();render();status('Preview closed. Your models are unchanged.');};
+btn('cancel').onclick=()=>{
+ if(!active||savingCopy)return;
+ const name=currentAsset()?.name??'selected original';
+ invalidate();render();renderShelf();
+ status('Check cancelled — nothing changed.');
+ record('cancel','Check cancelled — nothing changed. '+name);
+};
+window.addEventListener('beforeunload',e=>{if(pendingSaves||applying||savingCopy){e.preventDefault();e.returnValue='';}});
+field('stl').disabled=true;renderShelf();render();
+openStore().then(async s=>{
+ storage=s;
+ const [old,items]=await Promise.all([s.loadScene(),s.getShelf()]);for(const a of items)assets.set(a.hash,a);
+ await Promise.all((['cancel','refusal'] as const).map(async kind=>{
+   try{const text=await s.getNote(kind);if(text)showNote(kind,text);}catch{historyWarning();}
+ }));
+ if(old)scene=old;history=createHistory(scene);loaded=true;field('stl').disabled=false;by('save').textContent='Local workspace';renderShelf();render();if(old?.pieces.length)table.fit();void openTray();
+}).catch(e=>{console.warn('Workspace unavailable',e);by('save').textContent='Local storage unavailable';status('Cannot open the local workspace. This preview will not edit or save until local storage works.',true);});
