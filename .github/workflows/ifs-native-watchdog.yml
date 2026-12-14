@@ -1,0 +1,18 @@
+name: Isolated synthetic Windows parent loss
+on:
+  push:
+    branches: ['eva/ifs-native-watchdog']
+permissions:
+  contents: read
+jobs:
+  native_synthetic_watchdog:
+    if: github.repository == 'SnowMandalorian/Trenchworks' && github.ref == 'refs/heads/eva/ifs-native-watchdog'
+    runs-on: windows-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Fixed process-tree parent-loss and retry fixture
+        shell: pwsh
+        run: pwsh -NoProfile -File experimental/iron-foundry-studio/lab/windows-native-conformance/watchdog.ps1
