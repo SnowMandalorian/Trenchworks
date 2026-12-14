@@ -39,6 +39,7 @@ try {
     if ($proof.platform -ne 'win32' -or $proof.arch -ne 'x64' -or $proof.electron -ne '45.7.0' -or
         $proof.controls -ne 23 -or !$proof.guardDescendantKillProbe -or !$proof.jobScratchRemoved -or
         $proof.result.printQualified -or $proof.result.kind -ne 'research-working-copy' -or
+        $proof.downloadChunks -ne 0 -or $proof.rendererResultBytes -ne 0 -or
         $proof.result.faces -ne 60 -or $proof.outputBytes -ne 3084 -or
         $proof.ntfs.chooserTested -or $proof.ntfs.printQualified -or !$proof.ntfs.fixtureDestination -or
         !$proof.ntfs.openHandle -or !$proof.ntfs.noReplace -or !$proof.ntfs.verifiedLease -or !$proof.ntfs.guardContained -or

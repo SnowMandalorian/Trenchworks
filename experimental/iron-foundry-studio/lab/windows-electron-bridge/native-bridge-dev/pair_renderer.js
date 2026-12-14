@@ -44,22 +44,11 @@ window.runApprovedPair = async () => {
   if (result.kind !== 'research-working-copy' || result.printQualified !== false)
     throw Error('Unexpected result classification.')
   const solved = clock()
-  const proof = new Uint8Array(Math.ceil(result.bytes/chunkBytes)*32)
-  let downloaded = 0
-  let downloadChunks = 0
-  for (;;) {
-    const {offset,bytes,done} = await lab.next()
-    if (offset !== downloaded || offset+bytes.byteLength > result.bytes || bytes.byteLength > chunkBytes)
-      throw Error('Unexpected output chunk.')
-    proof.set(new Uint8Array(await crypto.subtle.digest('SHA-256',bytes)),32*downloadChunks)
-    downloaded += bytes.byteLength
-    downloadChunks++
-    if (done) break
-  }
-  const hex = b => Array.from(new Uint8Array(b),n => n.toString(16).padStart(2,'0')).join('')
-  if (downloaded !== result.bytes || hex(await crypto.subtle.digest('SHA-256',proof)) !== result.streamedProof)
-    throw Error('Transmitted bytes did not match main-process proof.')
-  return {result, uploadChunks, downloadChunks, outputBytes:downloaded,
-    uploadMs:Math.round(uploaded-setup), processingAndVerificationMs:Math.round(solved-uploaded),
-    outputTransferAndVerificationMs:Math.round(clock()-solved)}
+  if (typeof lab.next !== 'undefined' ||
+      Object.keys(result).sort().join(',') !== 'bytes,faces,kind,printQualified,sha256' ||
+      typeof result.sha256 !== 'string' || !/^[a-f0-9]{64}$/.test(result.sha256) ||
+      !Number.isSafeInteger(result.faces) || result.bytes !== 84+50*result.faces)
+    throw Error('Unexpected receipt or output stream.')
+  return {result, uploadChunks, downloadChunks:0, outputBytes:result.bytes, rendererResultBytes:0,
+    uploadMs:Math.round(uploaded-setup), processingAndVerificationMs:Math.round(solved-uploaded)}
 }

@@ -14,6 +14,5 @@ contextBridge.exposeInMainWorld('ifsJoinLab', Object.freeze({
   start: () => ipcRenderer.invoke('ifs-lab:start'),
   append,
   execute: () => ipcRenderer.invoke('ifs-lab:execute'),
-  next: () => ipcRenderer.invoke('ifs-lab:next'),
   stop: () => ipcRenderer.invoke('ifs-lab:stop'),
 }))

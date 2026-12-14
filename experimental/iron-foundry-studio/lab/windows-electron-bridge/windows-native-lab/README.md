@@ -24,13 +24,13 @@ Setup (verified local developer inputs only):
 
 The isolated renderer receives two deterministic synthetic models via its
 closed local protocol, passes the bytes through the same fixed bounded IPC,
-and reads one actual working-copy result plus verified receipt. The pre-existing
+and sees only an allowlisted five-field working-copy receipt. The pre-existing
 guard atomically contains workers at CreateProcess, verifies the assignment
 before resume, and proves kill-on-close for both a running child and its
 descendant. Successful execution also requires all 23 controls and the exact
 60-triangle, 3084-byte native STL digest. Checksums are verified in main;
-each byte crossing back through IPC contributes to the renderer's own
-per-chunk hash proof. Only sanitized structured evidence is printed.
+the host audits the held descriptor and the committed file in bounded reads.
+There is no result download channel. Only sanitized structured evidence is printed.
 
 This is not a Windows dense-pair result, original artist data, application
 IPC enablement, a Windows installer, or a print qualification. The existing
@@ -41,8 +41,8 @@ that remaining Windows lifetime and scratch-cleanup behavior is verified.
 
 ## Connected synthetic NTFS stage (this variant)
 
-The synthetic renderer must first finish returning and verifying the actual
-3,084-byte, 60-facet 23-control Job Object output. A second zero-argument
+The host must first verify the actual 3,084-byte, 60-facet 23-control Job
+Object output and validate the renderer’s metadata-only response. A second zero-argument
 instance of that same guard then opens the existing held result and commits
 its exact bytes with the verified Windows NTFS open-handle algorithm. It
 doesn't generate a replacement test mesh.
@@ -60,3 +60,15 @@ WINDOWS_ELECTRON_JOB_CONTROL_TO_NTFS_PASS only if both guarded phases complete,
 the host reads back the exact same bytes and all job scratch is cleaned.
 The normal Windows application has no connection to this experiment. It
 does not test a native chooser, end-to-end kill recovery or printability.
+
+## Host-only gate
+
+Run `node --test host-result.test.cjs` first. The escrow binds the ordered
+source IDs, SHA-256 values, transforms, revision and job to a live frame.
+It permits one commit attempt and rejects stale authority and corrupt output.
+This harness uses a fixed fixture scene; a real integration must supply
+authoritative live state and revoke on change. The host reads at most 1 MiB
+at a time (512 bytes here to force multiple reads). The 423,901,884-byte
+transport test models a large open descriptor with a header and zero records.
+It tests buffer reuse, not geometry, disk throughput, memory ceilings or the
+ability to join large meshes. Inputs in this control are still tiny fixtures.

@@ -1,6 +1,7 @@
 'use strict'
 // Windows synthetic integration test only. Never bundled with Studio.
 const {app,BrowserWindow,ipcMain,protocol,session} = require('electron')
+const {bindJob,auditOpen}=require('./host-result.cjs')
 const flag='--ifs-test-staged-guard='
 const stage=process.argv.find(s=>s.startsWith(flag))?.slice(flag.length)
 if (process.platform !== 'win32' || process.arch !== 'x64' || !stage) {
@@ -56,7 +57,7 @@ function run(stage) {
   const origin='ifspair://benchmark'
   const entry=origin+'/index.html'
   protocol.registerSchemesAsPrivileged([{scheme:'ifspair',privileges:{standard:true,secure:true,supportFetchAPI:true}}])
-  let child, state='ready', result, peak, closing=false, pending, stageCopy, activeLease
+  let child, state='ready', gate, peak, closing=false, pending, stageCopy, activeLease
   const staged=new Map([...approved.keys()].map(slot=>[slot,Buffer.alloc(0)]))
   const bridge={
     start() {
@@ -120,21 +121,18 @@ function run(stage) {
         data.cases.dimple.legacy_hits===7 && data.cases.dimple.new_rejected===true &&
         data.cases['identical retry SHA-256']===expected)
       for (const [slot,a] of approved) assert(hash(checked('comparable_'+slot+'.stl',a.bytes.length))===a.sha256)
-      result=checked('working-review.stl',3084)
-      assert(result.length===3084 && result.readUInt32LE(80)===60 && hash(result)===expected)
-      state='result'
-      return {kind:'research-working-copy',bytes:result.length,faces:60,sha256:expected,
-        streamedProof:hash(Buffer.from(expected,'hex')),printQualified:false}
-    },
-    next() {
-      assert(state==='result' && result)
-      const bytes=result.buffer.slice(result.byteOffset,result.byteOffset+result.byteLength)
-      result=undefined
-      state='consumed'
-      return {offset:0,bytes,done:true}
+      const file=await fsp.open(own(job,'working-review.stl'),'r')
+      try {
+        // Force multiple reads even in the tiny synthetic UI control.
+        const receipt=await gate.hold(file,{kind:'research-working-copy',bytes:3084,
+          faces:60,sha256:expected,printQualified:false},512)
+        state='escrow'
+        return receipt
+      } finally { await file.close() }
     },
     async stop() {
       state='stop'
+      gate?.revoke()
       if(activeLease) {
         try{fs.writeFileSync(path.join(saveGuard,'cancelled'),'revoked',{flag:'wx'})}
         catch{}
@@ -145,11 +143,10 @@ function run(stage) {
   }
   // Native output stage is host-only. No new preload/renderer IPC, source
   // path, target path or lease token is accepted from Chromium.
-  async function commitAuditedCopy(wc,frame,rendererReceipt) {
-    assert(state==='consumed'&&!activeLease&&wc.mainFrame===frame&&frame.url===entry)
-    assert(rendererReceipt.outputBytes===3084&&rendererReceipt.result.sha256===expected)
-    const kept=fs.readFileSync(own(job,'working-review.stl'))
-    assert(kept.length===3084&&kept.readUInt32LE(80)===60&&hash(kept)===expected)
+  async function commitAuditedCopy(wc,frame,approvedReceipt,check) {
+    assert(state==='escrow'&&!activeLease&&wc.mainFrame===frame&&frame.url===entry)
+    check()
+    assert(approvedReceipt.bytes===3084&&approvedReceipt.sha256===expected)
     for(const [slot,a] of approved)assert(hash(fs.readFileSync(own(job,'comparable_'+slot+'.stl')))===a.sha256)
     fs.mkdirSync(saveGuard);fs.mkdirSync(saveOut)
     const pySave=path.join(saveGuard,'py')
@@ -162,7 +159,7 @@ function run(stage) {
     fs.copyFileSync(own(__dirname,'guarded_ntfs_commit.py'),path.join(saveGuard,'synthetic.py'),fs.constants.COPYFILE_EXCL)
     fs.copyFileSync(own(__dirname,'ntfs_handle_test_backend.py'),path.join(saveGuard,'ntfs_handle_test_backend.py'),fs.constants.COPYFILE_EXCL)
     const issuedMs=Date.now(), expiresMs=issuedMs+30_000
-    const frameDigest=hash(JSON.stringify([wc.id,frame.processId,frame.routingId,entry]))
+    const frameDigest=hash(JSON.stringify([wc.id,frame.processId,frame.routingId,entry,gate.binding]))
     const lease={schema:'ifs/synthetic-win-save-token/1',job:activeJob,token:randomBytes(32).toString('hex'),
       frame:frameDigest,issuedMs,expiresMs,sha256:expected,bytes:3084,faces:60,
       sources:[...approved.values()].map(a=>a.sha256),printQualified:false}
@@ -202,13 +199,15 @@ function run(stage) {
       receipt.job===activeJob&&receipt.frame===frameDigest&&receipt.bytes===3084&&receipt.faces===60&&
       receipt.sha256===expected&&receipt.noReplace===true&&receipt.openHandle===true&&
       receipt.synthetic===true&&receipt.chooserTested===false&&receipt.printQualified===false)
-    const durable=fs.readFileSync(own(saveOut,'Synthetic working copy.stl'))
-    assert(durable.equals(kept)&&hash(durable)===expected)
+    const descriptor=await fsp.open(own(saveOut,'Synthetic working copy.stl'),'r')
+    let durable
+    try { durable=await auditOpen(descriptor,approvedReceipt,check,512) }
+    finally { await descriptor.close() }
     assert.deepEqual(fs.readdirSync(saveOut),['Synthetic working copy.stl'])
     assert.equal(fs.readFileSync(own(saveGuard,'used.token'),'utf8'),lease.token)
     activeLease=undefined
     state='saved-synthetic-only'
-    return {bytes:durable.length,sha256:hash(durable),fixtureDestination:true,openHandle:true,noReplace:true,
+    return {bytes:durable.bytes,sha256:durable.sha256,fixtureDestination:true,openHandle:true,noReplace:true,
       verifiedLease:true,guardContained:true,chooserTested:false,printQualified:false}
   }
   let cleanup
@@ -263,7 +262,7 @@ function run(stage) {
     const wc=window.webContents
     wc.on('render-process-gone',()=>app.quit())
     wc.on('destroyed',()=>app.quit())
-    for (const [method,argc] of [['start',0],['append',3],['execute',0],['next',0],['stop',0]])
+    for (const [method,argc] of [['start',0],['append',3],['execute',0],['stop',0]])
       ipcMain.handle('ifs-lab:'+method,(ev,...args)=>{
         assert(ev.sender===wc && ev.senderFrame && ev.senderFrame===wc.mainFrame &&
           ev.senderFrame.url===entry && args.length===argc,'Unauthorized qualification call')
@@ -275,9 +274,18 @@ function run(stage) {
     outsider.destroy()
     await window.loadURL(entry)
     const sealedFrame=wc.mainFrame
+    // Fixed synthetic fixture. This is not a real Table scene.
+    const scene={revision:1,parts:[...approved].map(([id,a])=>({
+      id,sha256:a.sha256,position:[0,0,0],rotation:0,scale:1,mirror:false,
+    }))}
+    gate=bindJob({jobId:activeJob,readScene:()=>scene,isFrameCurrent:()=>
+      !wc.isDestroyed()&&wc.mainFrame===sealedFrame&&sealedFrame.url===entry})
+    wc.on('did-start-navigation',()=>void bridge.stop())
     stageCopy=await wc.executeJavaScript('window.runApprovedPair()')
-    assert(stageCopy.outputBytes===3084 && stageCopy.result.sha256===expected && state==='consumed')
-    const ntfs=await commitAuditedCopy(wc,sealedFrame,stageCopy)
+    assert(stageCopy.outputBytes===3084 && stageCopy.result.sha256===expected && state==='escrow')
+    assert(stageCopy.rendererResultBytes===0 && stageCopy.downloadChunks===0)
+    const ntfs=await gate.consume((receipt,check)=>commitAuditedCopy(wc,sealedFrame,receipt,check))
+    await assert.rejects(gate.consume(()=>assert.fail('replayed working copy')),/refused/)
     await close()
     assert([job,saveGuard,saveOut].every(folder=>!fs.existsSync(folder)))
     console.log(JSON.stringify({platform:process.platform,arch:process.arch,electron:process.versions.electron,

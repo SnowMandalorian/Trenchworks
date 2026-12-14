@@ -1,12 +1,12 @@
-name: Isolated Windows synthetic bridge to NTFS
+name: Isolated Windows host-only join escrow to NTFS
 on:
   push:
-    branches: [eva/ifs-win-bridge-ntfs-ci]
+    branches: [eva/ifs-dense-join-resume-host-ci]
 permissions:
   contents: read
 jobs:
   qualify:
-    if: github.repository == 'SnowMandalorian/Trenchworks' && github.ref == 'refs/heads/eva/ifs-win-bridge-ntfs-ci'
+    if: github.repository == 'SnowMandalorian/Trenchworks' && github.ref == 'refs/heads/eva/ifs-dense-join-resume-host-ci'
     runs-on: windows-latest
     timeout-minutes: 12
     steps:
@@ -24,6 +24,8 @@ jobs:
         shell: pwsh
         run: |
           $ErrorActionPreference='Stop'
+          node --test ./windows-native-lab/host-result.test.cjs
+          if ($LASTEXITCODE -ne 0) { throw 'Host escrow controls failed' }
           $runtime=Join-Path $env:RUNNER_TEMP ('ifs-stock-'+[guid]::NewGuid().ToString('N'))
           New-Item -ItemType Directory -Path $runtime | Out-Null
           try {
