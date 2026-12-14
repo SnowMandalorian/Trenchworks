@@ -10,6 +10,9 @@ jobs:
     runs-on: windows-latest
     timeout-minutes: 12
     steps:
+      - name: Ensure LF checkout on this disposable runner
+        shell: pwsh
+        run: git config --global core.autocrlf false
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
@@ -28,6 +31,7 @@ jobs:
           npm install -g pnpm@10.24.0 --ignore-scripts --no-fund --no-audit
           pnpm install --frozen-lockfile --ignore-scripts
           pnpm exec vite build --config experimental/iron-foundry-studio/vite.studio.config.ts
+          python -m pip install --only-binary=:all: playwright==1.62.0
       - name: Package and verify SHA-256, x64 PE, CRC and static assets
         working-directory: experimental/iron-foundry-studio
         shell: pwsh
@@ -58,11 +62,4 @@ jobs:
             Write-Host "Native Windows main window: $($p.MainWindowTitle)"
             if (-not $p.CloseMainWindow() -or -not $p.WaitForExit(15000) -or $p.ExitCode -ne 0) { throw "Unclean exit" }
           } finally { if (-not $p.HasExited) { $p.Kill() } }
-          Expand-Archive -LiteralPath "$env:RUNNER_TEMP/runtime.zip" -DestinationPath "$env:RUNNER_TEMP/electron"
-          $env:ELECTRON_ENABLE_LOGGING = '1'
-          # Matching Windows runtime exercises the packaged entry without modifying the tested folder.
-          $h = Start-Process -FilePath "$env:RUNNER_TEMP/electron/electron.exe" -ArgumentList @('--use-angle=swiftshader', 'package/smoke.cjs', ('"' + "$env:RUNNER_TEMP/unpacked/Iron Foundry Studio/resources/app/main.cjs" + '"')) -PassThru -RedirectStandardOutput "$env:RUNNER_TEMP/smoke.out" -RedirectStandardError "$env:RUNNER_TEMP/smoke.err"
-          if (-not $h.WaitForExit(75000)) { $h.Kill(); throw 'Smoke timed out' }
-          Get-Content "$env:RUNNER_TEMP/smoke.out"
-          Get-Content "$env:RUNNER_TEMP/smoke.err" -Tail 12
-          if ($h.ExitCode -ne 0 -or -not (Select-String -Path "$env:RUNNER_TEMP/smoke.out" -SimpleMatch 'PASS: STL download event' -Quiet)) { throw 'No positive smoke evidence' }
+          python -u tests/windows_ci.py "$exe" "$env:RUNNER_TEMP/ifs.zip"
