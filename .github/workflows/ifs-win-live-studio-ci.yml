@@ -1,0 +1,56 @@
+name: Disposable Windows Studio synthetic Join
+on:
+  push:
+    branches: [eva/ifs-dense-join-resume-studio-ci]
+permissions:
+  contents: read
+jobs:
+  qualify:
+    if: github.repository == 'SnowMandalorian/Trenchworks' && github.ref == 'refs/heads/eva/ifs-dense-join-resume-studio-ci'
+    runs-on: windows-latest
+    timeout-minutes: 14
+    steps:
+      - name: Preserve exact helper source fingerprints
+        run: git config --global core.autocrlf false
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 10
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Frozen web dependencies and exact Studio fixture overlay
+        shell: pwsh
+        run: |
+          $ErrorActionPreference='Stop'
+          pnpm install --frozen-lockfile
+          if ($LASTEXITCODE -ne 0) { throw 'Frozen install failed' }
+          $python=Join-Path $env:Python_ROOT_DIR 'python.exe'
+          $lab='experimental/iron-foundry-studio/lab/windows-electron-bridge/windows-native-lab/studio-control'
+          $overlay='experimental/ifs-win-live-overlay'
+          & $python -I -B ("$lab/prepare_studio.py") overlay $overlay
+          if ($LASTEXITCODE -ne 0) { throw 'Studio fixture overlay failed' }
+          pnpm exec tsc --noEmit -p "$overlay/tsconfig.json"
+          if ($LASTEXITCODE -ne 0) { throw 'Studio fixture compile failed' }
+          pnpm exec vite build --config "$overlay/vite.studio.config.ts"
+          if ($LASTEXITCODE -ne 0) { throw 'Studio fixture build failed' }
+      - name: Disposable Studio Electron fixture against real Win64 Job Object and NTFS
+        working-directory: experimental/iron-foundry-studio/lab/windows-electron-bridge
+        shell: pwsh
+        run: |
+          $ErrorActionPreference='Stop'
+          $runtime=Join-Path $env:RUNNER_TEMP ('ifs-stock-live-'+[guid]::NewGuid().ToString('N'))
+          New-Item -ItemType Directory -Path $runtime | Out-Null
+          try {
+            $archive=Join-Path $runtime 'electron.zip'
+            Invoke-WebRequest -Uri https://github.com/electron/electron/releases/download/v45.7.0/electron-v45.7.0-win32-x64.zip -OutFile $archive -TimeoutSec 120
+            if ((Get-FileHash -LiteralPath $archive -Algorithm SHA256).Hash -ne '911cf1d9f6f0af55971f53a3e316b5c22706eaba6c54095f976446932c3cfd82') { throw 'Unexpected runtime archive' }
+            $exeRoot=Join-Path $runtime 'exe'
+            Expand-Archive -LiteralPath $archive -DestinationPath $exeRoot
+            & ./windows-native-lab/studio-control/run-live.ps1 -GuardSource ./synthetic-worker -ElectronExe (Join-Path $exeRoot 'electron.exe') -Dist ../../../ifs-win-live-overlay/dist
+          } finally { Remove-Item -LiteralPath $runtime -Recurse -Force }
