@@ -1,0 +1,21 @@
+name: Isolated Windows working-copy filesystem conformance
+on:
+  push:
+    branches: ['eva/ifs-win-save-vault']
+permissions:
+  contents: read
+jobs:
+  synthetic:
+    if: github.repository == 'SnowMandalorian/Trenchworks' && github.ref == 'refs/heads/eva/ifs-win-save-vault'
+    runs-on: windows-latest
+    timeout-minutes: 6
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Fixed synthetic checksum, pinned NTFS and atomic no-overwrite checks
+        shell: pwsh
+        run: python -I -B experimental/iron-foundry-studio/lab/windows-save-vault/win_handle_check.py
