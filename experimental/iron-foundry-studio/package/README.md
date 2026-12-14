@@ -2,7 +2,7 @@
 
 **Use:** Extract the whole ZIP to a new folder and open **Iron Foundry Studio.exe**. Keep its sibling files together. No setup, server, browser, Node, Python, Blender or network is required to launch. A WebGL2-capable graphics driver is needed for the 3D table. The app is an unsigned development preview. Do not disable Windows protections.
 
-**Persistence:** This is a portable executable folder, not a portable project. The local workspace lives under `%APPDATA%\IronFoundryStudio-Standalone-v1`, shared across runs of this preview for the same Windows user. No installed Trenchworks, Iron Foundry or browser profile is used. Retain original files and exported results.
+**Persistence:** This is a portable executable folder, not a portable project. The local workspace lives under `%APPDATA%\IronFoundryStudio-Ferrari-v1`, shared across runs of this preview for the same Windows user. No installed Trenchworks, Iron Foundry or browser profile is used. Earlier previews use separate data. Retain your previous folder along with original files and exported results.
 
 ## Build from a clean Studio dist
 
@@ -26,3 +26,15 @@ Extract the candidate ZIP to a fresh directory. With the [matching official Linu
 ```
 
 The test uses a fresh temporary profile, imports a synthetic tetrahedron via the file input, checks WebGL, local save, a 5 mm cut and an STL download event (intercepted before save). The harness is not shipped. This exercises the extracted code, not the Windows binary. Separately verify on Windows x64: launch by double click, import and place, close/reopen to check persistence, cut and save a copy through the native dialog, reopen in a slicer. Verify a second launch focuses the existing window. No physical print result is implied.
+
+## Reproduce the small Windows preparation ZIP
+
+The complete portable ZIP and the small preparation ZIP contain the same application. The latter downloads the pinned runtime once and checks every payload path and SHA-256, then creates a new folder. It does not run the EXE or replace an existing folder. The named layouts are local references, not backups of the original files.
+
+Using Python 3.12, from this directory after the portable build:
+
+```sh
+python package/bootstrap/build_bootstrap.py --candidate Iron-Foundry-Studio-win-x64.zip --runtime electron-v45.7.0-win32-x64.zip --out Studio-Prepare.zip
+```
+
+Hashes are intentionally pinned to the reviewed build. A source change requires a separate reviewed receipt. The branch-specific Windows job checks the carrier and its extracted payload, rejects tampering and an occupied destination, then runs the actual packaged EXE on a disposable Windows runner with synthetic fixtures. The native file picker is replaced by an automated download destination; no actual slicer, printer or user profile is involved.

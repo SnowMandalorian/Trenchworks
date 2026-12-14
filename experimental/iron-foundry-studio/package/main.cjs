@@ -39,7 +39,7 @@ async function serve(request) {
 }
 
 app.setName(name)
-const profile = path.join(app.getPath('appData'), 'IronFoundryStudio-Standalone-v1')
+const profile = path.join(app.getPath('appData'), 'IronFoundryStudio-Ferrari-v1')
 fs.mkdirSync(profile, { recursive: true })
 app.setPath('userData', profile)
 app.setPath('sessionData', profile)
