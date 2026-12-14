@@ -14,7 +14,7 @@ function run(stage) {
   const {spawn}=require('node:child_process')
   const path=require('node:path')
   const assert=require('node:assert/strict')
-  const {createHash}=require('node:crypto')
+  const {createHash,randomBytes}=require('node:crypto')
   const {sourceA,sourceB}=require('./synthetic_pair.cjs')
   const legacy=path.join(__dirname,'..','native-bridge-dev')
   const hash=b=>createHash('sha256').update(b).digest('hex')
@@ -33,6 +33,9 @@ function run(stage) {
   const profile=path.join(scratch,'profile')
   const job=path.join(scratch,'job')
   fs.mkdirSync(profile); fs.mkdirSync(job)
+  const saveGuard=path.join(scratch,'save-guard')
+  const saveOut=path.join(scratch,'save-out')
+  const activeJob=randomBytes(16).toString('hex')
   const py=path.join(job,'py')
   const tmp=path.join(job,'tmp')
   fs.mkdirSync(py); fs.mkdirSync(tmp)
@@ -53,7 +56,7 @@ function run(stage) {
   const origin='ifspair://benchmark'
   const entry=origin+'/index.html'
   protocol.registerSchemesAsPrivileged([{scheme:'ifspair',privileges:{standard:true,secure:true,supportFetchAPI:true}}])
-  let child, state='ready', result, peak, closing=false, pending, stageCopy
+  let child, state='ready', result, peak, closing=false, pending, stageCopy, activeLease
   const staged=new Map([...approved.keys()].map(slot=>[slot,Buffer.alloc(0)]))
   const bridge={
     start() {
@@ -132,9 +135,81 @@ function run(stage) {
     },
     async stop() {
       state='stop'
+      if(activeLease) {
+        try{fs.writeFileSync(path.join(saveGuard,'cancelled'),'revoked',{flag:'wx'})}
+        catch{}
+      }
       child?.kill('SIGKILL')  // guard's non-inheritable handle closes; no detached workers
       await pending?.catch(()=>{})
     },
+  }
+  // Native output stage is host-only. No new preload/renderer IPC, source
+  // path, target path or lease token is accepted from Chromium.
+  async function commitAuditedCopy(wc,frame,rendererReceipt) {
+    assert(state==='consumed'&&!activeLease&&wc.mainFrame===frame&&frame.url===entry)
+    assert(rendererReceipt.outputBytes===3084&&rendererReceipt.result.sha256===expected)
+    const kept=fs.readFileSync(own(job,'working-review.stl'))
+    assert(kept.length===3084&&kept.readUInt32LE(80)===60&&hash(kept)===expected)
+    for(const [slot,a] of approved)assert(hash(fs.readFileSync(own(job,'comparable_'+slot+'.stl')))===a.sha256)
+    fs.mkdirSync(saveGuard);fs.mkdirSync(saveOut)
+    const pySave=path.join(saveGuard,'py')
+    const tempSave=path.join(saveGuard,'tmp')
+    fs.mkdirSync(pySave);fs.mkdirSync(tempSave)
+    for(const name of pyNames)fs.copyFileSync(own(py,name),path.join(pySave,name),fs.constants.COPYFILE_EXCL)
+    // guard uses a fixed no-argument, synthetic.py entry. This is its second,
+    // separately contained use. The same verified launcher binary is reused.
+    fs.copyFileSync(own(job,'guard.exe'),path.join(saveGuard,'guard.exe'),fs.constants.COPYFILE_EXCL)
+    fs.copyFileSync(own(__dirname,'guarded_ntfs_commit.py'),path.join(saveGuard,'synthetic.py'),fs.constants.COPYFILE_EXCL)
+    fs.copyFileSync(own(__dirname,'ntfs_handle_test_backend.py'),path.join(saveGuard,'ntfs_handle_test_backend.py'),fs.constants.COPYFILE_EXCL)
+    const issuedMs=Date.now(), expiresMs=issuedMs+30_000
+    const frameDigest=hash(JSON.stringify([wc.id,frame.processId,frame.routingId,entry]))
+    const lease={schema:'ifs/synthetic-win-save-token/1',job:activeJob,token:randomBytes(32).toString('hex'),
+      frame:frameDigest,issuedMs,expiresMs,sha256:expected,bytes:3084,faces:60,
+      sources:[...approved.values()].map(a=>a.sha256),printQualified:false}
+    const binary=Buffer.from(JSON.stringify(lease),'utf8')
+    const live=()=>!wc.isDestroyed()&&wc.mainFrame===frame&&frame.url===entry&&Date.now()<expiresMs
+    assert(live())
+    fs.writeFileSync(path.join(saveGuard,'lease.json'),binary,{flag:'wx'})
+    activeLease=lease
+    state='saving'
+    const system=process.env.SystemRoot
+    assert(system&&path.isAbsolute(system))
+    const p=pending=new Promise((resolve,reject)=>{
+      let stdout=''
+      child=spawn(own(saveGuard,'guard.exe'),[],{
+        cwd:saveGuard,windowsHide:true,shell:false,detached:false,stdio:['ignore','pipe','ignore'],
+        env:{SystemRoot:system,PATH:path.join(system,'System32'),TEMP:tempSave,TMP:tempSave},
+      })
+      child.stdout.on('data',data=>{
+        stdout+=data.toString('utf8')
+        if(stdout.length>2048){state='stop';child.kill('SIGKILL')}
+      })
+      child.once('error',reject)
+      child.once('close',code=>resolve({code,stdout}))
+    })
+    const timer=setTimeout(()=>{void bridge.stop().catch(()=>{})},Math.max(0,expiresMs-Date.now()))
+    let guarded
+    try{guarded=await p}
+    finally{clearTimeout(timer);child=undefined;pending=undefined}
+    assert(state==='saving'&&live()&&guarded.code===0)
+    const lines=guarded.stdout.trim().split(/\r?\n/)
+    assert(lines.length===2&&lines[0]==='CONTAINED_DESCENDANT_KILL_OK'&&
+      /^SYNTHETIC_JOB_PEAK_COMMIT_BYTES [1-9][0-9]*$/.test(lines[1]))
+    const log=own(saveGuard,'synthetic.json')
+    assert(fs.statSync(log).size<=4096)
+    const receipt=JSON.parse(fs.readFileSync(log,'utf8'))
+    assert(receipt.schema==='ifs/synthetic-win-ntfs-proof/1'&&receipt.leaseProof===hash(binary)&&
+      receipt.job===activeJob&&receipt.frame===frameDigest&&receipt.bytes===3084&&receipt.faces===60&&
+      receipt.sha256===expected&&receipt.noReplace===true&&receipt.openHandle===true&&
+      receipt.synthetic===true&&receipt.chooserTested===false&&receipt.printQualified===false)
+    const durable=fs.readFileSync(own(saveOut,'Synthetic working copy.stl'))
+    assert(durable.equals(kept)&&hash(durable)===expected)
+    assert.deepEqual(fs.readdirSync(saveOut),['Synthetic working copy.stl'])
+    assert.equal(fs.readFileSync(own(saveGuard,'used.token'),'utf8'),lease.token)
+    activeLease=undefined
+    state='saved-synthetic-only'
+    return {bytes:durable.length,sha256:hash(durable),fixtureDestination:true,openHandle:true,noReplace:true,
+      verifiedLease:true,guardContained:true,chooserTested:false,printQualified:false}
   }
   let cleanup
   const close=()=>{
@@ -142,7 +217,8 @@ function run(stage) {
       await bridge.stop()
       // Chromium may hold the profile open until app exit on Windows. The
       // owning PowerShell gate discards its whole private temp root after exit.
-      await fsp.rm(job,{recursive:true,force:true,maxRetries:8,retryDelay:100})
+      for(const folder of [job,saveGuard,saveOut])
+        await fsp.rm(folder,{recursive:true,force:true,maxRetries:8,retryDelay:100})
     })()
     return cleanup
   }
@@ -198,13 +274,15 @@ function run(stage) {
     await assert.rejects(outsider.webContents.executeJavaScript('ifsJoinLab.start()'))
     outsider.destroy()
     await window.loadURL(entry)
+    const sealedFrame=wc.mainFrame
     stageCopy=await wc.executeJavaScript('window.runApprovedPair()')
     assert(stageCopy.outputBytes===3084 && stageCopy.result.sha256===expected && state==='consumed')
+    const ntfs=await commitAuditedCopy(wc,sealedFrame,stageCopy)
     await close()
-    assert(!fs.existsSync(job))
+    assert([job,saveGuard,saveOut].every(folder=>!fs.existsSync(folder)))
     console.log(JSON.stringify({platform:process.platform,arch:process.arch,electron:process.versions.electron,
-      ...stageCopy,controls:23,guardPeakCommitBytes:peak,guardDescendantKillProbe:true,jobScratchRemoved:true}))
-    console.log('WINDOWS_ELECTRON_JOB_CONTROL_BRIDGE_PASS')
+      ...stageCopy,controls:23,guardPeakCommitBytes:peak,guardDescendantKillProbe:true,jobScratchRemoved:true,ntfs}))
+    console.log('WINDOWS_ELECTRON_JOB_CONTROL_TO_NTFS_PASS')
     closing=true
     app.quit()
   }).catch(async err=>{

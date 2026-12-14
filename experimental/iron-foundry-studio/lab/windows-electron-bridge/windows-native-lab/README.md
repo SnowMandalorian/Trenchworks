@@ -38,3 +38,25 @@ guard owns its Job handle and the Electron broker can terminate that guard
 when it is alive, but **external hard termination of Electron itself** with
 an active guard is not qualified here. Do not expose this app gate until
 that remaining Windows lifetime and scratch-cleanup behavior is verified.
+
+## Connected synthetic NTFS stage (this variant)
+
+The synthetic renderer must first finish returning and verifying the actual
+3,084-byte, 60-facet 23-control Job Object output. A second zero-argument
+instance of that same guard then opens the existing held result and commits
+its exact bytes with the verified Windows NTFS open-handle algorithm. It
+doesn't generate a replacement test mesh.
+
+Only the trusted host selects the single test-owned destination in fresh
+private scratch. It issues a 30-second, one-use lease bound to the actual
+window/main frame, specific job, ordered source SHA-256 values and reviewed
+output bytes. The guarded helper verifies its fixed source/receipt and refuses
+lease expiry or revocation before commit. On process exit the host checks
+the same lease and destination hashes and removes the disposable output.
+The renderer supplies no path, lease token, file chooser, or new command.
+
+The same PowerShell command above runs this connected test. It reports
+WINDOWS_ELECTRON_JOB_CONTROL_TO_NTFS_PASS only if both guarded phases complete,
+the host reads back the exact same bytes and all job scratch is cleaned.
+The normal Windows application has no connection to this experiment. It
+does not test a native chooser, end-to-end kill recovery or printability.

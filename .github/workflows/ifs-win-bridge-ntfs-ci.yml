@@ -1,0 +1,36 @@
+name: Isolated Windows synthetic bridge to NTFS
+on:
+  push:
+    branches: [eva/ifs-win-bridge-ntfs-ci]
+permissions:
+  contents: read
+jobs:
+  qualify:
+    if: github.repository == 'SnowMandalorian/Trenchworks' && github.ref == 'refs/heads/eva/ifs-win-bridge-ntfs-ci'
+    runs-on: windows-latest
+    timeout-minutes: 12
+    steps:
+      - name: Preserve exact helper source fingerprints
+        shell: pwsh
+        run: git config --global core.autocrlf false
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Verified stock Electron and bounded synthetic controls
+        working-directory: experimental/iron-foundry-studio/lab/windows-electron-bridge
+        shell: pwsh
+        run: |
+          $ErrorActionPreference='Stop'
+          $runtime=Join-Path $env:RUNNER_TEMP ('ifs-stock-'+[guid]::NewGuid().ToString('N'))
+          New-Item -ItemType Directory -Path $runtime | Out-Null
+          try {
+            $archive=Join-Path $runtime 'electron.zip'
+            Invoke-WebRequest -Uri https://github.com/electron/electron/releases/download/v45.7.0/electron-v45.7.0-win32-x64.zip -OutFile $archive -TimeoutSec 120
+            if ((Get-FileHash -LiteralPath $archive -Algorithm SHA256).Hash -ne '911cf1d9f6f0af55971f53a3e316b5c22706eaba6c54095f976446932c3cfd82') { throw 'Unexpected runtime archive' }
+            $exeRoot=Join-Path $runtime 'exe'
+            Expand-Archive -LiteralPath $archive -DestinationPath $exeRoot
+            & ./windows-native-lab/run.ps1 -GuardSource ./synthetic-worker -ElectronExe (Join-Path $exeRoot 'electron.exe')
+          } finally { Remove-Item -LiteralPath $runtime -Recurse -Force }
