@@ -8,7 +8,9 @@ const {createHash}=require('node:crypto')
 const target=path.resolve(process.argv.at(-3)),stage=path.resolve(process.argv.at(-2)),mode=process.argv.at(-1)
 const root=path.dirname(path.dirname(target))
 assert(process.platform==='win32'&&path.basename(root).startsWith('ifs-win-live-')&&['save','stale'].includes(mode))
-for(const property of ['appData','userData','sessionData'])app.setPath(property,root)
+const profile=path.join(root,'profile-'+mode)
+require('node:fs').mkdirSync(profile,{recursive:true})
+for(const property of ['appData','userData','sessionData'])app.setPath(property,profile)
 const {sourceA,sourceB}=require('./synthetic_pair.cjs')
 const events=[],downloads=[]
 const lab=globalThis.__ifsWinStudioFixtureHarness={stage,observe:(method,result)=>events.push({method,result})}
