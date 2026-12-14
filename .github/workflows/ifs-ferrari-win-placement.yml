@@ -1,0 +1,51 @@
+name: Studio surface placement | Windows package verification
+on:
+  push:
+    branches: ['eva/ifs-ferrari-win-placement']
+permissions:
+  contents: read
+jobs:
+  bootstrap:
+    if: github.repository == 'SnowMandalorian/Trenchworks' && github.ref == 'refs/heads/eva/ifs-ferrari-win-placement'
+    runs-on: windows-latest
+    timeout-minutes: 14
+    steps:
+      - shell: pwsh
+        run: git config --global core.autocrlf false
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Compile candidate on disposable Windows
+        shell: pwsh
+        run: |
+          $ErrorActionPreference='Stop'
+          $PSNativeCommandUseErrorActionPreference=$true
+          npm install -g pnpm@10.24.0 --ignore-scripts --no-fund --no-audit
+          pnpm install --frozen-lockfile --ignore-scripts
+          pnpm exec tsc --noEmit --project experimental/iron-foundry-studio/tsconfig.json
+          pnpm exec vite build --config experimental/iron-foundry-studio/vite.studio.config.ts
+          python -m pip install --only-binary=:all: playwright==1.62.0
+      - name: Reconstruct and verify every installed-free payload byte
+        working-directory: experimental/iron-foundry-studio
+        shell: pwsh
+        run: |
+          $ErrorActionPreference='Stop'
+          $PSNativeCommandUseErrorActionPreference=$true
+          curl.exe -fsSL --retry 2 --max-time 150 https://github.com/electron/electron/releases/download/v45.7.0/electron-v45.7.0-win32-x64.zip -o "$env:RUNNER_TEMP/runtime.zip"
+          python package/portable.py --dist dist --runtime "$env:RUNNER_TEMP/runtime.zip" --out "$env:RUNNER_TEMP/ifs.zip"
+          python package/bootstrap/build_bootstrap.py --candidate "$env:RUNNER_TEMP/ifs.zip" --runtime "$env:RUNNER_TEMP/runtime.zip" --out "$env:RUNNER_TEMP/ifs-bootstrap.zip" --allow-container-difference
+          python -u package/bootstrap/windows_bootstrap_ci.py --bootstrap "$env:RUNNER_TEMP/ifs-bootstrap.zip" --work "$env:RUNNER_TEMP/ifs bootstrap validation"
+      - name: Launch the assembled app with a fresh profile and synthetic cut, cancel and placement flows
+        working-directory: experimental/iron-foundry-studio
+        shell: pwsh
+        run: |
+          $ErrorActionPreference='Stop'
+          $PSNativeCommandUseErrorActionPreference=$true
+          $exe=(Get-Content -Raw -LiteralPath "$env:RUNNER_TEMP/ifs bootstrap validation/validated-exe.txt").Trim()
+          python -u tests/windows_ci.py "$exe" "$env:RUNNER_TEMP/ifs.zip"

@@ -23,7 +23,7 @@ README = """Iron Foundry Studio | Windows x64
 Extract ALL files into a fresh folder. Open Iron Foundry Studio.exe.
 Keep the folder together. No installer, local web server, or external browser.
 This is an experimental, independently packaged preview, not a signed application release.
-Local browser data: %APPDATA%\\IronFoundryStudio-Standalone-v1.
+Local browser data: %APPDATA%\\IronFoundryStudio-Ferrari-v1.
 Back up important work to files; local storage is not part of this ZIP.
 Electron runtime: https://github.com/electron/electron/releases/tag/v45.7.0
 """
