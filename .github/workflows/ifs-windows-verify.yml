@@ -8,7 +8,7 @@ jobs:
   synthetic:
     if: github.repository == 'SnowMandalorian/Trenchworks' && github.ref == 'refs/heads/eva/ifs-windows-verify'
     runs-on: windows-latest
-    timeout-minutes: 12
+    timeout-minutes: 16
     steps:
       - name: Ensure LF checkout on this disposable runner
         shell: pwsh
@@ -78,7 +78,20 @@ jobs:
         shell: pwsh
         timeout-minutes: 2
         run: python -u tests/native_save_ci.py "$env:RUNNER_TEMP/unpacked/Iron Foundry Studio/Iron Foundry Studio.exe"
+      - name: Assemble the exact app through the small delivery bundle
+        id: carrier
+        if: ${{ !cancelled() && steps.primary.outcome == 'success' }}
+        working-directory: experimental/iron-foundry-studio
+        shell: pwsh
+        timeout-minutes: 5
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $PSNativeCommandUseErrorActionPreference = $true
+          python package/bootstrap/build_bootstrap.py --candidate "$env:RUNNER_TEMP/ifs.zip" --runtime "$env:RUNNER_TEMP/runtime.zip" --out "$env:RUNNER_TEMP/ifs-bootstrap.zip" --allow-container-difference
+          python -u package/bootstrap/windows_bootstrap_ci.py --bootstrap "$env:RUNNER_TEMP/ifs-bootstrap.zip" --work "$env:RUNNER_TEMP/ifs bootstrap validation"
+          $exe = Get-Content -Raw -LiteralPath "$env:RUNNER_TEMP/ifs bootstrap validation/validated-exe.txt"
+          python -u tests/windows_ci.py "$exe" "$env:RUNNER_TEMP/ifs.zip"
       - name: Independent outcomes
         if: ${{ always() }}
         shell: pwsh
-        run: Write-Host "Primary=${{ steps.primary.outcome }} Ceiling=${{ steps.ceiling.outcome }} NativeDialog=${{ steps.chooser.outcome }}"
+        run: Write-Host "Primary=${{ steps.primary.outcome }} Ceiling=${{ steps.ceiling.outcome }} NativeDialog=${{ steps.chooser.outcome }} Carrier=${{ steps.carrier.outcome }}"

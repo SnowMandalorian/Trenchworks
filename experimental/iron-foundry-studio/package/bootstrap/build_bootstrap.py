@@ -1,0 +1,114 @@
+"""Build the offline app patch of a checksum-pinned Electron bootstrap.
+
+Use only the exact accepted candidate and its original official runtime. This
+reassembles identical relative paths and file bytes, not its ZIP compression.
+"""
+import argparse
+import hashlib
+import io
+import json
+import re
+import zipfile
+from pathlib import Path
+
+CANDIDATE_SHA = "dbc2a5f8705032a41b5e55da1b5a070fa9552639d66a06b2309d7009d17b8b4c"
+RUNTIME_SHA = "911cf1d9f6f0af55971f53a3e316b5c22706eaba6c54095f976446932c3cfd82"
+PAYLOAD_SHA = "efe401ef5d652a0ed81bbff59b97bba27b8ea6e5c3c692e13ccbed1dcc1ede60"
+V = "45.7.0"
+APP = "Iron Foundry Studio/"
+P = Path(__file__).parent
+# Match the metadata of the initial 5f4e621 handoff ZIP and its overlay.
+OVERLAY_TIME = (2026,12,14,2,57,32)
+BOOTSTRAP_TIME = (2026,12,14,2,57,34)
+
+def write(z, name, data, stamp):
+    info = zipfile.ZipInfo(name, stamp)
+    info.create_system = 3
+    info.external_attr = 0o600 << 16
+    info.compress_type = zipfile.ZIP_DEFLATED
+    z.writestr(info,data)
+
+def digest(f):
+    return hashlib.file_digest(f, "sha256").hexdigest()
+
+def sha(p):
+    with p.open("rb") as f:
+        return digest(f)
+
+def files(z, prefix=""):
+    names = {}
+    for info in z.infolist():
+        name = info.filename
+        assert not info.is_dir()
+        assert (info.external_attr >> 16) & 0o170000 in (0,0o100000), name
+        assert name.startswith(prefix)
+        rel = name[len(prefix):]
+        assert re.fullmatch(r"[A-Za-z0-9_-][A-Za-z0-9 ./_-]*",rel), rel
+        assert all(p and p not in (".","..") and p[0]!="." and p[-1] not in ". " for p in rel.split("/")), rel
+        assert rel.casefold() not in names
+        assert len(rel) < 220, rel
+        names[rel.casefold()] = rel
+    return sorted(names.values())
+
+def build(candidate: Path, runtime: Path, out: Path, allow_container_difference: bool = False):
+    candidate_sha = sha(candidate)
+    if candidate_sha != CANDIDATE_SHA:
+        assert allow_container_difference, candidate_sha
+        # Host ZIP encoders can differ. Still strictly require the canonical
+        # names and file bytes below, and report the archive difference.
+        print("Candidate ZIP container hash differs; requiring exact payload:",candidate_sha,flush=True)
+    assert sha(runtime) == RUNTIME_SHA
+    buf = io.BytesIO()
+    verification = hashlib.sha256()
+    manifest = {}
+    with zipfile.ZipFile(candidate) as c, zipfile.ZipFile(runtime) as r, zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as overlay:
+        runtime_files = files(r)
+        assert "resources/default_app.asar" in runtime_files
+        runtime_files.remove("resources/default_app.asar")
+        assert "electron.exe" in runtime_files
+        targets = {"Iron Foundry Studio.exe" if n == "electron.exe" else n: n for n in runtime_files}
+        names = files(c, APP)
+        assert len(names) == 87
+        assert not set(targets) - set(names)
+        for name in names:
+            with c.open(APP+name) as member:
+                h = digest(member)
+            if name in targets:
+                with r.open(targets[name]) as source:
+                    assert digest(source) == h, name
+            else:
+                assert name == "READ ME.txt" or name.startswith("resources/app/"), name
+                write(overlay, name, c.read(APP+name), OVERLAY_TIME)
+            verification.update((APP + name).encode("utf-8") + b"\0" + bytes.fromhex(h))
+            manifest[name] = h
+    assert verification.hexdigest() == PAYLOAD_SHA
+    manifest_data = json.dumps(manifest, sort_keys=True, ensure_ascii=True).encode("ascii")
+    app_data = buf.getvalue()
+    subs = {
+        "@@RUNTIME_SHA@@": RUNTIME_SHA, "@@OVERLAY_SHA@@": hashlib.sha256(app_data).hexdigest(),
+        "@@MANIFEST_SHA@@": hashlib.sha256(manifest_data).hexdigest(), "@@RUNTIME_V@@": V,
+    }
+    cmd = (P/"Prepare.template.cmd").read_text("ascii")
+    for key, value in subs.items():
+        assert key in cmd
+        cmd = cmd.replace(key,value)
+    assert "@@" not in cmd
+    assert max(map(len,cmd.splitlines())) < 4096
+    assert out.suffix == ".zip"
+    with zipfile.ZipFile(out,"x",zipfile.ZIP_DEFLATED) as archive:
+        write(archive, "Prepare Studio.cmd", cmd.replace("\n","\r\n").encode("ascii"), BOOTSTRAP_TIME)
+        write(archive, "Read me first.txt", (P/"README.txt").read_text("ascii").replace("\n","\r\n").encode("ascii"), BOOTSTRAP_TIME)
+        write(archive, "app-payload.zip", app_data, BOOTSTRAP_TIME)
+        write(archive, "payload-files.json", manifest_data, BOOTSTRAP_TIME)
+    assert out.stat().st_size <= 5*1024**2
+    with zipfile.ZipFile(out) as archive:
+        assert archive.testzip() is None
+    print(json.dumps({"bootstrap_sha256": sha(out),"bytes": out.stat().st_size,
+        "payload_sha256": PAYLOAD_SHA,"files": len(manifest),"overlay_files": len(manifest)-len(targets)},indent=2))
+
+if __name__ == "__main__":
+    p = argparse.ArgumentParser(description=__doc__)
+    for arg in ("candidate","runtime","out"):
+        p.add_argument("--"+arg,required=True,type=Path)
+    p.add_argument("--allow-container-difference", action="store_true", help="CI only; enforce exact payload, permit different outer ZIP encoding")
+    build(**vars(p.parse_args()))

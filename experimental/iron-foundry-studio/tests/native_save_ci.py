@@ -62,12 +62,20 @@ def save_dialog(pid, output):
     saw=False
     for _ in range(120):
         for dlg, cls, _ in children():
-            if cls!='#32770' or 'save' not in text(dlg).casefold():
+            if cls!='#32770':
                 continue
+            # Electron sets an otherwise-unspecified title to item.getURL().
+            # A Studio blob download is therefore titled blob:ifs://studio/<uuid>.
+            title=text(dlg).casefold()
+            if not saw:
+                print('Native file dialog seen under tested EXE; Studio blob title:',
+                      title.startswith('blob:ifs://studio/'), flush=True)
             saw=True
+            if 'save' not in title and not title.startswith('blob:ifs://studio/'):
+                continue
             controls=children(dlg)
             buttons=[h for h,c,i in controls if c=='button' and i==1 and 'save' in text(h).casefold()]
-            fields=[h for h,c,i in controls if c=='edit' and i in (1001,1152) and 'chooser' in text(h).casefold()]
+            fields=[h for h,c,i in controls if c=='edit' and text(h).casefold() in ('chooser-cut.stl','chooser-cut')]
             if len(fields)!=1 or len(buttons)!=1:
                 continue
             target = ct.create_unicode_buffer(str(output))
