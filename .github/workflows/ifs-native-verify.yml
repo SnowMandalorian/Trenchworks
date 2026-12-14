@@ -1,0 +1,18 @@
+name: Isolated native join conformance (synthetic only)
+on:
+  push:
+    branches: ['eva/ifs-native-verify']
+permissions:
+  contents: read
+jobs:
+  native_synthetic:
+    if: github.repository == 'SnowMandalorian/Trenchworks' && github.ref == 'refs/heads/eva/ifs-native-verify'
+    runs-on: windows-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Native solver and descendant containment on synthetic inputs
+        shell: pwsh
+        run: pwsh -NoProfile -File experimental/iron-foundry-studio/lab/windows-native-conformance/win-controls.ps1
