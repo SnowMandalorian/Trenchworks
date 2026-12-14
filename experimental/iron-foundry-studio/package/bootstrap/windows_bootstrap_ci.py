@@ -13,7 +13,7 @@ from pathlib import Path
 from zipfile import ZipFile
 from build_bootstrap import APP, PAYLOAD_SHA, sha
 
-RELEASE_BOOTSTRAP = "307eebea39c09fb41fd52ae821f8ec153978e0cb694b7469c523d38d793f80ad"
+RELEASE_BOOTSTRAP = "2820a6469314e13b03374d7e4d055bea51bf2e9903e6392ae49d07c5b67deef4"
 
 def validate(bootstrap: Path, work: Path):
     if (sys.platform != "win32" or os.environ.get("GITHUB_ACTIONS") != "true" or
@@ -26,7 +26,7 @@ def validate(bootstrap: Path, work: Path):
     stage = work/"Studio files with spaces & parentheses (test)"
     stage.mkdir()
     with ZipFile(bootstrap) as z:
-        assert z.namelist() == ["Prepare Studio.cmd","Read me first.txt","app-payload.zip","payload-files.json"]
+        assert z.namelist() == ["Prepare Studio.cmd","Read me first.txt","app-payload.zip","payload-files.sha256"]
         z.extractall(stage)
     out = stage/"Iron Foundry Studio"
     exe = out/"Iron Foundry Studio.exe"

@@ -82,9 +82,15 @@ def build(candidate: Path, runtime: Path, out: Path, allow_container_difference:
             verification.update((APP + name).encode("utf-8") + b"\0" + bytes.fromhex(h))
             manifest[name] = h
     assert verification.hexdigest() == PAYLOAD_SHA
-    manifest_data = json.dumps(manifest, sort_keys=True, ensure_ascii=True).encode("ascii")
+    manifest_data = "".join(f"{h}\t{name}\r\n" for name, h in sorted(manifest.items())).encode("ascii")
     app_data = buf.getvalue()
+    hash_function = (
+        "function SHA([string]$p) { $sha=[Security.Cryptography.SHA256]::Create(); "
+        "try { $s=[IO.File]::OpenRead($p); try { return [BitConverter]::ToString($sha.ComputeHash($s)).Replace('-','') } "
+        "finally { $s.Dispose() } } finally { $sha.Dispose() } };"
+    )
     subs = {
+        "@@HASH_FUNCTION@@": hash_function,
         "@@RUNTIME_SHA@@": RUNTIME_SHA, "@@OVERLAY_SHA@@": hashlib.sha256(app_data).hexdigest(),
         "@@MANIFEST_SHA@@": hashlib.sha256(manifest_data).hexdigest(), "@@RUNTIME_V@@": V,
     }
@@ -99,7 +105,7 @@ def build(candidate: Path, runtime: Path, out: Path, allow_container_difference:
         write(archive, "Prepare Studio.cmd", cmd.replace("\n","\r\n").encode("ascii"), BOOTSTRAP_TIME)
         write(archive, "Read me first.txt", (P/"README.txt").read_text("ascii").replace("\n","\r\n").encode("ascii"), BOOTSTRAP_TIME)
         write(archive, "app-payload.zip", app_data, BOOTSTRAP_TIME)
-        write(archive, "payload-files.json", manifest_data, BOOTSTRAP_TIME)
+        write(archive, "payload-files.sha256", manifest_data, BOOTSTRAP_TIME)
     assert out.stat().st_size <= 5*1024**2
     with zipfile.ZipFile(out) as archive:
         assert archive.testzip() is None

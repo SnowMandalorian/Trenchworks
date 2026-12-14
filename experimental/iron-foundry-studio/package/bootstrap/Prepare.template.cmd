@@ -17,8 +17,8 @@ set "IFS_ERROR=Iron Foundry Studio already exists here. Nothing overwritten."
 if exist "%IFS_TARGET%" goto fail
 set "IFS_ERROR=Extract all bootstrap files together first. Re-download if their checksums differ."
 if not exist "%IFS_BUNDLE%app-payload.zip" goto fail
-if not exist "%IFS_BUNDLE%payload-files.json" goto fail
-"%IFS_PS%" -NoLogo -NoProfile -NonInteractive -Command "$ErrorActionPreference='Stop'; foreach($f in @(@('app-payload.zip','@@OVERLAY_SHA@@'),@('payload-files.json','@@MANIFEST_SHA@@'))) { if ((Get-FileHash -LiteralPath (Join-Path $env:IFS_BUNDLE $f[0]) -Algorithm SHA256).Hash -cne $f[1].ToUpperInvariant()) { throw ('Unexpected bootstrap file bytes: ' + $f[0]) } }"
+if not exist "%IFS_BUNDLE%payload-files.sha256" goto fail
+"%IFS_PS%" -NoLogo -NoProfile -NonInteractive -Command "$ErrorActionPreference='Stop'; @@HASH_FUNCTION@@ foreach($f in @(@('app-payload.zip','@@OVERLAY_SHA@@'),@('payload-files.sha256','@@MANIFEST_SHA@@'))) { if ((SHA ([IO.Path]::Combine($env:IFS_BUNDLE,$f[0]))) -cne $f[1].ToUpperInvariant()) { throw ('Unexpected bootstrap file bytes: ' + $f[0]) } }"
 if errorlevel 1 goto fail
 
 set "IFS_STAGE=%~dp0.ifs-stage-%RANDOM%%RANDOM%%RANDOM%"
@@ -35,7 +35,7 @@ set "IFS_ERROR=Couldn't download Electron. Check your network and free disk spac
 "%IFS_CURL%" --disable --proto =https --proto-redir =https --location --fail --connect-timeout 20 --max-time 600 --max-filesize 158514720 --output "%IFS_STAGE%\runtime.zip" "https://github.com/electron/electron/releases/download/v@@RUNTIME_V@@/electron-v@@RUNTIME_V@@-win32-x64.zip"
 if errorlevel 1 goto fail
 set "IFS_ERROR=Electron download did not match the pinned SHA-256. No files were run."
-"%IFS_PS%" -NoLogo -NoProfile -NonInteractive -Command "$ErrorActionPreference='Stop'; $h = Get-FileHash -LiteralPath (Join-Path $env:IFS_STAGE 'runtime.zip') -Algorithm SHA256; if ($h.Hash -cne '@@RUNTIME_SHA@@'.ToUpperInvariant()) { throw 'Electron checksum mismatch' }"
+"%IFS_PS%" -NoLogo -NoProfile -NonInteractive -Command "$ErrorActionPreference='Stop'; @@HASH_FUNCTION@@ $h = SHA ([IO.Path]::Combine($env:IFS_STAGE,'runtime.zip')); if ($h -cne '@@RUNTIME_SHA@@'.ToUpperInvariant()) { throw 'Electron checksum mismatch' }"
 if errorlevel 1 goto fail
 
 echo Extracting and verifying 87 files...
@@ -50,10 +50,21 @@ if errorlevel 1 goto fail
 if errorlevel 1 goto fail
 
 rem The verified manifest is generated from the exact accepted 87-file payload.
-rem Check the final paths, exact bytes, and Internet Zone marking before exposing
+rem Check the final paths, exact bytes, and mark the executable as an Internet download before exposing
 rem the folder. Directory.Move refuses to overwrite, even if the target now exists.
 set "IFS_ERROR=Assembled payload did not pass verification or the new folder could not be created. No app was launched."
-"%IFS_PS%" -NoLogo -NoProfile -NonInteractive -Command "$ErrorActionPreference='Stop'; $base=[IO.Path]::GetFullPath($env:IFS_PAYLOAD); $items=Get-Content -LiteralPath (Join-Path $env:IFS_BUNDLE 'payload-files.json') -Raw | ConvertFrom-Json; $names=[IO.Directory]::GetFiles($base,'*','AllDirectories'); if ($names.Count -ne 87) { throw 'Unexpected payload file count' }; foreach($file in $names) { $at=$file.Substring($base.Length+1).Replace('\','/'); $ref=$items.PSObject.Properties[$at]; if ($null -eq $ref -or $ref.Name -cne $at) { throw ('Unexpected payload file name: ' + $at) }; if ((Get-FileHash -LiteralPath $file -Algorithm SHA256).Hash -cne $ref.Value.ToUpperInvariant()) { throw ('Unexpected payload file bytes: ' + $at) } }; $exe=Join-Path $base 'Iron Foundry Studio.exe'; Set-Content -LiteralPath $exe -Stream Zone.Identifier -Value ('[ZoneTransfer]','ZoneId=3') -Encoding Ascii; [IO.Directory]::Move($base,$env:IFS_TARGET)"
+"%IFS_PS%" -NoLogo -NoProfile -NonInteractive -Command "$ErrorActionPreference='Stop'; @@HASH_FUNCTION@@ $base=[IO.Path]::GetFullPath($env:IFS_PAYLOAD); $items=[Collections.Generic.Dictionary[string,string]]::new([StringComparer]::Ordinal); foreach($line in [IO.File]::ReadAllLines([IO.Path]::Combine($env:IFS_BUNDLE,'payload-files.sha256'))) { if ($line.Length -lt 66 -or $line[64] -ne [char]9) { throw 'Invalid expected-inventory row' }; $items.Add($line.Substring(65),$line.Substring(0,64)) }; $names=[IO.Directory]::GetFiles($base,'*','AllDirectories'); if ($names.Count -ne 87 -or $items.Count -ne 87) { throw 'Unexpected payload file count' }; foreach($file in $names) { $at=$file.Substring($base.Length+1).Replace('\','/'); if (!$items.ContainsKey($at)) { throw ('Unexpected payload file name: ' + $at) }; if ((SHA $file) -cne $items[$at].ToUpperInvariant()) { throw ('Unexpected payload file bytes: ' + $at) } }"
+if errorlevel 1 goto fail
+set "IFS_ERROR=Could not mark the file as an Internet download. Use a new local NTFS folder."
+>"%IFS_PAYLOAD%\Iron Foundry Studio.exe:Zone.Identifier" echo [ZoneTransfer]
+if errorlevel 1 goto fail
+>>"%IFS_PAYLOAD%\Iron Foundry Studio.exe:Zone.Identifier" echo ZoneId=3
+if errorlevel 1 goto fail
+"%SystemRoot%\System32\findstr.exe" /L /X /C:"ZoneId=3" <"%IFS_PAYLOAD%\Iron Foundry Studio.exe:Zone.Identifier" >nul
+if errorlevel 1 goto fail
+
+set "IFS_ERROR=Could not create the new folder. Nothing overwritten."
+"%IFS_PS%" -NoLogo -NoProfile -NonInteractive -Command "$ErrorActionPreference='Stop'; [IO.Directory]::Move($env:IFS_PAYLOAD,$env:IFS_TARGET)"
 if errorlevel 1 goto fail
 
 del /q "%IFS_STAGE%\runtime.zip"
