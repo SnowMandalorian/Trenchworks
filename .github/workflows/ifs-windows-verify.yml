@@ -48,3 +48,12 @@ jobs:
           $PSNativeCommandUseErrorActionPreference=$true
           $exe=(Get-Content -Raw -LiteralPath "$env:RUNNER_TEMP/ifs bootstrap validation/validated-exe.txt").Trim()
           python -u tests/windows_ci.py "$exe" "$env:RUNNER_TEMP/ifs.zip"
+      - name: Final isolated native Save As to a fresh synthetic destination
+        working-directory: experimental/iron-foundry-studio
+        timeout-minutes: 2
+        shell: pwsh
+        run: |
+          $ErrorActionPreference='Stop'
+          $PSNativeCommandUseErrorActionPreference=$true
+          $exe=(Get-Content -Raw -LiteralPath "$env:RUNNER_TEMP/ifs bootstrap validation/validated-exe.txt").Trim()
+          python -u tests/native_save_ci.py "$exe"
