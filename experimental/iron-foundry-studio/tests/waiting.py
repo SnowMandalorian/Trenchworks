@@ -22,6 +22,7 @@ def run(url, chromium):
           window.audit = {submitted:0, terminated:0};
           Worker.prototype.postMessage = function(job,...args) {
             if (job?.kind !== 'join') return post.call(this,job,...args);
+            if (window.failAllocation) throw new RangeError('Array buffer allocation failed');
             audit.submitted++;
             this.held = true;
             window.releaseJoin = () => {
@@ -67,7 +68,7 @@ def run(url, chromium):
         expect(loc('#x')).to_have_value('2')
         expect(loc('#x')).to_be_disabled()
         expect(loc('#undo')).to_be_disabled()
-        expect(loc('#tools')).to_be_disabled()
+        expect(loc('#kind')).to_be_disabled()
         expect(loc('#cancel')).to_be_visible()
         # Actual pointer movement over the background, and real wheel zoom,
         # still redraw the WebGL canvas. Fit view remains live too.
@@ -95,10 +96,20 @@ def run(url, chromium):
         expect(page.get_by_role('button',name='Place on Table')).to_be_enabled()
         loc('#undo').click()
         expect(loc('#pieces button')).to_have_count(2)
+        # Explicitly simulated recoverable allocation failure, not an OS kill.
+        loc('#pieces button').first.click()
+        page.evaluate('window.failAllocation = true')
+        loc('#preview').click()
+        expect(loc('#status')).to_have_text("Too big for me to check safely — I won't join these two yet. Nothing has changed, and both originals are untouched.")
+        expect(loc('#last-refusal')).to_contain_text('Not enough memory')
+        expect(loc('#pieces button')).to_have_count(2)
+        expect(loc('#result')).to_be_hidden()
+        expect(loc('#cancel')).to_be_hidden()
+        expect(loc('#x')).to_be_enabled()
         assert not errors, errors
         print(json.dumps({'synthetic':True,'delayedJoinDispatch':True,'actualJoinRan':True,
           'unchangedTableAfterDrag':True,'orbitAndZoom':True,'shelfBrowse':True,
-          'applyAndUndo':True,'errors':errors}))
+          'applyAndUndo':True,'simulatedJoinAllocationFailure':True,'errors':errors}))
         browser.close()
 
 

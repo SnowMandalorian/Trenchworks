@@ -54,8 +54,8 @@ def files(archive):
     return entries
 
 
-def pack(src, digest):
-    row = dict(file='check.stl', creator='QA artist', title='Test arch',
+def pack(src, digest, name='check.stl'):
+    row = dict(file=name, creator='QA artist', title='Test arch',
                size=len(src), hash=digest, category='Masonry', tags=['test'],
                sourceUrl='https://artist.invalid/reference')
     header = json.dumps(dict(format='iron-foundry/1',rows=[row])).encode()
@@ -177,13 +177,27 @@ def verify(ctx, args):
     expect(page.locator('#result')).to_be_visible()
     with page.expect_download() as out:
         page.locator('#export').click()
-    result = metadata(Path(out.value.path()).read_bytes())
+    cut_bytes = Path(out.value.path()).read_bytes()
+    result = metadata(cut_bytes)
     assert len(downloads) == 1 and result['max'] == [12,10,3],result
     assert page.evaluate('window.qaSourceStoreOpens') > 0, 'Source access observer blind'
     assert not page.evaluate('window.qaViolations')
+    # Import an attributed original that exactly matches the pending edit.
+    # Applying the same edit must not rename it or erase the in-session credit.
+    page.locator('#dismiss').click()
+    upload(page, 'known.iron.bin', pack(cut_bytes, DIGEST(cut_bytes), 'known.stl'))
+    expect(page.locator('.asset .byline')).to_have_count(2)
+    page.locator('#preview').click()
+    expect(page.locator('#result')).to_be_visible()
+    page.locator('#apply').click()
+    expect(page.locator('#status')).to_contain_text('Replaced')
+    expect(page.locator('#selection')).to_have_text('known.stl')
+    expect(page.locator('.asset')).to_have_count(2)
+    expect(page.locator('.asset .byline')).to_have_count(2)
+    assert not page.evaluate('window.qaViolations')
     assert not faults, faults
     print(json.dumps(dict(static_files=len(entries),requested=len(seen),externals=0,
-        malformed_refusals=len(invalid),blocked_ungrounded_and_oversize=True,
+        malformed_refusals=len(invalid),blocked_ungrounded_and_oversize=True,credit_kept=True,
         source_store_opens_on_reopen_and_browse=0, stale_preview_cleared=True, cut=result)))
 
 
