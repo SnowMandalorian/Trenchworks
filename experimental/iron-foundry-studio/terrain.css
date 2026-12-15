@@ -27,6 +27,10 @@
   margin: 7px 0;
   white-space: pre-line;
 }
+.slide-row { display: flex; gap: 6px }
+.slide-row select { width: 35% }
+.slide-row button { flex: 1 }
+.slide-hint { color: #cbc3b2; font-size: 12px; line-height: 1.4; margin: 5px 0 9px }
 #align .check {
   display: flex;
 }

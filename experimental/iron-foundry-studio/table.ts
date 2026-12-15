@@ -1,4 +1,4 @@
-import type {Fit} from './terrain'
+import type {Fit, PlacementPreview} from './terrain'
 import { createNudges } from './nudgeOverlay'
 import * as THREE from 'three'
 import { createWorkbench } from './workbench'
@@ -339,12 +339,13 @@ export function createTable(
   seam.renderOrder=100
   scene.add(seam)
   const placements=new Map<string,TablePiece>()
-  function showFit(fit?:Fit){
-    seam.visible=!!fit
+  function showFit(fit?:PlacementPreview){
+    seam.visible=!!fit && (!fit.slide || fit.slide.point)
     if(fit){
       seam.position.fromArray(fit.center)
-      seam.scale.set(1.5,fit.width,1)
-      seam.rotation.z=fit.angle*Math.PI/180
+      if(fit.slide)seam.scale.setScalar(2.5)
+      else seam.scale.set(1.5,fit.width,1)
+      seam.rotation.z=fit.slide ? 0 : fit.angle*Math.PI/180
     }
     draw()
   }

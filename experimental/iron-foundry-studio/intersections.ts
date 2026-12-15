@@ -4,13 +4,15 @@ import type { Mesh } from '../../src/foundry/mesh'
 // Face boxes and a median-split hierarchy. Keep face numbering stable for
 // repair reports. Bounds contain actual vertex extrema, with no rounding bins.
 export class FaceTree {
-  readonly boxes: Float32Array
+  readonly boxes: Float32Array | Float64Array
   readonly order: Uint32Array
   readonly nodes: number[] = []
-  constructor(readonly mesh: Mesh) {
+  constructor(mesh: Mesh | { positions: Float64Array; indices: Uint32Array }) {
     const { positions: p, indices: f } = mesh
     this.order = Uint32Array.from({ length: f.length / 3 }, (_, i) => i)
-    const b = (this.boxes = new Float32Array(f.length * 2))
+    // Directional checks keep world-space coordinates in double precision.
+    const Storage = p instanceof Float64Array ? Float64Array : Float32Array
+    const b = (this.boxes = new Storage(f.length * 2))
     for (let k = 0; k < f.length; k += 3)
       for (let d = 0; d < 3; d++) {
         const a = p[3 * f[k] + d],

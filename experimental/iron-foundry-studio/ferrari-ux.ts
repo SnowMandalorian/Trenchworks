@@ -12,7 +12,7 @@ export function mountSeating(host: HTMLElement, move: (id: string, position: Pie
   const size = document.createElement('div')
   size.title = 'A1: 256 × 256 × 256 mm. Model size only. Check supports and margins in the slicer. Rotated outer boxes may overestimate width or length.'
   const caution = document.createElement('div')
-  caution.textContent = 'Another piece may be in the way. Move clear to reach the table.'
+  caution.textContent = 'Another piece may be in the way of a drop to the table. Leave here if supported.'
   const action = document.createElement('button')
   action.type = 'button'
   status.append(base, size, caution)

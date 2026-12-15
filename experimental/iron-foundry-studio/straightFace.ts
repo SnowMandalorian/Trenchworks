@@ -45,7 +45,7 @@ function world(p:Piece,f:Face){
   })
   return {axis,side,at,tris,minPatch:p.scale*p.scale*f.minPatch}
 }
-function intersectionArea(a:P[],b:P[]){
+export function intersectionArea(a:P[],b:P[]){
   let poly=a
   for(let j=0;j<3;j++){
     const u=b[j],v=b[(j+1)%3], out:P[]=[]
