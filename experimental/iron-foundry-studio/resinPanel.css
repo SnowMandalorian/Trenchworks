@@ -1,0 +1,17 @@
+.resin-launch { border-block: 1px solid #3d4037; padding: 10px 0; }
+.resin-launch p, .resin-dialog small,.resin-limit { color:#c4beac; }
+.resin-launch p { margin:6px 0 0; font-size:.85rem; }
+.resin-dialog { box-sizing:border-box; width:min(600px,calc(100vw - 32px)); max-height:calc(100vh - 48px); overflow:auto; border:1px solid #716653; border-radius:12px; padding:20px; color:#f3ead8; background:#22241e; }
+.resin-dialog::backdrop { background:rgba(14,14,11,.75); }
+.resin-dialog [hidden] { display:none!important; }
+.resin-header { display:flex; justify-content:space-between; align-items:flex-start; gap:12px; }
+.resin-header h2 { margin:2px 0 0; font-size:1.35rem; }
+.resin-options { display:grid; gap:8px; grid-template-columns:1fr 1fr; }
+.resin-options label { min-width:0; }
+.resin-options .check { grid-column:1/-1; }
+.resin-dialog input[type=file] { width:100%; }
+.resin-dialog output, #resin-status { overflow-wrap:anywhere; }
+#resin-status[data-error=true] { color:#ffc3a5; }
+#resin-shells { display:grid; gap:7px; border:1px solid #605746; padding:10px; margin:8px 0; max-height:180px; overflow:auto; }
+.resin-review { display:grid; grid-template-columns:1fr 1fr; gap:5px 12px; }
+.resin-review canvas { display:block; max-width:100%; width:100%; height:auto; background:#141610; border-radius:5px; }

@@ -1,4 +1,5 @@
 import {bindResize} from './precisionPanel'
+import {mountResinPanel} from './resinPanel'
 import {hasResizedSource} from './precision'
 import {mountSeating} from "./ferrari-ux";
 import {fitPanel} from './fitPanel'
@@ -58,6 +59,18 @@ function canChange(){
 }
 const selectedPiece=()=>scene.pieces.find(p=>p.id===selected);
 const currentAsset=()=>{const p=selectedPiece();return p&&assets.get(p.hash);};
+const resinPanel=mountResinPanel({
+ current:()=>{
+   const piece=selectedPiece(),a=currentAsset();
+   if(!piece||!a||piece.group)return undefined;
+   return {key:[revision,piece.id,piece.hash,piece.rotation,piece.scale,piece.mirror].join(':'),hash:piece.hash,
+     name:piece.label??a.name,rotation:piece.rotation,scale:piece.scale,mirror:piece.mirror,preview:a};
+ },
+ allowed:()=>loaded&&!active&&!importAbort&&!applying,
+ read:async hash=>(await storage?.getSourceBlob(hash))??undefined,
+ thumbnail,download:offerDownload,
+});
+
 const resizePanel=bindResize((id,change)=>pose(id,change),canChange,()=>{
  if(align.current())align.cancel();
  if(result||repairPair.length){invalidate();by('result').hidden=true;by('result-image').hidden=true;btn('cancel').hidden=true;}
@@ -165,6 +178,7 @@ function modes(){
  btn('preview').textContent=kind==='export'?'Check selected STL':'Preview edit';
 }
 function render(){
+ resinPanel.refresh();
  const piece=selectedPiece(),a=currentAsset();by('selection').textContent=piece?.label??a?.name??'Select a piece on the table.';
  const locked=Boolean(active);
  seating.render(piece, scene.pieces, assets, locked || !loaded || applying || !!importAbort);

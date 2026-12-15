@@ -1,7 +1,7 @@
 name: Iron Foundry Studio installer
 on:
   push:
-    branches: ['eva/ifs-one-installer-1215']
+    branches: ['eva/ifs-resin-to-fdm-1215']
 permissions:
   contents: read
 concurrency:

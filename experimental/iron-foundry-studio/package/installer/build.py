@@ -30,6 +30,7 @@ def build(runtime, out):
     (payload / 'READ ME.txt').write_text(
         'Iron Foundry Studio | Windows x64\r\n'
         'Open Iron Foundry Studio from Start. No separate Workbench is needed.\r\n'
+        'Resin to FDM is available in the Tray with one selected piece. Review the FDM supports in Bambu Studio before printing.\r\n'
         'Keep original files and export important work separately.\r\n'
         'This unsigned app uses the Studio profile at %APPDATA%\\IronFoundryStudio-Standalone-v1.\r\n'
         'Removing Studio in Windows Settings > Apps leaves that profile intact.\r\n'

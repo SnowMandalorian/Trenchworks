@@ -87,7 +87,7 @@ def package(dist, runtime, out):
             write(result, BASE + "READ ME.txt", README.replace("\n", "\r\n").encode())
             write(result, APP + "main.cjs", SHELL.read_bytes())
             write(result, APP + "package.json", json.dumps({
-                "name": "iron-foundry-studio", "productName": NAME, "version": "0.1.0",
+                "name": "iron-foundry-studio", "productName": NAME, "version": "0.2.0",
                 "private": True, "main": "main.cjs",
             }).encode())
             write(result, APP + "manifest.json", json.dumps(manifest, sort_keys=True).encode())

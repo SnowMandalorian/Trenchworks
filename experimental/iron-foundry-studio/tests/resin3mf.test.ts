@@ -1,0 +1,45 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { strFromU8, unzipSync } from 'fflate';
+import { buildBambuA1Project } from '../resin3mf';
+import { overhangFixture } from './resinA1Fixture';
+
+test('A1 project includes only unsliced mesh and stock A1 settings with organic supports', async () => {
+  const body = overhangFixture(20, -8);
+  const before = body.slice();
+  const blob = buildBambuA1Project(body, '<Terrain "body" & shelf>');
+  assert.equal(blob.type, 'model/3mf');
+  const bytes = new Uint8Array(await blob.arrayBuffer());
+  assert.deepEqual(bytes, new Uint8Array(await buildBambuA1Project(body, '<Terrain "body" & shelf>').arrayBuffer()));
+  assert.deepEqual(body, before);
+  const entries = unzipSync(bytes);
+  assert.deepEqual(Object.keys(entries).sort(), [
+    '3D/3dmodel.model', 'Metadata/model_settings.config', 'Metadata/project_settings.config',
+    '[Content_Types].xml', '_rels/.rels'
+  ]);
+  const xml = strFromU8(entries['3D/3dmodel.model']);
+  assert.match(xml, /unit="millimeter"/);
+  assert.match(xml, /transform="1 0 0 0 1 0 0 0 1 108 136 0"/);
+  assert.match(xml, /x="4" y="-15" z="24"/);
+  assert.equal(xml.match(/<triangle /g)?.length, 28);
+  assert.match(strFromU8(entries['Metadata/model_settings.config']), /&lt;Terrain &quot;body&quot; &amp; shelf&gt;/);
+  const c = JSON.parse(strFromU8(entries['Metadata/project_settings.config']));
+  assert.equal(c.printer_settings_id, 'Bambu Lab A1 0.4 nozzle');
+  assert.equal(c.curr_bed_type, 'Textured PEI Plate');
+  assert.deepEqual(c.filament_settings_id, ['Generic PLA @BBL A1']);
+  assert.equal(c.enable_support, '1');
+  assert.equal(c.support_type, 'tree(auto)');
+  assert.equal(c.support_style, 'tree_organic');
+  assert.equal(c.support_on_build_plate_only, '1');
+});
+test('malformed, oversized and off-bed inputs are rejected, including byte slices', () => {
+  const original = overhangFixture();
+  assert.throws(() => buildBambuA1Project(original.subarray(1)), /binary STL|record count/);
+  assert.throws(() => buildBambuA1Project(overhangFixture(0,0,1)), /Z = 0/);
+  const tooLarge = overhangFixture();
+  new DataView(tooLarge.buffer).setFloat32(96, 257, true);
+  assert.throws(() => buildBambuA1Project(tooLarge), /exceeds the 256 mm/);
+  const notAFace = overhangFixture();
+  notAFace.copyWithin(96, 108, 120);
+  assert.throws(() => buildBambuA1Project(notAFace), /collapsed triangle/);
+});

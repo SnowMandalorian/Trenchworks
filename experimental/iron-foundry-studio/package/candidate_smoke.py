@@ -72,7 +72,7 @@ def inspect(data, scale=1):
           f'{volume6/6:.4f} mm³, sha256={sha256(data).hexdigest()}', flush=True)
 
 
-def native_save(pid, target, cancel=False):
+def native_save(pid, target, cancel=False, pattern='*join*.stl'):
     """Control only the file dialog owned by our own test process. No global keystrokes."""
     import ctypes as c
     from ctypes import wintypes as wt
@@ -129,7 +129,7 @@ def native_save(pid, target, cancel=False):
     folders = [Path.home() / name for name in ('Downloads', 'Documents', 'Desktop')]
     folders.append(target.parent)
     def joins():
-        return {f for folder in folders for f in folder.glob('*-join*.stl') if f.is_file()}
+        return {f for folder in folders for f in folder.glob(pattern) if f.is_file()}
     before = joins()
     if target.exists() or before or any(folder.joinpath(text.value).exists() for folder in folders if text.value):
         raise RuntimeError('Unexpected prior join on test desktop')
@@ -305,6 +305,8 @@ def run(exe):
                     if a.read_bytes() != box(10,10) or b.read_bytes() != box(8,7) or errors:
                         raise RuntimeError(f'Changed originals or renderer errors: {errors}')
                     print('PASS two sources restored; saved STL reimported and rechecked', flush=True)
+                from resin_smoke import check_resin
+                check_resin(page, root, (lambda target: native_save(proc.pid, target, pattern='*-FDM.3mf')) if win else None)
                 page.close()
                 if proc.wait(timeout=15) != 0:
                     raise RuntimeError('Studio did not exit cleanly')
