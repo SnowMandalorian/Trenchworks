@@ -13,7 +13,6 @@ jobs:
     runs-on: windows-2025
     timeout-minutes: 20
     env:
-      IFS_RUNNER_ENVIRONMENT: ${{ runner.environment }}
       PYTHONUTF8: '1'
     steps:
       - uses: actions/checkout@v4
@@ -50,6 +49,8 @@ jobs:
           python -u package/installer/build.py "$env:RUNNER_TEMP/runtime.zip" "$env:RUNNER_TEMP/ifs"
       - name: Install, validate shortcuts, exercise installed EXE, verify native save, reimport and uninstall
         working-directory: experimental/iron-foundry-studio
+        env:
+          IFS_RUNNER_ENVIRONMENT: ${{ runner.environment }}
         run: python -u package/installer/qualify.py "$env:RUNNER_TEMP/ifs"
       - name: Encrypt verified setup to owner transport certificate
         working-directory: experimental/iron-foundry-studio
