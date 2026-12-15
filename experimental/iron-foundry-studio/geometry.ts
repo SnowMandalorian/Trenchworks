@@ -2,7 +2,7 @@ import { checkRequest, type GeometryRequest } from './geometryContract'
 export { STUDIO_SOLID_FACES, type GeometryRequest, type GeometryPart } from './geometryContract'
 
 // One disposable worker per operation. Input buffers are cloned, never detached.
-export async function runGeometry(request: GeometryRequest, signal?: AbortSignal): Promise<ArrayBuffer> {
+export async function runGeometry(request: GeometryRequest, signal?: AbortSignal, report?:(details:Record<string,number>)=>void): Promise<ArrayBuffer> {
   checkRequest(request)
   signal?.throwIfAborted()
   return new Promise<ArrayBuffer>((resolve, reject) => {
@@ -26,6 +26,7 @@ export async function runGeometry(request: GeometryRequest, signal?: AbortSignal
     worker.onmessage = ({ data }) => {
       if (!(data?.bytes instanceof ArrayBuffer)) return fail(Error(data?.error || 'No geometry result.'))
       close()
+      if(data.details)report?.(data.details)
       resolve(data.bytes)
     }
     try {

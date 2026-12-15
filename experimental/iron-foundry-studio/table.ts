@@ -1,3 +1,4 @@
+import type {Fit} from './terrain'
 import * as THREE from 'three'
 import { createWorkbench } from './workbench'
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js'
@@ -6,6 +7,7 @@ import { addFinishControl, makeFinishPalette, type Finish } from './tableFinish'
 
 type XYZ = [number, number, number]
 export type TablePiece = {
+  group?:string
   id: string
   /** Immutable, non-indexed local triangles, XYZ in mm. Reuse between edits. */
   positions: Float32Array
@@ -66,8 +68,9 @@ function workPlane() {
 export function createTable(
   host: HTMLElement,
   onSelect: (id: string) => void,
-  onMove: (id: string, pos: XYZ) => void,
+  onMove: (id: string, pos: XYZ,fit?:Fit) => void,
   canMove: () => boolean = () => true,
+  suggest?:(id:string,pos?:XYZ)=>Fit|undefined,
 ) {
   const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true })
   renderer.shadowMap.enabled = true
@@ -325,6 +328,29 @@ export function createTable(
     onSelect(mesh.name)
   }
 
+  const seam=new THREE.Mesh(new THREE.BoxGeometry(1,1,1),new THREE.MeshBasicMaterial({
+    color:0x68ffe3,transparent:true,opacity:.8,depthWrite:false,depthTest:false
+  }))
+  seam.visible=false
+  seam.renderOrder=100
+  scene.add(seam)
+  const placements=new Map<string,TablePiece>()
+  function showFit(fit?:Fit){
+    seam.visible=!!fit
+    if(fit){
+      seam.position.fromArray(fit.center)
+      seam.scale.set(1.5,fit.width,1)
+      seam.rotation.z=fit.angle*Math.PI/180
+    }
+    draw()
+  }
+  let proposal:Fit|undefined
+  function follow(mesh:THREE.Mesh){
+    const p=placements.get(mesh.name)
+    if(!p?.group)return
+    for(const [id,q] of placements)if(id!==p.id&&q.group===p.group)
+      meshes.get(id)?.position.fromArray(q.position).add(mesh.position).sub(offset.fromArray(p.position))
+  }
   function move(e: PointerEvent) {
     if (!drag || drag.pointerId !== e.pointerId) return
     if (!drag.moved && Math.hypot(e.clientX - drag.x, e.clientY - drag.y) < 3) return
@@ -334,6 +360,11 @@ export function createTable(
     const p = drag.mesh.position
     p.copy(drag.origin).add(point).sub(drag.start)
     p.z = drag.origin.z
+    proposal=e.altKey?undefined:suggest?.(drag.mesh.name,p.toArray())
+    if(proposal)p.fromArray(proposal.pose.position)
+    drag.mesh.rotation.z=(proposal?.pose.rotation??placements.get(drag.mesh.name)!.rotation)*Math.PI/180
+    follow(drag.mesh)
+    showFit(proposal)
     renderer.shadowMap.needsUpdate = true
     draw()
   }
@@ -346,11 +377,17 @@ export function createTable(
     canvas.style.cursor = 'grab'
     if (canvas.hasPointerCapture(pointerId)) canvas.releasePointerCapture(pointerId)
     if (!moved) return
+    const fit=proposal
+    proposal=undefined
+    suggest?.(mesh.name)
+    showFit()
+    if(!commit)mesh.rotation.z=(placements.get(mesh.name)?.rotation??0)*Math.PI/180
     if (!commit) mesh.position.copy(origin)
-    else if (!preserveHeight) restAfterMove(mesh, origin)
+    else if (!fit&&!preserveHeight&&!placements.get(mesh.name)?.group) restAfterMove(mesh, origin)
+    follow(mesh)
     relight(bounds())
     draw()
-    if (commit && origin.distanceToSquared(mesh.position) > 1e-10) onMove(mesh.name, mesh.position.toArray())
+    if (commit && (fit||origin.distanceToSquared(mesh.position) > 1e-10)) onMove(mesh.name, mesh.position.toArray(),fit)
   }
   function up(e: PointerEvent) {
     if (e.pointerId !== drag?.pointerId) return
@@ -376,6 +413,8 @@ export function createTable(
     const ids = new Set(pieces.map(p => p.id))
     const used = new Set(pieces.map(p => p.positions))
     if (drag && (!ids.has(drag.mesh.name) || drag.mesh.name !== selected)) finish(false)
+    placements.clear()
+    for(const p of pieces)placements.set(p.id,p)
     brackets.removeFromParent()
     for (const [id, mesh] of meshes) if (!ids.has(id)) {
       mesh.removeFromParent()
@@ -442,6 +481,8 @@ export function createTable(
     buffers.clear()
     meshes.clear()
     sourceBounds.clear()
+    seam.material.dispose()
+    seam.geometry.dispose()
     bench.dispose()
     scene.clear()
     brackets.removeFromParent()
@@ -462,5 +503,5 @@ export function createTable(
     canvas.remove()
   }
 
-  return { render, fit, flipView, dispose, guide, dropPosition, cancelDrag: () => finish(false) }
+  return { render, fit, showFit, flipView, dispose, guide, dropPosition, cancelDrag: () => finish(false) }
 }

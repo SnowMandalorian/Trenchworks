@@ -13,7 +13,7 @@ export interface GeometryPart {
 }
 
 export interface GeometryRequest {
-  kind: 'cut' | 'join' | 'crop' | 'flatten' | 'repair' | 'export'
+  kind: 'cut' | 'join' | 'crop' | 'flatten' | 'mend' | 'repair' | 'export'
   parts: GeometryPart[]
   z?: number
   keep?: 'above' | 'below'
@@ -26,14 +26,14 @@ export function binaryCount(bytes: ArrayBuffer) {
 }
 
 export function checkRequest(job: GeometryRequest) {
-  if (!job || !['cut', 'crop', 'join', 'flatten', 'repair', 'export'].includes(job.kind))
+  if (!job || !['cut', 'crop', 'join', 'flatten', 'mend', 'repair', 'export'].includes(job.kind))
     throw Error('Unsupported geometry operation.')
   if (!Array.isArray(job.parts) || !job.parts.length || job.parts.length > 32)
     throw Error('Choose 1–32 source parts.')
   if (job.kind === 'join' && job.parts.length < 2) throw Error('Choose at least two solids to join.')
-  if (job.kind === 'repair' && job.parts.length !== 1)
+  if ((job.kind === 'repair'||job.kind==='mend') && job.parts.length !== 1)
     throw Error('Fix face winding requires one closed shell.')
-  if (job.kind !== 'join' && job.kind !== 'export' && job.kind !== 'repair') {
+  if (job.kind !== 'join' && job.kind !== 'export' && job.kind !== 'repair' && job.kind !== 'mend') {
     if (job.parts.length !== 1) throw Error('Select just one solid to trim.')
     if (!Number.isFinite(job.z)) throw Error('Set a finite cutting height Z in mm.')
     if (job.kind === 'crop' && (!Number.isFinite(job.maxZ) || job.maxZ! <= job.z!))

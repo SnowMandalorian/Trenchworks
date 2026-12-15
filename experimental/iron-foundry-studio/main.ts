@@ -1,3 +1,7 @@
+import {fitPanel} from './fitPanel'
+import {duplicate,members,rigid} from './assembly'
+import type {Fit} from './terrain'
+import './terrain.css'
 import {drawShelf} from './shelf';
 import './style.css';
 import './tray.css';
@@ -11,7 +15,7 @@ import {mountProjects} from './projectShelf';
 import {runGeometry,STUDIO_SOLID_FACES} from './geometry';
 
 type Piece=SavedScene['pieces'][number];
-type Kind='cut'|'join'|'crop'|'flatten'|'repair'|'export';
+type Kind='cut'|'join'|'crop'|'flatten'|'repair'|'mend'|'export';
 const by=<T extends HTMLElement=HTMLElement>(id:string)=>document.getElementById(id) as T;
 const field=(id:string)=>by<HTMLInputElement>(id);
 const btn=(id:string)=>by<HTMLButtonElement>(id);
@@ -41,10 +45,37 @@ function canChange(){
 }
 const selectedPiece=()=>scene.pieces.find(p=>p.id===selected);
 const currentAsset=()=>{const p=selectedPiece();return p&&assets.get(p.hash);};
-const table=(()=>{try{return createTable(by('table'),pick,(id,p)=>pose(id,{position:p}),canChange);}catch{by('table').textContent='3D view unavailable. Enable hardware acceleration or use a compatible graphics driver. Placement controls still work.';return {cancelDrag:()=>{},render:()=>{},dropPosition:()=>undefined,flipView:()=>{},fit:()=>{},guide:()=>{},dispose:()=>{}};}})();
+const table=(()=>{try{return createTable(by('table'),pick,(id,p,fit)=>fit?applyFit(fit):pose(id,{position:p}),()=>{if(align.current())align.cancel();return canChange()},(id,pos)=>align.drag(id,pos));}catch{by('table').textContent='3D view unavailable. Enable hardware acceleration or use a compatible graphics driver. Placement controls still work.';return {showFit:(_?:Fit)=>{},cancelDrag:()=>{},render:()=>{},dropPosition:()=>undefined,flipView:()=>{},fit:()=>{},guide:()=>{},dispose:()=>{}};}})();
+function applyFit(f:Fit){
+ if(!canChange())return
+ pose(f.pose.id,f.pose)
+ select('mate').value=f.target
+ select('other').value=f.target
+ status('Floors aligned. Both pieces are still separate. Undo to move back.')
+ render()
+}
+function view(f?:Fit){
+ table.render(scene.pieces.flatMap(p=>{
+   const data=assets.get(p.hash)
+   return data?[{...(f?.pose.id===p.id?f.pose:p),positions:data.preview,sourceBounds:data.bounds}]:[]
+ }),selected)
+ table.showFit(f)
+}
+const align=fitPanel({
+ pieces:()=>scene.pieces,selected:selectedPiece,available:canChange,
+ name:p=>(scene.pieces.indexOf(p)+1)+'. '+(p.label??assets.get(p.hash)?.name??'Piece'),
+ read:async hash=>(await storage?.getSourceBlob(hash))??undefined,
+ preview:f=>{view(f);if(f)table.fit()},apply:applyFit,
+ group:q=>{
+   const p=selectedPiece();if(!p)return
+   const group=q?crypto.randomUUID():undefined
+   setScene({...scene,pieces:scene.pieces.map(r=>members(p,r)||(q&&members(q,r))?{...r,group}:r)})
+   status(group?'Grouped for moving, turning and copying. Each original stays separate.':'Ungrouped. Each piece can move on its own.')
+ }
+})
 const pieceList=mountSceneList(by('pieces'),pick,(id,label)=>pose(id,{label}));
 function pick(id:string){if(!canChange()||id===selected)return; invalidate();selected=id; render();if(by("status").dataset.error==="true")status("Piece selected. Your originals are unchanged.");}
-function invalidate(){revision++;const had=Boolean(active||result);active?.abort();active=undefined;result=undefined;if(had)status('Preview cleared because the table changed. Your originals are unchanged.');}
+function invalidate(){align.reset();field('embed').checked=false;revision++;const had=Boolean(active||result);active?.abort();active=undefined;result=undefined;if(had)status('Preview cleared because the table changed. Your originals are unchanged.');}
 function queueSave(){
  const snapshot=structuredClone(scene),generation=++saveGeneration;
  pendingSaves++;
@@ -58,7 +89,11 @@ function setScene(next:SavedScene,makeHistory=true){
  queueSave();render();
 }
 function pose(id:string,change:Partial<Piece>){if(!canChange())return;const p=scene.pieces.find(p=>p.id===id);if(!p)return;const next={...p,...change};if(!next.position.every(Number.isFinite)||!Number.isFinite(next.rotation)||!Number.isFinite(next.scale)||next.scale<0.01||next.scale>100){invalidate();render();status('Use finite coordinates and a scale from 0.01× to 100×. The last valid placement was restored.',true);return;}
- setScene({...scene,pieces:scene.pieces.map(item=>item.id===id?next:item)});
+ if(p.group&&(change.mirror!==undefined||change.scale!==undefined)){render();status('Ungroup before resizing or mirroring one piece.');return;}
+ const pieces=rigid(scene.pieces,p,next)
+ if(pieces.some(q=>!q.position.every(Number.isFinite)||!Number.isFinite(q.rotation))){render();status('Choose smaller coordinates.');return}
+ setScene({...scene,pieces});
+ if(!change.label)status('Placement updated. Undo to move back.')
 }
 function shelf({bytes,...rest}:AssetData):ShelfAsset{return {...rest,byteLength:bytes.byteLength};}
 function placed(asset:Pick<AssetData,'hash'>,position:Piece['position']=[0,0,0]):Piece{
@@ -106,6 +141,9 @@ function modes(){
  const p=selectedPiece(),z=field('height').valueAsNumber;
  table.guide(p&&field('show-guide').checked&&!by('plane').hidden&&Number.isFinite(z)?(dense?p.position[2]+z*p.scale:z):null);
  by('side').hidden=kind!=='cut';by('top').hidden=kind!=='crop';by('other-label').hidden=kind!=='join';
+ by('consequence').hidden=!['join','mend'].includes(kind)
+ by('consequence').textContent=kind==='mend'?'Preview a copy. Remove duplicate and flat, zero-area faces, correct winding and move points at crossings by up to 0.15 mm in source size.':'Create one solid from two overlapping pieces. Group keeps them separate.'
+ by('seam-choice').hidden=kind!=='join'
  btn('preview').textContent=kind==='export'?'Check selected STL':'Preview edit';
 }
 function render(){
@@ -115,7 +153,10 @@ function render(){
  field('stl').disabled=!loaded||locked;
  by('table-guidance').dataset.locked=String(locked);
  by('table-guidance').textContent=locked?'Checking · Table locked · Drag empty space to orbit · Scroll to zoom':'Drop a piece onto a surface · Alt-drag to keep height · Drag empty space to orbit';
- by<HTMLFieldSetElement>('tools').disabled=!piece||locked||Boolean(importAbort);
+ by<HTMLFieldSetElement>('tools').disabled=!piece||locked||Boolean(importAbort)||!!piece.group;
+ btn('mirror').disabled=field('scale').disabled=!!piece?.group;
+ btn('remove').disabled=!!piece?.group;
+ align.render(locked||!loaded||applying)
  btn('undo').disabled=locked||!history.canUndo;btn('redo').disabled=locked||!history.canRedo;
  btn('preview').disabled=false;
  if(piece){xyz.forEach((v,i)=>field(v).value=String(piece.position[i]));field('angle').value=String(piece.rotation);field('scale').value=String(piece.scale);}
@@ -125,18 +166,20 @@ function render(){
  if(Array.from(select('other').options).some(o=>o.value===old))select('other').value=old;
  pieceList.render(scene.pieces,assets,selected,locked||!loaded);
  by('count').textContent=scene.pieces.length+' '+(scene.pieces.length===1?'piece':'pieces');
- table.render(scene.pieces.flatMap(p=>{const data=assets.get(p.hash);return data?[{...p,positions:data.preview,sourceBounds:data.bounds}]:[];}),selected);
+ view(align.current());
  by('cancel').hidden=!active||savingCopy;
  by('dense-copy').hidden=!denseCopy;
  by('dense-unavailable').hidden=!denseUnavailable;
  for(const id of ['dense-discard','dense-remove','dense-retry'])btn(id).disabled=locked||denseBusy;
  by('result').hidden=!result;by('result-image').hidden=!result;
  btn('apply').hidden=result?.kind==='export';
+ btn('oversize').hidden=!result||result.kind!=='join'||fitToA1(result.asset)||Math.abs(result.asset.bounds.min[2])>.001;
  if(result)thumbnail(result.asset,by<HTMLCanvasElement>('result-image'));
  modes();
 }
 function friendly(e:unknown){
  const m=e instanceof Error?e.message:String(e);const lower=m.toLowerCase();
+ if(/new seam|Crossing surfaces|local repair|Crossings remain|cavities|changed too much/i.test(m))return m;
  if(/missing or incomplete|missing original/i.test(m))return 'I couldn’t read the whole original STL. Keep your source file and try a verified backup.';
  if(/checksum/i.test(m))return 'The saved original didn’t match its checksum. The model on the Table is unchanged.';
  if(/limit|too (large|many)|memory|budget/.test(lower))return 'This edit exceeds the tested size limit. Try a smaller section or keep the mesh as a reference.';
@@ -226,7 +269,16 @@ async function preview(){
  const kind=select('kind').value as Kind;
  const p2=scene.pieces.find(p=>p.id===select('other').value);
  if(kind==='join'&&!p2){status('Place a second piece on the table, then choose it to join. Your model is unchanged.',true);return;}
- const src=kind==='join'?[piece,p2!]:[piece];const z=field('height').valueAsNumber,maxZ=field('max-z').valueAsNumber;
+ if(piece.group||(kind==='join'&&p2?.group)){status('Ungroup before editing a member. Nothing changed.');return}
+ align.cancel()
+ const src=kind==='join'?[piece,p2!]:[piece];
+ if(kind==='join'&&field('embed').checked){
+   const fit=align.contact(piece,p2!)
+   if(!fit){status('Snap the two openings flush first. The Table is unchanged.');return}
+   const [x,y,z]=piece.position,a=fit.angle*Math.PI/180
+   src[0]={...piece,position:[x-.2*Math.cos(a),y-.2*Math.sin(a),z]}
+ }
+ const z=field('height').valueAsNumber,maxZ=field('max-z').valueAsNumber;
  if((['cut','crop','flatten'].includes(kind)&&!Number.isFinite(z))||(kind==='crop'&&(!Number.isFinite(maxZ)||z>=maxZ))){status('Enter valid cut heights first. Your model is unchanged.',true);return;}
  const info=src.map(p=>assets.get(p.hash));
  if(info.some(a=>!a)||!storage){status('Original not found. Your Table is unchanged.',true);return;}
@@ -281,14 +333,16 @@ async function preview(){
    }
    const parts=await Promise.all(src.map(async p=>{const a=await storage!.getAsset(p.hash);if(!a)throw Error('Missing original');return {...p,bytes:a.bytes};}));
    if(active!==controller||revision!==stamp)return;
-   const bytes=await runGeometry({kind,parts,z,maxZ,keep:select('keep').value as 'above'|'below'},controller.signal);
+   let details:Record<string,number>={}
+   const bytes=await runGeometry({kind,parts,z,maxZ,keep:select('keep').value as 'above'|'below'},controller.signal,d=>details=d);
    if(active!==controller||revision!==stamp)return;
    const processed=await inspectAsset(new File([bytes],source+'-'+kind+'.stl'),undefined,controller.signal);
-   const edited={...processed,edit:{kind,parents:src.map(p=>p.hash),recipe:JSON.stringify({kind,frame:'world',z,keep:select('keep').value,maxZ,transforms:src.map(({hash,position,rotation,scale,mirror})=>({hash,position,rotation,scale,mirror}))})}};
+   const edited={...processed,edit:{kind,parents:src.map(p=>p.hash),recipe:JSON.stringify({kind,details,frame:kind==='mend'?'local':'world',z,keep:select('keep').value,maxZ,transforms:src.map(({hash,position,rotation,scale,mirror})=>({hash,position,rotation,scale,mirror}))})}};
    if(active!==controller||revision!==stamp)return;
    result={asset:edited,revision:stamp,sourceIds:src.map(p=>p.id),kind};
    const onBed=Math.abs(edited.bounds.min[2])<.001;
-   status('Preview ready. You haven’t changed the table.\n'+edited.triangles.toLocaleString()+' triangles · '+(onBed?'seated at Z = 0':'not seated at Z = 0')+'. Check scale and supports in your slicer.');
+   const changes=kind==='mend'?`Resolved ${details.crossings} crossing pairs · ${details.moved} points moved up to ${details.max.toFixed(5)} mm · ${details.reversed} faces reversed · ${details.duplicates} duplicates and ${details.degenerate} zero-area triangles removed. Closed, no remaining crossings. Download uses original size and coordinates. `:kind==='join'?`One closed solid · no crossings · ${details.restored} protected faces restored. ${fitToA1(edited)?'':'Outside A1 limits. Split or resize before printing. '}`:''
+   status('Preview ready. '+changes+'You haven’t changed the table.\n'+edited.triangles.toLocaleString()+' triangles · '+(onBed?'seated at Z = 0':'not seated at Z = 0')+'. Check scale and supports in your slicer.');
  }catch(e){
    if(active!==controller||revision!==stamp||controller.signal.aborted)return;
    console.warn('Edit refused',e);
@@ -307,7 +361,12 @@ async function apply(){
    await storage.putAsset(output.asset);
    if(!assets.has(output.asset.hash))assets.set(output.asset.hash,shelf(output.asset));
    if(result!==output||revision!==output.revision){status('Working copy saved to the Shelf. The table is unchanged.');return;}
-   const replacement=placed(output.asset);selected=replacement.id;
+   const replacement=placed(output.asset)
+   if(output.kind==='mend'){
+     const parent=scene.pieces.find(p=>p.id===output.sourceIds[0])!
+     Object.assign(replacement,{position:parent.position,rotation:parent.rotation,scale:parent.scale,mirror:parent.mirror})
+   }
+   selected=replacement.id;
    const pieces=scene.pieces.flatMap(p=>p.id===output.sourceIds[0]?[replacement]:output.sourceIds.includes(p.id)?[]:[p]);
    setScene({...scene,pieces});status('Replaced on Table. Undo brings back the previous placement. The originals are still on the Shelf.');
  }catch{status('Could not save this result. The table and originals are unchanged.',true);}
@@ -366,7 +425,7 @@ for(const [id,key] of [['angle','rotation'],['scale','scale']] as const)field(id
 btn('turn').onclick=()=>{const p=selectedPiece();if(p)pose(p.id,{rotation:(p.rotation+15)%360});};
 btn('mirror').onclick=()=>{const p=selectedPiece();if(p)pose(p.id,{mirror:!p.mirror});};
 btn('snap').onclick=()=>{const p=selectedPiece();if(p)pose(p.id,{position:[Math.round(p.position[0]/10)*10,Math.round(p.position[1]/10)*10,p.position[2]]});};
-btn('duplicate').onclick=()=>{if(!canChange())return;const p=selectedPiece();if(p){const q:Piece={...p,id:crypto.randomUUID(),position:[p.position[0]+12,p.position[1]+12,p.position[2]]};selected=q.id;setScene({...scene,pieces:[...scene.pieces,q]});}};
+btn('duplicate').onclick=()=>{if(!canChange())return;const p=selectedPiece();if(p){const copies=duplicate(scene.pieces,p);selected=copies[0].id;setScene({...scene,pieces:[...scene.pieces,...copies]});}};
 btn('remove').onclick=()=>{if(selected)setScene({...scene,pieces:scene.pieces.filter(p=>p.id!==selected)});};
 btn('undo').onclick=()=>{if(!canChange())return;const prev=history.undo();if(prev){setScene(prev,false);renderShelf();status('Undone.');}};
 btn('redo').onclick=()=>{if(!canChange())return;const next=history.redo();if(next){setScene(next,false);renderShelf();status('Redone.');}};
@@ -375,6 +434,12 @@ btn('flip-view').onclick=()=>table.flipView();
 select('kind').onchange=()=>{if(canChange()){invalidate();render();}};
 field('show-guide').onchange=()=>modes();
 for(const id of ['height','max-z','keep','other'])by(id).addEventListener(['height','max-z'].includes(id)?'input':'change',()=>{if(canChange()){invalidate();render();}});
+field('embed').onchange=()=>{const checked=field('embed').checked;invalidate();field('embed').checked=checked;render()}
+btn('oversize').onclick=()=>{
+ if(!result||result.kind!=='join'||result.revision!==revision||applying||btn('oversize').hidden)return
+ offerDownload(new Blob([result.asset.bytes],{type:'model/stl'}),'Oversized-'+result.asset.name)
+ status('Working copy only. This exceeds the A1 plate. Split or resize before printing.')
+}
 btn('preview').onclick=()=>void preview();btn('apply').onclick=()=>void apply();btn('export').onclick=download;
 btn('dismiss').onclick=()=>{if(!canChange())return;invalidate();render();status('Preview closed. Your models are unchanged.');};
 btn('cancel').onclick=()=>{
