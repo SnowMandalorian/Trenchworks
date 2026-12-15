@@ -25,6 +25,7 @@ export type SavedScene = {
     id: string
     hash: string
     label?: string
+    group?: string
     position: Vec3
     rotation: number
     scale: number
@@ -54,14 +55,14 @@ function snapshot(scene: SavedScene, known?: Set<IDBValidKey>): SavedScene {
     version: 1,
     pieces: Array.from(scene.pieces, p => {
       if (!p || typeof p.id !== 'string' || !p.id || ids.has(p.id) || !validHash(p.hash) ||
-          (p.label !== undefined && !safeName(p.label)) ||
+          (p.label !== undefined && !safeName(p.label)) || (p.group!==undefined&&!safeName(p.group)) ||
           !vector(p.position) || !Number.isFinite(p.rotation) || !Number.isFinite(p.scale) ||
           p.scale <= 0 || typeof p.mirror !== 'boolean') {
         throw new Error('Invalid placement or missing STL. The last saved project was not replaced.')
       }
       ids.add(p.id)
       return {
-        id: p.id, hash: p.hash, ...(p.label === undefined ? {} : {label: p.label}), position: [...p.position] as Vec3,
+        id: p.id, hash: p.hash, ...(p.group?{group:p.group}:{}), ...(p.label === undefined ? {} : {label: p.label}), position: [...p.position] as Vec3,
         rotation: p.rotation, scale: p.scale, mirror: p.mirror,
       }
     }),

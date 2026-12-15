@@ -1,0 +1,49 @@
+#fit-banner {
+  position: absolute;
+  left: 50%;
+  bottom: 14px;
+  transform: translateX(-50%);
+  width: max-content;
+  max-width: 92%;
+  pointer-events: none;
+  z-index: 2;
+  background: #142a27ee;
+  border: 1px solid #70c6b4;
+  color: #b0f5de;
+  border-radius: 8px;
+  padding: 7px 14px;
+  font-size: 13px;
+  box-shadow: 0 4px 16px #0006;
+}
+#fit-banner[data-alert='true'] {
+  background: #42261c;
+  color: #ffdfbb;
+  border-color: #e99565;
+}
+#fit-info,
+#consequence {
+  font-size: 12px;
+  line-height: 1.5;
+  margin: 7px 0;
+  white-space: pre-line;
+}
+#align .check {
+  display: flex;
+}
+#align button {
+  font-size: 12px;
+  padding: 6px 7px;
+}
+#align {
+  border-color: #69604e;
+}
+#align [aria-pressed='true'] {
+  border-color: #70c6b4;
+}
+#status {
+  overflow-wrap: anywhere;
+}
+
+#fit-info[data-contact='touching'] { color:#a3dfc2 }
+#fit-info[data-contact='near'] { color:#efcf90 }
+#fit-info[data-contact='overlapping'] { color:#ffae91 }

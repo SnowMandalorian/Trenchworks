@@ -1,4 +1,6 @@
 import type { Manifold, ManifoldToplevel } from 'manifold-3d'
+import { clean } from './localRepair'
+import { crossings } from './intersections'
 import { Matrix4 } from 'three'
 import { bounds, type Mesh } from '../../src/foundry/mesh'
 import { transform } from '../../src/foundry/operations'
@@ -13,7 +15,7 @@ function requireVolume(actual: number, expected: number) {
     throw Error('Geometry failed a volume check. Check scale, position and intersecting surfaces.')
 }
 
-function place(source: Mesh, part: GeometryPart) {
+export function place(source: Mesh, part: GeometryPart) {
   const { position: [x, y, z], rotation, scale: s, mirror } = part
   const a = (rotation % 360) * Math.PI / 180
   if (!a && s === 1 && !mirror && !x && !y && !z) return source
@@ -40,11 +42,17 @@ function verifySolid(shape: Manifold) {
   return shape
 }
 
-function load(b: Builder, mesh: Mesh) {
-  const check = audit(mesh)
-  const input = new b.api.Mesh({ numProp: 3, vertProperties: mesh.positions, triVerts: mesh.indices })
+function embedded(mesh:Mesh){
+  if(crossings(mesh,1).length)throw Error('Crossing surfaces. Try Repair a copy on each original before Join, or Group to keep separate pieces.')
+}
+export function load(b: Builder, mesh: Mesh, fusion=false) {
+  if(fusion)embedded(mesh)
+  const check = audit(mesh,fusion)
+  const input = new b.api.Mesh({ numProp: 3, vertProperties: mesh.positions, triVerts: mesh.indices, ...(fusion?{faceID:Uint32Array.from({length:mesh.indices.length/3},(_,i)=>i)}:{}) })
   const shape = verifySolid(b.keep(new b.api.Manifold(input)))
-  check.compare(extract(shape, b))
+  const received=extract(shape,b)
+  if(fusion)audit(received,true).restore([mesh])
+  check.compare(received)
   requireVolume(shape.volume(), check.volume)
   return shape
 }
@@ -132,10 +140,12 @@ function verifyCaps(mesh: Mesh, caps: Cap[]) {
 }
 
 // Worker entry also accepts an injected kernel for the same tests under Node.
-export async function executeGeometry(api: ManifoldToplevel, job: GeometryRequest): Promise<ArrayBuffer> {
+export async function executeGeometry(api: ManifoldToplevel, job: GeometryRequest, report:(details:object)=>void=()=>{}): Promise<ArrayBuffer> {
   checkRequest(job)
   const b = new Builder(api)
   try {
+    const sources:Mesh[]=[]
+    const fusion=job.parts.length>1
     const inputs: Manifold[] = [], caps: Cap[] = []
     let original: Mesh | undefined
     let total = 0
@@ -143,19 +153,70 @@ export async function executeGeometry(api: ManifoldToplevel, job: GeometryReques
       const source = await readSource(part.bytes)
       if ((total += source.indices.length / 3) > STUDIO_SOLID_FACES)
         throw Error('Combined Studio solid job exceeds 1,100,000 facets.')
+      if(job.kind==='mend'){
+        const {mesh,report:details}=clean(source)
+        const fixed=mesh // Keep source coordinates. Table retains the pose separately.
+        const bytes=encodeMesh(fixed)
+        const actual=await readSource(bytes)
+        embedded(actual)
+        audit(actual).compare(fixed)
+        report(details)
+        return bytes
+      }
       const placed = place(job.kind === 'repair' ? orientClosedShell(source) : source, part)
+      if(job.kind==='export'&&!fusion){
+        // Reopened joins may enclose cavities. No Boolean or retriangulation
+        // is necessary to serialize a rigid placement.
+        const bytes=encodeMesh(placed)
+        new Uint8Array(bytes,0,80).fill(0)
+        new Uint8Array(bytes).set(new TextEncoder().encode('Iron Foundry Studio | working copy only | mm Z-up | not print-qualified'))
+        const actual=await readSource(bytes)
+        embedded(actual)
+        audit(actual,true).compare(placed)
+        return bytes
+      }
       if (job.parts.length === 1) original = placed
-      inputs.push(load(b, placed))
+      sources.push(placed)
+
     }
+    // Floating-point CSG need not emit the same seam for A+B and B+A.
+    // Canonical spatial order makes the result independent of selection.
+    if(fusion){
+      const boxes=new Map(sources.map(m=>[m,bounds(m)]))
+      sources.sort((a,b)=>{
+        const A=boxes.get(a)!,B=boxes.get(b)!
+        for(const key of ['low','high'] as const)for(let i=0;i<3;i++){
+          const diff=A[key][i]-B[key][i]
+          if(diff)return diff
+        }
+        for(const key of ['positions','indices'] as const){
+          const x=a[key],y=b[key]
+          if(x.length!==y.length)return x.length-y.length
+          for(let i=0;i<x.length;i++)if(x[i]!==y[i])return x[i]-y[i]
+        }
+        return 0
+      })
+    }
+    // Manifold also assigns run IDs in construction order. Fix both orders
+    // before comparing serialized bytes, including restored triangles.
+    for(const mesh of sources)inputs.push(load(b,mesh,fusion))
     const shape = inputs.length > 1 ? join(b, inputs) :
       (job.kind === 'export' || job.kind === 'repair') ? inputs[0] : trim(b, inputs[0], job, caps)
-    const output = extract(shape, b), bytes = encodeMesh(output)
+    const output = extract(shape, b)
+    if(fusion){
+      const restored=audit(output,true).restore(sources)
+      report({restored})
+    }
+    const bytes = encodeMesh(output)
     const head = new Uint8Array(bytes, 0, 80)
     head.fill(0)
     head.set(new TextEncoder().encode('Iron Foundry Studio | working copy only | mm Z-up | not print-qualified'))
     // Re-index actual serialized coordinates; check the output, not the viewport.
     const readback = await readSource(bytes)
-    const check = audit(readback)
+    if(fusion&&crossings(readback,1).length)
+      throw Error('The new seam crosses itself. Try a different overlap or Group the pieces.')
+    const check = audit(readback,fusion)
+    if(fusion&&check.restore(sources))throw Error('Lost detail outside the seam.')
     check.compare(output)
     requireVolume(check.volume, shape.volume())
     verifyCaps(readback, caps)

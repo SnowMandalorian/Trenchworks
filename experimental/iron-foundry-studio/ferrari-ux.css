@@ -1,0 +1,8 @@
+.ferrari-ux-seat {
+  padding-top:8px; margin-top:9px; border-top:1px solid var(--line);
+  overflow-wrap:anywhere; color:var(--muted); font-size:13px;
+  font-variant-numeric:tabular-nums;
+}
+.ferrari-ux-seat strong { color:var(--ink); font-weight:600 }
+.ferrari-ux-seat .warn, .ferrari-ux-seat [role=status] > div:last-child { color:var(--gold) }
+.ferrari-ux-seat button { margin-top:6px; border-color:#99754a; color:var(--gold) }

@@ -19,6 +19,7 @@
     "meshoptimizer": "0.22.0",
     "react": "^19.1.0",
     "react-dom": "^19.1.0",
+    "robust-predicates": "3.0.2",
     "three": "~0.179.0"
   },
   "devDependencies": {

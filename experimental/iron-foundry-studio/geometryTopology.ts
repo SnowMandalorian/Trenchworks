@@ -1,4 +1,4 @@
-import { decode, inspect, type Mesh } from '../../src/foundry/mesh'
+import { bounds, decode, inspect, type Mesh } from '../../src/foundry/mesh'
 import { binaryCount, STUDIO_SOLID_FACES } from './geometryContract'
 
 // Exact Float32 positions, including signed-zero equivalence. Adapted from the
@@ -89,7 +89,7 @@ function pairEdges(ix: Uint32Array, vertexCount: number, permitFlipped = false) 
   return { table, slot, twin }
 }
 
-function topology(ix: Uint32Array, vertexCount: number) {
+function topology(ix: Uint32Array, vertexCount: number, nested?: Mesh) {
   const { table, slot, twin } = pairEdges(ix, vertexCount)
   const seen = new Uint8Array(ix.length), vertices = new Uint8Array(vertexCount)
   for (let h = 0; h < ix.length; h++) {
@@ -115,7 +115,22 @@ function topology(ix: Uint32Array, vertexCount: number) {
       }
     }
   }
-  if (count !== faces) throw Error('Expected one connected shell. Separate loose pieces before editing.')
+  if (count !== faces) {
+    if(!nested)throw Error('Expected one connected shell. Separate loose pieces before editing.')
+    const shells=[pending.slice(0,count)]
+    for(let i=0;i<faces;i++)if(!seen[i]){
+      if(shells.length>=32)throw Error('Too many shells to verify containment.')
+      let end=1
+      pending[0]=i
+      seen[i]=1
+      for(let k=0;k<end;k++)for(let j=0;j<3;j++){
+        const t=Math.floor(twin[3*pending[k]+j]/3)
+        if(!seen[t]){seen[t]=1;pending[end++]=t}
+      }
+      shells.push(pending.slice(0,end))
+    }
+    checkCavities(nested,shells)
+  }
   return (a: number, b: number) => {
     const h = table[slot(a, b)] - 1
     return h < 0 ? -1 : ix[h] === a ? h : twin[h]
@@ -149,7 +164,7 @@ export function signedVolume(mesh: Mesh) {
 // Explicit winding operation only. Propagate orientation over paired edges;
 // closed, orientable, connected input is mandatory. Never move a vertex,
 // drop a face, fill a hole, merge islands, or mutate the supplied mesh.
-export function orientClosedShell(source: Mesh): Mesh {
+export function orientClosedShell(source: Mesh, acceptConsistent=false): Mesh {
   const ix = source.indices.slice(), faces = ix.length / 3
   const { twin } = pairEdges(ix, source.positions.length / 3, true)
   const flipped = new Int8Array(faces).fill(-1), queue = new Uint32Array(faces)
@@ -178,16 +193,46 @@ export function orientClosedShell(source: Mesh): Mesh {
   const result = { positions: source.positions.slice(), indices: ix, groups: [] }
   if (volumeSixths(result) < 0) {
     for (let i = 0; i < faces; i++) reverse(i)
-  } else if (flipped.indexOf(1) < 0) {
+  } else if (!acceptConsistent && flipped.indexOf(1) < 0) {
     throw Error('Face winding is already consistent and outward. No repair needed.')
   }
   return result
 }
 
-export function audit(mesh: Mesh) {
+// Only after the full crossing check. A disjoint connected shell lies
+// entirely on one side, so one witness per shell suffices. Sum oriented
+// solid angles and reject any ambiguous winding or nested island.
+function checkCavities(m:Mesh,shells:Uint32Array[]){
+  const {positions:p,indices:f}=m
+  const integral=(shell:Uint32Array,at:number,volume=false)=>{
+    let sum=0
+    for(const face of shell){
+      const a=3*f[3*face],b=3*f[3*face+1],c=3*f[3*face+2]
+      const x=p[a]-p[at],y=p[a+1]-p[at+1],z=p[a+2]-p[at+2]
+      const u=p[b]-p[at],v=p[b+1]-p[at+1],w=p[b+2]-p[at+2]
+      const h=p[c]-p[at],i=p[c+1]-p[at+1],j=p[c+2]-p[at+2]
+      const det=x*(v*j-w*i)+y*(w*h-u*j)+z*(u*i-v*h)
+      if(volume){sum+=det;continue}
+      const A=Math.hypot(x,y,z),B=Math.hypot(u,v,w),C=Math.hypot(h,i,j)
+      sum+=Math.atan2(det,A*B*C+(x*u+y*v+z*w)*C+(x*h+y*i+z*j)*B+(u*h+v*i+w*j)*A)
+    }
+    return volume?sum/6:sum/(2*Math.PI)
+  }
+  const sample=(s:Uint32Array)=>3*f[s[0]*3]
+  const positive=shells.filter(s=>integral(s,sample(s),true)>0)
+  if(positive.length!==1)throw Error('Separate loose pieces before editing. Expected one outer solid.')
+  const outer=positive[0]
+  for(const s of shells)if(s!==outer){
+    if(!(integral(s,sample(s),true)<0))throw Error('Uncertain cavity orientation.')
+    for(const t of shells)if(s!==t && !(Math.abs(integral(t,sample(s))-(t===outer?1:0))<1e-6))
+      throw Error('Could not prove the inner surfaces are enclosed cavities.')
+  }
+}
+
+export function audit(mesh: Mesh, allowCavities=false) {
   const { positions: p, indices: ix } = mesh
   const volume = signedVolume(mesh)
-  const edge = topology(ix, p.length / 3)
+  const edge = topology(ix, p.length / 3, allowCavities ? mesh : undefined)
   // Same limited crossing test as Foundry. No exhaustive self-intersection claim.
   if (ix.length <= 600 * 3 && inspect(mesh).report.crossing?.length)
     throw Error('Intersecting source or output triangles.')
@@ -234,5 +279,39 @@ export function audit(mesh: Mesh) {
     }
     return count
   }
-  return { volume, compare, retained }
+  // The only allowed change beyond the operands' overlap is an
+  // internal diagonal swap. Restore the exact source patch, then the
+  // caller revalidates topology, embeddedness, volume and serialization.
+  function restore(inputs:Mesh[]){
+    const boxes=inputs.map(bounds)
+    const matched=new Uint8Array(ix.length/3)
+    const missing:number[][]=[]
+    for(const [k,src] of inputs.entries()){
+      const q=src.positions,t=src.indices
+      const ids=new Int32Array(q.length/3).fill(-1)
+      function id(i:number){
+        if(ids[i]<0)ids[i]=points.id(q[3*i],q[3*i+1],q[3*i+2],false)
+        return ids[i]
+      }
+      for(let i=0;i<t.length;i+=3){
+        const isolated=boxes.every(({low,high},l)=>k===l||low.some((v,d)=>{
+          const x=q[3*t[i]+d],y=q[3*t[i+1]+d],z=q[3*t[i+2]+d]
+          return Math.max(x,y,z)<v || Math.min(x,y,z)>high[d]
+        }))
+        if(!isolated)continue
+        const a=id(t[i]),b=id(t[i+1]),c=id(t[i+2]),h=edge(a,b)
+        if(h>=0&&ix[next(next(h))]===c)matched[Math.floor(h/3)]=1
+        else missing.push([a,b,c])
+        if(missing.length>2048)throw Error('Too many rewritten source faces.')
+      }
+    }
+    if(!missing.length)return 0
+    const vertices=new Set(missing.flat()),extra:number[]=[]
+    for(let i=0;i<ix.length;i+=3)
+      if(!matched[i/3]&&vertices.has(ix[i])&&vertices.has(ix[i+1])&&vertices.has(ix[i+2]))extra.push(i)
+    if(extra.length!==missing.length)throw Error('Kernel changed detail outside the seam.')
+    extra.forEach((h,i)=>ix.set(missing[i],h))
+    return missing.length
+  }
+  return { volume, compare, retained, restore }
 }

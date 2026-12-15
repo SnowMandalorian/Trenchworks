@@ -1,0 +1,25 @@
+/* Wrapped camera controls and placement hints must never shrink behind the
+   WebGL canvas. Let the viewport yield space to the second row of scene cards. */
+.workbar, .tablefoot { flex: none; }
+.workbar > div:last-child {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  margin-inline-start: auto;
+}
+@media (min-width: 851px) and (max-width: 1199px) {
+  /* A narrow three-column window still fits the Table tools in two rows. */
+  main { grid-template-columns: clamp(202px, 21vw, 235px) minmax(300px, 1fr) 270px; }
+  .workbar, .tablefoot { padding-inline: 10px; column-gap: 4px; }
+  .workbar .heading { gap: 5px; }
+  .workbar select { padding-inline: 4px; }
+  #pieces[role=group] {
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 170px), 1fr));
+  }
+}
+@media (min-width: 851px) and (max-height: 860px) {
+  .tray { padding: 12px; }
+  .tray fieldset { margin: 0 0 8px; padding: 8px; }
+  #pose .acts button { padding: 5px 7px; font-size: 13px; }
+  .work:has(.scene-bar:not([hidden])) #table { min-height: 300px; }
+}

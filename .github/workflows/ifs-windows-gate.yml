@@ -1,0 +1,53 @@
+name: Studio packaged Windows verification
+on:
+  push:
+    branches: ['eva/ifs-consolidated-1215']
+permissions:
+  contents: read
+concurrency:
+  group: ifs-isolated-windows-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  packaged-smoke:
+    if: github.repository == 'SnowMandalorian/Trenchworks'
+    runs-on: windows-2025
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 10
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install locked build dependencies and test driver
+        run: |
+          pnpm install --frozen-lockfile
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          python -m pip install playwright==1.62.0
+      - name: Check and build Studio
+        run: |
+          pnpm exec tsc -p experimental/iron-foundry-studio/tsconfig.json
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          pnpm exec vite build --config experimental/iron-foundry-studio/vite.studio.config.ts
+      - name: Verify pinned runtime and package the x64 executable
+        working-directory: experimental/iron-foundry-studio
+        run: |
+          python -m unittest discover -s package
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          curl.exe --retry 2 -fLsS https://github.com/electron/electron/releases/download/v45.7.0/electron-v45.7.0-win32-x64.zip -o "$env:RUNNER_TEMP/runtime.zip"
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          python package/portable.py --runtime "$env:RUNNER_TEMP/runtime.zip" --dist dist --out "$env:RUNNER_TEMP/candidate.zip"
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          python -m zipfile -e "$env:RUNNER_TEMP/candidate.zip" "$env:RUNNER_TEMP/extracted"
+      - name: Launch package, Join synthetic pieces, native Save As, independently inspect and reopen
+        working-directory: experimental/iron-foundry-studio
+        env:
+          IFS_RUNNER_ENVIRONMENT: ${{ runner.environment }}
+          PYTHONUTF8: '1'
+        run: python -u package/candidate_smoke.py "$env:RUNNER_TEMP/extracted/Iron Foundry Studio/Iron Foundry Studio.exe"
