@@ -189,7 +189,11 @@ def run(exe):
                     if proc.poll() is not None:
                         raise RuntimeError(f'Studio exited during startup ({proc.returncode})')
                     if portfile.is_file():
-                        lines = portfile.read_text().splitlines()
+                        try:
+                            lines = portfile.read_text().splitlines()
+                        except (PermissionError, FileNotFoundError):
+                            # Chromium holds this file exclusively while writing on Windows.
+                            return None
                         if len(lines) == 2:
                             return int(lines[0])
                 # No overrides of Chromium download behavior on the Windows leg.
