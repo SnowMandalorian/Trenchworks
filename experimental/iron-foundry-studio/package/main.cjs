@@ -83,7 +83,7 @@ else {
   })
   app.on('window-all-closed', () => app.quit())
   app.whenReady().then(open).catch(error => {
-    dialog.showErrorBox(name, 'Extract the whole ZIP to a new folder before opening the app.\n' + error.message)
+    dialog.showErrorBox(name, 'Studio could not start. Check the application files or reinstall Studio.\n' + error.message)
     app.quit()
   })
 }

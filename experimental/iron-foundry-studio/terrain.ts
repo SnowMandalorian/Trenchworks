@@ -254,7 +254,15 @@ function frame(p: Piece, a: Port) {
   }
 }
 
+export type PlacementPreview = Fit | {
+  pose: Piece
+  target: string
+  center: V
+  slide: {note: string; point: boolean; face: boolean}
+}
+
 export type Fit = {
+  slide?: never
   pose: Piece
   score: number
   target: string

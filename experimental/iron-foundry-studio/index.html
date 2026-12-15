@@ -27,8 +27,10 @@
 <fieldset id="align" disabled><legend>Fit separate pieces</legend>
 <label class="check"><input id="assist" type="checkbox" checked> Snap trench floors as I drag</label>
 <label>Match with<select id="mate"></select></label>
-<div class="acts"><button id="match">Find a fit</button><button id="snap-to-touch" hidden>Snap to touch</button><button id="cycle" hidden>Next fit</button><button id="accept" class="gold" hidden>Snap</button><button id="hide-fit" hidden>Cancel</button></div>
+<div class="acts"><button id="match">Find a fit</button><button id="snap-to-touch" hidden>Preview touch</button><button id="cycle" hidden>Next fit</button><button id="accept" class="gold" hidden>Snap</button><button id="hide-fit" hidden>Cancel</button></div>
 <p id="fit-info" aria-live="polite"></p>
+<div class="slide-row"><select id="slide-direction" aria-label="Direction to move the selected piece"><option value="-X">−X</option><option value="+X">+X</option><option value="-Y">−Y</option><option value="+Y">+Y</option><option value="-Z">Down</option><option value="+Z">Up</option></select><button id="slide">Preview slide</button></div>
+<p class="slide-hint">Line up the edges, then slide one way until they touch. Keeps your offset and turn.</p>
 <div class="acts"><button id="check-fit">Check contact</button><button id="group">Group</button><button id="ungroup">Ungroup</button></div>
 </fieldset>
 <fieldset id="tools" disabled><legend>Edit full-resolution original</legend><label>Action<select id="kind"><option value="cut">Cut here</option><option value="crop">Keep between two planes</option><option value="flatten">Make the bottom flat</option><option value="join">Join two pieces</option><option value="mend">Repair a copy</option><option value="repair">Fix face winding</option><option value="export">Prepare selected STL</option></select></label>

@@ -3,7 +3,7 @@ import {hasResizedSource} from './precision'
 import {mountSeating} from "./ferrari-ux";
 import {fitPanel} from './fitPanel'
 import {duplicate,members,rigid} from './assembly'
-import type {Fit} from './terrain'
+import type {PlacementPreview} from './terrain'
 import './terrain.css'
 import {drawShelf} from './shelf';
 import './style.css';
@@ -62,16 +62,16 @@ const resizePanel=bindResize((id,change)=>pose(id,change),canChange,()=>{
  if(align.current())align.cancel();
  if(result||repairPair.length){invalidate();by('result').hidden=true;by('result-image').hidden=true;btn('cancel').hidden=true;}
 });
-const table=(()=>{try{return createTable(by('table'),pick,(id,p,fit)=>fit?applyFit(fit):pose(id,{position:p}),()=>{if(align.current())align.cancel();return canChange()},(id,pos)=>align.drag(id,pos),()=>loaded&&!active&&!applying&&!align.current());}catch{by('table').textContent='3D view unavailable. Enable hardware acceleration or use a compatible graphics driver. Placement controls still work.';return {showFit:(_?:Fit)=>{},cancelDrag:()=>{},render:()=>{},dropPosition:()=>undefined,flipView:()=>{},fit:()=>{},guide:()=>{},dispose:()=>{}};}})();
-function applyFit(f:Fit){
+const table=(()=>{try{return createTable(by('table'),pick,(id,p,fit)=>fit?applyFit(fit):pose(id,{position:p}),()=>{if(align.current())align.cancel();return canChange()},(id,pos)=>align.drag(id,pos),()=>loaded&&!active&&!applying&&!align.current());}catch{by('table').textContent='3D view unavailable. Enable hardware acceleration or use a compatible graphics driver. Placement controls still work.';return {showFit:(_?:PlacementPreview)=>{},cancelDrag:()=>{},render:()=>{},dropPosition:()=>undefined,flipView:()=>{},fit:()=>{},guide:()=>{},dispose:()=>{}};}})();
+function applyFit(f:PlacementPreview){
  if(!canChange())return
  pose(f.pose.id,f.pose)
  select('mate').value=f.target
  select('other').value=f.target
- status('Floors aligned. Both pieces are still separate. Undo to move back.')
+ status((f.slide ? f.slide.note : 'Floors aligned')+'. Both pieces are still separate. Undo to move back.')
  render()
 }
-function view(f?:Fit){
+function view(f?:PlacementPreview){
  table.render(scene.pieces.flatMap(p=>{
    const data=assets.get(p.hash)
    return data?[{...(f?.pose.id===p.id?f.pose:p),positions:data.preview,sourceBounds:data.bounds}]:[]
@@ -83,11 +83,6 @@ const align=fitPanel({
  name:p=>(scene.pieces.indexOf(p)+1)+'. '+(p.label??assets.get(p.hash)?.name??'Piece'),
  read:async hash=>(await storage?.getSourceBlob(hash))??undefined,
  preview:f=>{view(f);if(f)table.fit()},apply:applyFit,
- slide:(id,position)=>{
-   if(id!==selected||!canChange())return;
-   pose(id,{position});
-   status('Snapped to touch. Both pieces are still separate. Undo to move back.');
- },
  group:q=>{
    const p=selectedPiece();if(!p)return
    const group=q?crypto.randomUUID():undefined

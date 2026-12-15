@@ -7,11 +7,47 @@ Isolated Studio change for [#65](https://github.com/SnowMandalorian/Trenchworks/
 1. Import the original STLs. Place each on the Table. Pick the one to move. Wait for “Reading the original edges” to finish.
 2. Drag near an opening. A turquoise line and a release hint show the proposed seam. Release to snap. Hold Alt for free placement at the current height, or disable drag assistance. Escape cancels. The 10 mm grid and number fields still work.
 3. To pick a different route, choose the neighbor in **Match with**, then **Find a fit**. Use **Next fit** to cycle the proposed openings and turns. Review the floor, any difference in base heights, widths and remaining gap. **Snap** accepts the preview. **Check contact** examines the selected pair at the current saved placement. A warning means the engine could not establish clearance or found a conflict.
-4. **Group** links the chosen pieces and their groups. Drag, nudge, turn about a selected member or duplicate together. **Ungroup** restores individual controls. Project saves and Undo retain the links. No source is rewritten or fused.
-5. For fusion, ungroup. If source surfaces cross, select each source, choose **Repair a copy**, **Preview edit**, inspect the report, then **Replace on Table**. Downloaded repair copies use original size and coordinates. A replacement keeps its Table pose. Originals stay on the Shelf. Undo restores the former placements.
-6. Select **Join two pieces** and choose the other piece. A flush seam alone has no overlap volume. For fitted openings you can explicitly choose a 0.20 mm overlap on the new copy. Otherwise set the desired overlap manually. Check the preview before replacing or downloading. An oversized working copy needs splitting or resizing before printing. Shrinking a terrain set changes its scale and hardware fit.
+4. For a straight wall choose **Preview touch**. If the app offers **Find a fit**, try it first. For other seams, line up the parts using the arrows or exact positions. Select the direction **the moving piece should travel**. For example, choose **Down** to rest a wall on a floor. **Preview slide** keeps your turn and both other coordinates. Inspect the turquoise contact marker and the proposed change. **First contact only** may mean a rock stops the move before the edges meet. Cancel, adjust sideways or turn, and retry. A slide never promises matching floor heights.
+5. **Group** links the chosen pieces and their groups. Drag, nudge, turn about a selected member or duplicate together. **Ungroup** restores individual controls. Project saves and Undo retain the links. No source is rewritten or fused.
+6. For fusion, ungroup. If source surfaces cross, select each source, choose **Repair a copy**, **Preview edit**, inspect the report, then **Replace on Table**. Downloaded repair copies use original size and coordinates. A replacement keeps its Table pose. Originals stay on the Shelf. Undo restores the former placements.
+7. Select **Join two pieces** and choose the other piece. A flush seam alone has no overlap volume. For fitted openings you can explicitly choose a 0.20 mm overlap on the new copy. Otherwise set the desired overlap manually. Check the preview before replacing or downloading. An oversized working copy needs splitting or resizing before printing. Shrinking a terrain set changes its scale and hardware fit.
 
-## Investigation and acceptance record
+## Workshop assembly decision and field results
+
+The starting revision was Workshop 46a29ad including #68–70. The original port matcher models trench openings. Its separate wall path looks for exact exterior planes, keeps 24 large triangles on each plane and needs a single overlapping triangle pair above a size threshold. This missed broad contacts divided into small facets. Above 300,000 triangles the wall descriptor was absent. The topology check also excluded some otherwise useful surfaces. The same refusal appeared for unrelated causes.
+
+Keep the fast proofs and the existing trench choices. When there are no ports and one plausible axis within 3 mm, **Find a fit** can now measure contact across the whole source. Automation requires positive face contact. A deliberate axis slide works even with a recessed edge or imperfect topology. This gives the user control over direction, turn and offset without having to select a tiny triangle from a display proxy. It cannot infer the artist's intended connection from physical contact alone.
+
+The worker verifies source digests and transforms original vertices in double precision. A BVH limits the triangle pairs considered. Over each common projection the relative depth is affine. Test enclosed vertices, edge intersections and collapsed projections using adaptive 2D orientation signs. Take the first contact from outside, stop 0.00000001 mm short on a sloping witness and recheck the proposed pose within 0.0000001 mm. A negative travel distance can mean the wrong direction or an existing overlap. It does not establish volume. **Check contact** tries directional separation before the existing crossing and volume checks. This avoids false crossings caused by rounding world coordinates back to Float32 after a reload.
+
+The checked slide considers the whole path. Strictly separated neighbors can be excluded cheaply. Remaining neighbors need directional ordering or a transverse separating plane that holds throughout the slide. Recheck actual side contact when sliding along a support. Ambiguous paths are refused. Existing automatic trench placements check the destination and can rotate or jump between openings. Free dragging, numeric edits and grid movements remain manual. A pair check says nothing about unrelated pairs on the table.
+
+Worker limits are 60 seconds, 1.1 million binary facets per original, 3 million total loaded facets per slide, 24 possible neighbors and 8 million triangle pairs per traversal. ASCII decoding has separate limits. Cancellation terminates the worker and invalidates the pending response. Only acceptance uses the existing pose history. No schema change or new runtime dependency.
+
+### Private Windows qualification
+
+The file list and three holdouts were fixed before tuning. Use private copies only. The Windows x64 package ran with a test-only profile redirect in its extracted shell. Rendering, storage, workers and controls came from the built application. No runtime or customer data ships in this change. Values below are digital observations. Areas use an independent planar union/intersection of the original support triangles. FCL distance probes on each side of the proposed contact checked approach along the selected axis.
+
+| Case | Workshop baseline | Result |
+| --- | --- | --- |
+| Lookout and Dugout | Four choices | Same 3 mm floors, preserved undo and reopen |
+| Two wood floor sizes | No route | Automatic 1 mm slide, 187.45 mm² common patch |
+| Decorated corridor and metal floor | No route | 16 mm² end contact. Downward seating also checked at 84 mm² |
+| Repeated corridor and patterned stone corner/cross | Immediate move | Preview and cancellation before commit, 500 and 74.90 mm² respectively |
+| Plain and niche walls, 760,794 triangles | No route | Automatic declines. Manual slide travels 1.11347 mm from a 1 mm box gap. First contact only |
+| Long section and endcap | Initial offset already past contact | Move apart, then slide 1.99998 mm. Local touch only. No floor guarantee |
+| Long section and unrelated lookout | No route | Still no matching opening. Explicit slide cannot assert trench compatibility |
+| Reserved junction and traverse | Six choices | Cycle, cancel and snap at 3 mm floor, 3409.59 mm² |
+| Reserved corrugated and recessed walls | No route | Manual first contact after 1.11422 mm |
+| Reserved timber and skull walls | No route | Manual first contact after 1.00200 mm. No claim of a flush joint |
+
+A connected seven-piece hall had eight shared patches, two additional edge contacts and eleven separated pairs in an independent 21-pair check. A separate eight-piece scene contained 1,739,674 placed triangles. Both survived a full process exit. The dense scene was also recovered by opening a named version from an empty table. A third object blocked travel between clear endpoints. A 1 mm wood overlap was diagnosed by a crossing check. The 18 source hashes and corresponding stored originals matched. No physical fit, user trial or print qualification is implied.
+
+For an optional cold solver benchmark put copies named Planks, Boards, Corridor, Metal, Plain and Niches with .stl extensions in a private folder. These correspond to the two wood floors, decorated wall, metal floor and two dense trench walls above. Set ASSEMBLY_DIR to that folder and run `pnpm exec tsx experimental/iron-foundry-studio/tests/slide.bench.ts` at the repository root. This checks source digests, displacement and immutability. It reports solver time and cumulative process peak RSS. For native measurements, load the first two pairs and two copies of the dense pair on separate rows. Time preview click through result, sample the process tree and record a 16 ms renderer timer. On this Windows machine the wood preview took 222 ms, the downward slide 243 ms and the two dense slides 1.36–3.49 s. During the longer slide the maximum timer interval was 39.7 ms. Cancel returned in 25 ms. Peak summed working set was 736 MiB including shared pages. The final repeat measured 241 ms and 235 ms for the two smaller moves, 1.35–1.86 s for dense slides, a 22 ms maximum timer interval, 25 ms cancellation and 720 MiB peak summed working set. Results vary with load.
+
+Eva can review this against Workshop without a save migration. Muse can review the distinction between surface and first contact, the direction labels and marker visibility. No release or main merge is part of this change.
+
+## Original investigation and acceptance record
 
 | Stage | Finding | State |
 | --- | --- | --- |
