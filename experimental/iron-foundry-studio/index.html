@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0"><meta name="theme-color" content="#1b1e1a"><title>Iron Foundry Studio</title></head>
 <body>
-<header><div class="mark" aria-hidden="true">◈</div><div><strong>IRON FOUNDRY</strong><small>STUDIO</small></div><span class="edition">Isolated preview</span><output id="save" role="status">Opening local workspace…</output></header>
+<header><div class="mark" aria-hidden="true">◈</div><div><strong>IRON FOUNDRY</strong><small>STUDIO</small></div><span class="edition">Studio 0.2</span><output id="save" role="status">Opening local workspace…</output></header>
 <main>
 <aside class="shelf"><div class="heading"><span>01</span><h1>Shelf</h1></div><p>Bring your own STL pieces.</p>
 <label class="button gold" for="stl">Import STL or collection</label><input id="stl" type="file" accept=".stl,.bin" multiple hidden><progress id="progress" hidden max="1"></progress><button id="cancel-import" hidden>Cancel import</button>
@@ -37,6 +37,30 @@
 <p id="dense-hint" hidden></p><div id="plane"><label><span id="height-label">Cut height (mm)</span><input id="height" type="number" step="0.1" value="0"></label><label id="side">Keep<select id="keep"><option value="above">Above the cut</option><option value="below">Below the cut</option></select></label><label id="top" hidden>Top height (mm)<input id="max-z" type="number" step="0.1" value="10"></label><label><input id="show-guide" type="checkbox"> Show cut plane on Table</label></div><label id="other-label" hidden>Join with<select id="other"></select></label>
 <p id="consequence" hidden></p><label id="seam-choice" hidden><input id="embed" type="checkbox"> Overlap the fitted edges by 0.20 mm on the joined copy only</label>
 <button class="button gold" id="preview">Preview edit</button></fieldset>
+<section class="resin-launch" aria-label="Resin to FDM">
+<button id="resin-open" disabled>Resin to FDM</button>
+<p>Prepare a separate Bambu A1 project. Never changes the original STL.</p>
+</section>
+<dialog class="resin-dialog" id="resin-dialog" aria-labelledby="resin-title">
+<div class="resin-header"><div><small>PRINT PREPARATION</small><h2 id="resin-title">Resin to FDM</h2></div><button id="resin-close" aria-label="Close Resin to FDM">Close</button></div>
+<p id="resin-source"></p>
+<p>Inspect removable resin support shells, or use the creator’s clean companion when supports are fused. Bambu Studio generates new FDM supports when you slice.</p>
+<div class="resin-options">
+<label>Tilt copy before placing on the bed<select id="resin-tilt"><option value="0,0">Keep upright</option><option value="90,0">X +90°</option><option value="-90,0">X −90°</option><option value="0,90">Y +90°</option><option value="0,-90">Y −90°</option><option value="180,0">Flip upside down</option></select></label>
+<label>Clean companion STL (optional)<input id="resin-companion" type="file" accept=".stl"></label>
+<label id="resin-companion-confirm-row" class="check" hidden><input id="resin-companion-confirm" type="checkbox"> This is the support-free original of this model</label>
+</div>
+<p id="resin-orientation"></p>
+<div class="acts"><button class="gold" id="resin-check">Inspect supports</button><button id="resin-cancel" hidden>Cancel check</button></div>
+<p id="resin-status" role="status" aria-live="polite">Nothing has changed.</p>
+<section id="resin-shells" aria-label="Support shells to review" hidden></section>
+<section id="resin-result" hidden>
+<div class="resin-review"><canvas id="resin-original-image" width="220" height="150" aria-label="Original supported model"></canvas><canvas id="resin-output-image" width="220" height="150" aria-label="Prepared copy"></canvas><small>Original</small><small>Prepared copy</small></div>
+<p id="resin-receipt"></p>
+<div class="acts"><button class="gold" id="resin-export">Download A1 project</button><button id="resin-stl">Save clean STL instead</button></div>
+<p class="resin-limit">Check orientation, thin details and the generated supports in Bambu Studio before printing. A preview is not a physical print test.</p>
+</section>
+</dialog>
 <section id="job" aria-live="polite">
   <div id="edit-progress" hidden>
     <strong id="edit-phase"></strong>

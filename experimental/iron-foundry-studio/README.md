@@ -1,10 +1,12 @@
-# Iron Foundry Studio · isolated Windows preview
+# Iron Foundry Studio
 
 **Geometry review branch.** See [Terrain placement and validation](TERRAIN.md) for the new fit preview, groups, explicit local repair, Join checks, evidence and known limits. Use the consolidated release channel for Windows delivery.
 
 This is a separate Shelf → Table → Tray desktop app. It does not replace the Trenchworks or Iron Foundry installation. The app retains the exact STL on disk in its own profile, renders a bounded preview, and reads source bytes only when requested by a geometry operation. It does not ship artist models.
 
 ## Windows x64
+
+Use the verified setup archive if available: extract it, run **Iron-Foundry-Studio-Setup-x64.exe**, and open **Iron Foundry Studio** from Start. No earlier Workbench is required. See [Resin to FDM](RESIN-FDM.md) for the guarded A1 workflow. The portable developer layout is below.
 
 1. Extract the entire Windows ZIP to a new folder. Keep the directory together.
 2. Open **Iron Foundry Studio.exe**. No install, Blender window, Node setup, or local web server is needed.
