@@ -3,7 +3,7 @@ import { createNudges } from './nudgeOverlay'
 import * as THREE from 'three'
 import { createWorkbench } from './workbench'
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js'
-import { positionOnSurface, supportHit, wasRestingOn, type PlacementBounds } from './surfacePlacement'
+import { positionOnSurface, supportHit, type PlacementBounds } from './surfacePlacement'
 import { addFinishControl, makeFinishPalette, type Finish } from './tableFinish'
 
 type XYZ = [number, number, number]
@@ -12,7 +12,6 @@ export type TablePiece = {
   id: string
   /** Immutable, non-indexed local triangles, XYZ in mm. Reuse between edits. */
   positions: Float32Array
-  sourceBounds: PlacementBounds
   position: XYZ
   rotation: number
   scale: number
@@ -69,7 +68,7 @@ function workPlane() {
 export function createTable(
   host: HTMLElement,
   onSelect: (id: string) => void,
-  onMove: (id: string, pos: XYZ,fit?:Fit) => void,
+  onMove: (id: string, pos: XYZ,fit?:Fit, settle?:boolean) => void,
   canMove: () => boolean = () => true,
   suggest?:(id:string,pos?:XYZ)=>Fit|undefined,
   nudgesEnabled: () => boolean = () => true,
@@ -255,14 +254,8 @@ export function createTable(
   resize()
 
   const ray = new THREE.Raycaster()
-  const vertical = new THREE.Raycaster()
-  const worldBox = new THREE.Box3()
-  const priorBox = new THREE.Box3()
   const offset = new THREE.Vector3()
-  const footprint = new THREE.Vector3()
-  const downVector = new THREE.Vector3(0, 0, -1)
   const floor = new THREE.Plane(new THREE.Vector3(0, 0, 1))
-  const sourceBounds = new Map<string, PlacementBounds>()
   const pointer = new THREE.Vector2()
   const plane = new THREE.Plane(new THREE.Vector3(0, 0, 1))
   const point = new THREE.Vector3()
@@ -285,32 +278,6 @@ export function createTable(
     const location = target || ray.ray.intersectPlane(floor, point)
     if (!location || !location.toArray().every(Number.isFinite)) return
     return positionOnSurface(location.x, location.y, location.z, source)
-  }
-
-  function restAfterMove(mesh: THREE.Mesh, origin: THREE.Vector3) {
-    const source = sourceBounds.get(mesh.name)
-    if (!source) return
-    mesh.updateWorldMatrix(true, false)
-    footprint.set((source.min[0] + source.max[0]) / 2,
-      (source.min[1] + source.max[1]) / 2, source.min[2]).applyMatrix4(mesh.matrixWorld)
-    // Bounded to one vertical ray on release, not every drag frame.
-    const localBox = mesh.geometry.boundingBox
-    if (!localBox) return
-    priorBox.copy(localBox).applyMatrix4(mesh.matrixWorld).translate(offset.copy(origin).sub(mesh.position))
-    let top = 0
-    const supports: THREE.Mesh[] = []
-    for (const candidate of meshes.values()) if (candidate !== mesh) {
-      candidate.updateWorldMatrix(true, false)
-      const box = candidate.geometry.boundingBox
-      if (!box) continue
-      worldBox.copy(box).applyMatrix4(candidate.matrixWorld)
-      if (wasRestingOn(worldBox, priorBox)) continue
-      top = Math.max(top, worldBox.max.z)
-      supports.push(candidate)
-    }
-    vertical.set(point.set(footprint.x, footprint.y, top + 1), downVector)
-    const support = supportHit(vertical, supports)
-    mesh.position.z = (support?.point.z ?? 0) - source.min[2] * mesh.scale.z
   }
 
   function down(e: PointerEvent) {
@@ -388,11 +355,11 @@ export function createTable(
     showFit()
     if(!commit)mesh.rotation.z=(placements.get(mesh.name)?.rotation??0)*Math.PI/180
     if (!commit) mesh.position.copy(origin)
-    else if (!fit&&!preserveHeight&&!placements.get(mesh.name)?.group) restAfterMove(mesh, origin)
+    const settle = !fit && !preserveHeight && !placements.get(mesh.name)?.group
     follow(mesh)
     relight(bounds())
     draw()
-    if (commit && (fit||origin.distanceToSquared(mesh.position) > 1e-10)) onMove(mesh.name, mesh.position.toArray(),fit)
+    if (commit && (fit||origin.distanceToSquared(mesh.position) > 1e-10)) onMove(mesh.name, mesh.position.toArray(),fit,settle)
   }
   function up(e: PointerEvent) {
     if (e.pointerId !== drag?.pointerId) return
@@ -424,14 +391,12 @@ export function createTable(
     for (const [id, mesh] of meshes) if (!ids.has(id)) {
       mesh.removeFromParent()
       meshes.delete(id)
-      sourceBounds.delete(id)
     }
     for (const [data, geometry] of buffers) if (!used.has(data)) {
       geometry.dispose()
       buffers.delete(data)
     }
     for (const p of pieces) {
-      sourceBounds.set(p.id, p.sourceBounds)
       let geometry = buffers.get(p.positions)
       if (!geometry) {
         geometry = new THREE.BufferGeometry()
@@ -485,7 +450,6 @@ export function createTable(
     for (const geometry of buffers.values()) geometry.dispose()
     buffers.clear()
     meshes.clear()
-    sourceBounds.clear()
     seam.material.dispose()
     seam.geometry.dispose()
     bench.dispose()

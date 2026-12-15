@@ -9,6 +9,8 @@ type Props = {
   canMutate: () => boolean
   place: (hash: string) => void
   toggle: (hash: string) => void
+  canRebuild: () => boolean
+  rebuild: (hash: string) => void
 }
 
 function element<K extends keyof HTMLElementTagNameMap>(name: K, text = '', className = '') {
@@ -126,7 +128,8 @@ function card(a: ShelfAsset, favorite: boolean, tags: string, props: Props) {
   canvas.height = 9
   canvas.setAttribute('aria-label','Shaded display sample of '+a.name)
   const title = a.catalog?.title
-  article.append(canvas, element('b',title || a.name))
+  const displayed = a.preview.length > 0
+  article.append(displayed ? canvas : element('small','Preview unavailable','preview-unavailable'), element('b',title || a.name))
   if (title && title !== a.name) article.append(element('small',a.name))
   if (a.creator) {
     const credit = element('small',a.creator,'byline')
@@ -143,12 +146,19 @@ function card(a: ShelfAsset, favorite: boolean, tags: string, props: Props) {
   toggle.onclick = () => { if (props.canMutate()) props.toggle(a.hash) }
   const place = element('button','Place on Table')
   place.onclick = () => { if (props.canMutate()) props.place(a.hash) }
-  place.disabled = toggle.disabled = !props.canMutate()
+  place.disabled = !displayed || !props.canMutate()
+  toggle.disabled = !props.canMutate()
   actions.append(toggle,place)
+  if (!displayed) {
+    const repair = element('button','Rebuild preview')
+    repair.disabled = !props.canRebuild()
+    repair.onclick = () => { if (props.canRebuild()) props.rebuild(a.hash) }
+    actions.append(repair)
+  }
   article.append(actions,tagsEditor(a,tags,props))
-  article.draggable = props.canMutate()
+  article.draggable = displayed && props.canMutate()
   article.ondragstart = e => {
-    if (!props.canMutate() || (e.target instanceof Element && e.target.closest('details'))) {
+    if (!displayed || !props.canMutate() || (e.target instanceof Element && e.target.closest('details'))) {
       e.preventDefault()
       return
     }
@@ -202,17 +212,19 @@ export function drawShelf(props: Props) {
   }, {root,rootMargin:'120px 0px'})
   const fragment = document.createDocumentFragment()
   const favorites = new Set(props.favorites)
+  let shown = 0
   for (const a of props.assets.values()) {
     const fav = favorites.has(a.hash)
     if (only.checked && !fav) continue
     const tags = localTags(a.hash)
     if (!matches(a, search.value, shape.value, tags)) continue
     const {article,canvas} = card(a,fav,tags,props)
-    proxies.set(canvas,a)
+    if (a.preview.length) proxies.set(canvas,a)
+    shown++
     fragment.append(article)
   }
-  document.getElementById('shelf-count')!.textContent = proxies.size+' / '+props.assets.size
-  if (!proxies.size) fragment.append(element('p',props.assets.size?'No matching pieces.':'Imported models will appear here.'))
+  document.getElementById('shelf-count')!.textContent = shown+' / '+props.assets.size
+  if (!shown) fragment.append(element('p',props.assets.size?'No matching pieces.':'Imported models will appear here.'))
   root.replaceChildren(fragment)
   root.scrollTop = scroll
   proxies.forEach((_,canvas) => active.observe(canvas))

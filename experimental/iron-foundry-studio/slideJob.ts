@@ -117,3 +117,42 @@ export async function solveSlide(job: SlideJob, load: (source: Source) => Promis
   }
   return { pose, center: hit.center, distance, face: hit.face, touching }
 }
+
+export type DropJob = { kind: 'drop'; moving: Source; nearby: (Source & { above: boolean })[] }
+
+// A drop settles the entire piece at fixed X/Y. Use the bed as a reference
+// plane, not a starting pose to slide through the models: the negative of
+// each signed downward distance is the lift required to clear that original.
+export async function solveDrop(job: DropJob, load: (source: Source) => Promise<Mesh>) {
+  const p = job.moving.piece
+  if (p.group || job.nearby.length > 24 || job.nearby.some(q => q.piece.id === p.id))
+    throw Error('Could not check these nearby pieces.')
+  const mesh = await load(job.moving)
+  const floor = -bounds(mesh).low[2] * p.scale
+  const bed: Piece = { ...p, position: [p.position[0], p.position[1], floor] }
+  const obstacles = []
+  let z = floor
+  for (const source of job.nearby) {
+    const other = await load(source)
+    const hit = firstContact(mesh, bed, other, source.piece, '-Z')
+    // A transverse separating plane is valid at every height. A model
+    // already on this base must stay above it, not lift the base onto itself.
+    if (hit.parallel || hit.distance === Infinity) continue
+    if (!source.above) z = Math.max(z, floor - hit.distance)
+    obstacles.push({ source, other })
+  }
+  const pose: Piece = { ...p, position: [p.position[0], p.position[1], z] }
+  // Recheck the actual double-precision endpoint against every obstacle,
+  // including former passengers. A tiny negative gap is still a refusal.
+  let contact = false, face = false
+  for (const { source, other } of obstacles) {
+    const hit = firstContact(mesh, pose, other, source.piece, source.above ? '+Z' : '-Z')
+    if (!(hit.distance >= 0)) throw Error('Could not establish clearance at ' + source.name + '.')
+    if (!source.above && hit.distance <= 1e-7) {
+      contact = true
+      face ||= hit.face
+    }
+  }
+  if (z !== floor && !contact) throw Error('Could not confirm first contact.')
+  return { z, onTable: z === floor, face }
+}

@@ -43,3 +43,20 @@ test('malformed, oversized and off-bed inputs are rejected, including byte slice
   notAFace.copyWithin(96, 108, 120);
   assert.throws(() => buildBambuA1Project(notAFace), /collapsed triangle/);
 });
+
+test('Authored A1 has two aligned editable parts and no regenerated supports', async () => {
+  const {buildAuthoredA1Project,buildAuthoredStlPair}=await import('../resin3mf');
+  const sculpture=overhangFixture(0,0,5), supports=overhangFixture(0,2,-0.075);
+  const entries=unzipSync(new Uint8Array(await buildAuthoredA1Project(sculpture,supports).arrayBuffer()));
+  const model=strFromU8(entries['3D/3dmodel.model']), config=strFromU8(entries['Metadata/model_settings.config']);
+  assert.equal(model.match(/<build><item objectid="3"/g)?.length,1);
+  assert.match(model,/<component objectid="1"[^/]+\/><component objectid="2"/);
+  assert.match(model,/0\.07500000298023224" printable="1"/);
+  assert.match(config,/<part id="1"[^>]*>[^]*?value="Miniature"/);
+  assert.match(config,/<part id="2"[^>]*>[^]*?value="Authored supports"[^]*?key="outer_wall_speed" value="50"/);
+  const process=JSON.parse(strFromU8(entries['Metadata/project_settings.config']));
+  assert.equal(process.enable_support,'0');assert.equal(process.layer_height,'0.12');
+  const pair=unzipSync(new Uint8Array(await buildAuthoredStlPair(sculpture,supports).arrayBuffer()));
+  assert.deepEqual(pair['miniature.stl'],sculpture);assert.deepEqual(pair['authored-supports.stl'],supports);
+  assert.throws(()=>buildAuthoredA1Project(sculpture,overhangFixture(0,0,-1)),/not grounded/);
+});

@@ -10,7 +10,7 @@ type Piece = {
   mirror: boolean
 }
 
-type Shelf = ReadonlyMap<string, { name: string }>
+type Shelf = ReadonlyMap<string, { name: string; preview?: Float32Array }>
 
 function element<K extends keyof HTMLElementTagNameMap>(tag: K, className = '', text = '') {
   const el = document.createElement(tag)
@@ -193,7 +193,8 @@ export function mountSceneList(root: HTMLElement, pick: (id: string) => void,
       // focused button on the first click also drops the second half of a double-click.
       const rebuild = rows.length !== pieces.length || rows.some((row, i) => row.piece.id !== pieces[i].id)
       rows = pieces.map((piece, index) => {
-        const source = assets.get(piece.hash)?.name ?? 'Missing original'
+        const asset = assets.get(piece.hash)
+        const source = asset?.name ?? 'Missing original'
         const title = (index + 1) + '. ' + (piece.label ?? source)
         const controls = rebuild ? card(piece.id) : rows[index]
         const { button } = controls
@@ -203,7 +204,8 @@ export function mountSceneList(root: HTMLElement, pick: (id: string) => void,
         button.title = [title, piece.label && source, details, 'F2 to rename'].filter(Boolean).join('\n')
         button.setAttribute('aria-pressed', String(piece.id === selected))
         button.disabled = locked
-        const meta = piece.label ? source : pose
+        const meta = (piece.label ? source : pose) +
+          (asset?.preview?.length === 0 ? ' · Preview unavailable' : '')
         if (controls.title.textContent !== title) controls.title.textContent = title
         if (controls.meta.textContent !== meta) controls.meta.textContent = meta
         return { ...controls, piece, source, match: (title + ' ' + source).toLowerCase() }

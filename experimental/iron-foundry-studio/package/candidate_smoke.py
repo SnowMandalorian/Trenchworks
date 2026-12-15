@@ -311,11 +311,34 @@ def run(exe):
                     if a.read_bytes() != box(10,10) or b.read_bytes() != box(8,7) or errors:
                         raise RuntimeError(f'Changed originals or renderer errors: {errors}')
                     print('PASS two sources restored; saved STL reimported and rechecked', flush=True)
-                from resin_smoke import check_resin
-                check_resin(page, root, (lambda target: native_save(proc.pid, target)) if win else None)
+                from resin_smoke import check_unavailable
+                check_unavailable(page, root)
+                if errors:
+                    raise RuntimeError(f'Renderer errors during disabled-state check: {errors}')
                 page.close()
                 if proc.wait(timeout=15) != 0:
                     raise RuntimeError('Studio did not exit cleanly')
+                # Reopen from cold, not a browser reload. Only our own brand-new
+                # test profile is ever eligible for either launch.
+                portfile.unlink(missing_ok=True)
+                proc = subprocess.Popen(args, env=env, stdout=log, stderr=log)
+                reopened = pw.chromium.connect_over_cdp(
+                    f'http://127.0.0.1:{until(port, "Studio relaunch")}',
+                    no_defaults=True, timeout=15000)
+                restored = reopened.contexts[0]
+                page = restored.pages[0] if restored.pages else restored.wait_for_event('page')
+                page.on('pageerror', lambda e: errors.append(str(e)))
+                page.wait_for_url('ifs://studio/index.html')
+                expect(page.locator('#stl')).to_be_enabled(timeout=20000)
+                expect(page.locator('.asset')).to_have_count(5)
+                expect(page.locator('#pieces button')).to_have_count(3)
+                expect(page.locator('#adv-open')).to_be_disabled()
+                if errors:
+                    raise RuntimeError(f'Renderer errors after relaunch: {errors}')
+                page.close()
+                if proc.wait(timeout=15) != 0:
+                    raise RuntimeError('Relaunched Studio did not exit cleanly')
+                print('PASS cold relaunch restored five Shelf files and three Table pieces', flush=True)
             finally:
                 if proc.poll() is None:
                     proc.terminate()
@@ -325,4 +348,11 @@ def run(exe):
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('exe', type=Path)
-    run(parser.parse_args().exe)
+    parser.add_argument('--ordinary-only', action='store_true',
+                        help='Test normal editing and disabled conversion. Never a release verdict.')
+    options = parser.parse_args()
+    run(options.exe)
+    print('PASS ordinary package safety only; NOT release qualification', flush=True)
+    if not options.ordinary_only:
+        from resin_smoke import require_native_release
+        require_native_release()

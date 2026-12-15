@@ -188,6 +188,12 @@ export function predicate(mesh: Mesh) {
   }
 }
 
+export class SurfaceCheckError extends Error {
+  constructor(readonly reason: 'crossing' | 'incomplete', message: string) {
+    super(message)
+  }
+}
+
 export function crossings(mesh: Mesh, limit = 10000) {
   const tree = new FaceTree(mesh),
     test = predicate(mesh),
@@ -196,7 +202,8 @@ export function crossings(mesh: Mesh, limit = 10000) {
   for (let i = 0; i < tree.order.length; i++) {
     tree.query(tree.boxes, 6 * i, (j) => {
       if (j <= i) return
-      if (++work > 60_000_000) throw Error('Too many overlapping faces to check. Separate loose pieces first.')
+      if (++work > 60_000_000)
+        throw new SurfaceCheckError('incomplete', 'Surface check incomplete. Too many nearby triangles to verify. Try a smaller section.')
       if (test(i, j)) pairs.push([i, j])
     })
     if (pairs.length >= limit) break

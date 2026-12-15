@@ -116,7 +116,7 @@ function topology(ix: Uint32Array, vertexCount: number, nested?: Mesh) {
     }
   }
   if (count !== faces) {
-    if(!nested)throw Error('Expected one connected shell. Separate loose pieces before editing.')
+    if (!nested) throw Error('This edit needs one connected shell. Multiple surfaces may be sealed cavities or loose pieces. Try editing the original parts before joining.')
     const shells=[pending.slice(0,count)]
     for(let i=0;i<faces;i++)if(!seen[i]){
       if(shells.length>=32)throw Error('Too many shells to verify containment.')

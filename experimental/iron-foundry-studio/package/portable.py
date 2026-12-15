@@ -19,10 +19,13 @@ TYPES = {
     ".woff2": "font/woff2", ".woff": "font/woff", ".svg": "image/svg+xml",
     ".png": "image/png", ".jpg": "image/jpeg", ".webp": "image/webp", ".txt": "text/plain",
 }
-README = """Iron Foundry Studio | Windows x64
+CONVERSION_NOTICE = ('Support conversion is unavailable in this build. '
+                     'No replacement supports will be generated.')
+README = f"""Iron Foundry Studio | Windows x64
 Extract ALL files into a fresh folder. Open Iron Foundry Studio.exe.
 Keep the folder together. No installer, local web server, or external browser.
 This is an experimental, independently packaged preview, not a signed application release.
+{CONVERSION_NOTICE}
 Local browser data: %APPDATA%\\IronFoundryStudio-Standalone-v1.
 Back up important work to files; local storage is not part of this ZIP.
 Electron runtime: https://github.com/electron/electron/releases/tag/v45.7.0
@@ -86,6 +89,8 @@ def package(dist, runtime, out):
                     write(result, BASE + target, stream)
             write(result, BASE + "READ ME.txt", README.replace("\n", "\r\n").encode())
             write(result, APP + "main.cjs", SHELL.read_bytes())
+            for module in ("advancedResinIpc.cjs", "advancedResinPreload.cjs"):
+                write(result, APP + module, SHELL.with_name(module).read_bytes())
             write(result, APP + "package.json", json.dumps({
                 "name": "iron-foundry-studio", "productName": NAME, "version": "0.2.0",
                 "private": True, "main": "main.cjs",

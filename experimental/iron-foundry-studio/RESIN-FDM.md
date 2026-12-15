@@ -1,4 +1,20 @@
-# From a pre-supported resin STL to a Bambu A1 project
+# Resin to FDM: unavailable in this build
+
+The Advanced workflow is **not enabled**. Do not interpret an older installer,
+a passing safety test, or a synthetic export as proof that the app converts
+models. Ordinary terrain editing and STL export are separate.
+
+The intended route preserves the original miniature and strengthens only
+reviewed support shafts. The A1 project has one printable assembly with two
+editable parts, Miniature and Authored supports. It uses 0.12 mm layers
+(0.20 mm first layer), an A1 0.4 mm nozzle, Generic PLA and Textured PEI,
+with automatic support generation off. A qualified Windows runner, independent
+model validation and a reviewed real slice are still required. See the
+[Windows qualification checklist](package/ADVANCED-WRAP-IPC.md).
+
+## Historical shell-removal control only (not the current interface)
+
+Older builds offered the following workflow. It is no longer mounted.
 
 1. Import the original STL and put the part on the Table.
 2. Select it and open **Resin to FDM** in the Tray. **Inspect supports** checks the full-resolution STL, not its display proxy.

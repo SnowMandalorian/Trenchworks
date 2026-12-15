@@ -46,7 +46,12 @@ def files(archive):
     entries = {}
     for name, info in manifest.items():
         assert DIGEST(payload[name]) == info['hash']
-        assert Path(name).suffix in {'.html','.js','.css','.mjs','.wasm','.png','.woff','.woff2','.svg'}
+        # The A1 profile ships two static notices. Never allow arbitrary text files.
+        if name in {'BAMBU-PROFILE-LICENSE.txt', 'RESIN-A1-PROVENANCE.txt'}:
+            assert info['type'] == 'text/plain'
+            assert payload[name] == (ROOT / 'public' / name).read_bytes()
+        else:
+            assert Path(name).suffix in {'.html','.js','.css','.mjs','.wasm','.png','.woff','.woff2','.svg'}
         entries[ORIGIN + name] = dict(body=payload[name], headers={
             'content-type': info['type'], 'x-content-type-options': 'nosniff',
             'cache-control': 'no-store',

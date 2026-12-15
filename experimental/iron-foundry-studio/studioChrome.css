@@ -11,6 +11,9 @@ header .mark {
   display:grid;place-items:center;width:34px;height:34px;border:1px solid #806845;
   border-radius:9px;background:#33291e;line-height:1;font-size:21px;
 }
+.preview-unavailable {color:#ffba99}
+header #save[data-error=true] {color:#ffba99;font-weight:600}
+label[for=stl][aria-disabled=true] {opacity:.55;cursor:default}
 header .edition {border-color:#63513a;background:#34281d;color:#edd1a6}
 .shelf,.tray {background:linear-gradient(150deg,#27241e 0%,#201e1a 65%);}
 .work {background:linear-gradient(180deg,#25221e,#1b1a17 640px);}

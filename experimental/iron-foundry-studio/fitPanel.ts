@@ -25,11 +25,12 @@ export function fitPanel(host: {
 }) {
   const el = (id: string) => document.getElementById(id)!
   const touch = el('snap-to-touch') as HTMLButtonElement
+  const match = el('match') as HTMLButtonElement
   const mate = el('mate') as HTMLSelectElement
   const banner = el('fit-banner'),
     info = el('fit-info')
   const data = new Map<string, Terrain>(),
-    failed = new Set<string>()
+    failed = new Map<string, string>()
   let candidates: PlacementPreview[] = [],
     index = 0,
     locked = true
@@ -274,10 +275,15 @@ export function fitPanel(host: {
     const group = p?.group
     ;(el('group') as HTMLButtonElement).disabled = !q || !!(p && members(p, q))
     ;(el('ungroup') as HTMLButtonElement).disabled = !group
-    ;(el('match') as HTMLButtonElement).disabled = !q || !!group
+    // An early click used to vanish: fits() has no candidates until both
+    // originals are analysed. Explicit contact checks use a separate worker.
+    const waiting = p && q && !group && (!data.has(p.hash) || !data.has(q.hash))
+    const reason = waiting && (failed.get(p.hash) || failed.get(q.hash))
+    match.disabled = !p || !q || !!group || !!waiting
+    match.textContent = reason ? 'Fit unavailable' : waiting ? 'Reading edges…' : 'Find a fit'
     check.disabled = !q || !!current() || (!!stopCheck && check.textContent !== 'Cancel check')
     if (current() || stopCheck) return
-    slide.disabled = !p || !q || !!group
+    slide.disabled = !p || !q || !!group || !!waiting
     delete info.dataset.contact
     touch.hidden = touch.disabled = true
     el('match').hidden = false
@@ -292,10 +298,9 @@ export function fitPanel(host: {
     const a = data.get(p.hash),
       b = data.get(q.hash)
     if (!a || !b) {
-      info.textContent =
-        failed.has(p.hash) || failed.has(q.hash)
-          ? 'Could not check the full source. Place by hand.'
-          : 'Reading the original edges.'
+      info.textContent = reason
+        ? reason + ' You can still place the pieces by hand.'
+        : 'Reading the original edges. Find a fit will be available when both checks finish.'
       return
     }
     const wall = walls(p, q, true)
@@ -340,24 +345,27 @@ export function fitPanel(host: {
         job = undefined
       },
     }
-    const finish = (terrain?: Terrain) => {
+    const finish = (terrain?: Terrain, reason = 'Could not read the original STL. Restore the file and reopen Studio.') => {
       if (ticket !== job) return
       ticket.stop()
       if (terrain) data.set(hash, terrain)
-      else failed.add(hash)
+      else failed.set(hash, reason)
       refresh()
       schedule()
     }
     job = ticket
-    const timer = setTimeout(() => finish(), 60000)
+    const timer = setTimeout(() => finish(undefined, 'Edge check timed out. Try a smaller section.'), 60000)
     host
       .read(hash)
       .then((blob) => {
         if (ticket !== job) return
         if (!blob) return finish()
         worker = new Worker(new URL('./terrain.worker.ts', import.meta.url), { type: 'module' })
-        worker.onmessage = (e) => finish(e.data.terrain)
-        worker.onerror = () => finish()
+        worker.onmessage = (e) => finish(e.data.terrain,
+          /checksum/i.test(e.data.error)
+            ? 'Original checksum mismatch. Restore a verified backup.'
+            : 'Could not analyse the STL. Check the source mesh or try a different file.')
+        worker.onerror = () => finish(undefined, 'Edge check stopped. Reopen Studio to retry.')
         worker.postMessage({ hash, blob })
       })
       .catch(() => finish())
@@ -371,6 +379,7 @@ export function fitPanel(host: {
     if (choices.some((q) => q.id === old)) mate.value = old
     ;(el('align') as HTMLFieldSetElement).disabled = disabled || !p
     for (const hash of data.keys()) if (!host.pieces().some((q) => q.hash === hash)) data.delete(hash)
+    for (const hash of failed.keys()) if (!host.pieces().some((q) => q.hash === hash)) failed.delete(hash)
     schedule()
     refresh()
   }
@@ -488,6 +497,7 @@ export function fitPanel(host: {
   })
   return {
     render,
+    message,
     reset,
     current,
     cancel,

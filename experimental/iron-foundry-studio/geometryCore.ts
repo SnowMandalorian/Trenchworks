@@ -1,7 +1,7 @@
 import type { Manifold, ManifoldToplevel } from 'manifold-3d'
 import { clean } from './localRepair'
-import { crossings } from './intersections'
-import { Matrix4 } from 'three'
+import { crossings, SurfaceCheckError } from './intersections'
+import { overlapBound, placementMatrix, relativePose, roundingSweep, sourceBox, worldVolumeBound, type SourceBox } from './joinSupport'
 import { bounds, type Mesh } from '../../src/foundry/mesh'
 import { transform } from '../../src/foundry/operations'
 import { Builder, extract } from '../../src/geometry/buildTile'
@@ -17,19 +17,9 @@ function requireVolume(actual: number, expected: number) {
 
 export function place(source: Mesh, part: GeometryPart) {
   const { position: [x, y, z], rotation, scale: s, mirror } = part
-  const a = (rotation % 360) * Math.PI / 180
-  if (!a && s === 1 && !mirror && !x && !y && !z) return source
-  // Snap only the mathematical zeros of exact cardinal rotations, not nearby angles.
-  const c = Math.abs(rotation % 180) === 90 ? 0 : Math.cos(a)
-  const t = rotation % 180 === 0 ? 0 : Math.sin(a)
-  const sx = mirror ? -s : s
+  if (rotation % 360 === 0 && s === 1 && !mirror && !x && !y && !z) return source
   // transform() reverses winding when the determinant is negative.
-  const world = transform(source, new Matrix4().set(
-    c * sx, -t * s, 0, x,
-    t * sx,  c * s, 0, y,
-    0, 0, s, z,
-    0, 0, 0, 1,
-  ))
+  const world = transform(source, placementMatrix(part))
   requireVolume(signedVolume(world), signedVolume(source) * (s ** 3))
   return world
 }
@@ -42,14 +32,35 @@ function verifySolid(shape: Manifold) {
   return shape
 }
 
-function embedded(mesh:Mesh){
-  if(crossings(mesh,1).length)throw Error('Crossing surfaces. Try Repair a copy on each original before Join, or Group to keep separate pieces.')
+function embedded(mesh: Mesh, message: string) {
+  if (crossings(mesh, 1).length) throw new SurfaceCheckError('crossing', message)
 }
+
+// The bytes returned here are the only ordinary working copies eligible for
+// Download or Replace. Check their actual Float32 triangles, not the input
+// alone: a cut may legitimately remove the entire defective region.
+async function checkedWorkingCopy(output: Mesh, kind: GeometryRequest['kind'], joined?: Mesh[]) {
+  const bytes = encodeMesh(output)
+  if (kind !== 'mend') {
+    // Preserve the existing local-repair file identity and header.
+    const head = new Uint8Array(bytes, 0, 80)
+    head.fill(0)
+    head.set(new TextEncoder().encode('Iron Foundry Studio | working copy only | mm Z-up | not print-qualified'))
+  }
+  const readback = await readSource(bytes)
+  embedded(readback, joined
+    ? 'The new seam crosses itself. Try a different overlap or Group the pieces.'
+    : 'Crossing surfaces in the result. Check the original or try Repair a copy before editing.')
+  const check = audit(readback, !!joined || kind === 'export')
+  if (joined && check.restore(joined)) throw Error('Lost detail outside the seam.')
+  check.compare(output)
+  return { bytes, readback, check }
+}
+
 export function load(b: Builder, mesh: Mesh, fusion=false) {
-  if(fusion)embedded(mesh)
+  if (fusion) embedded(mesh, 'Crossing surfaces. Try Repair a copy on each original before Join, or Group to keep separate pieces.')
   const check = audit(mesh,fusion)
-  const input = new b.api.Mesh({ numProp: 3, vertProperties: mesh.positions, triVerts: mesh.indices, ...(fusion?{faceID:Uint32Array.from({length:mesh.indices.length/3},(_,i)=>i)}:{}) })
-  const shape = verifySolid(b.keep(new b.api.Manifold(input)))
+  const shape = fromTriangles(b, mesh, fusion)
   const received=extract(shape,b)
   if(fusion)audit(received,true).restore([mesh])
   check.compare(received)
@@ -57,30 +68,65 @@ export function load(b: Builder, mesh: Mesh, fusion=false) {
   return shape
 }
 
+function fromTriangles(b: Builder, mesh: Mesh, fusion: boolean) {
+  const input = new b.api.Mesh({ numProp: 3, vertProperties: mesh.positions, triVerts: mesh.indices, ...(fusion?{faceID:Uint32Array.from({length:mesh.indices.length/3},(_,i)=>i)}:{}) })
+  return verifySolid(b.keep(new b.api.Manifold(input)))
+}
+
+const noOverlap = 'Join requires overlapping volume. Move separated or just-touching parts into one another.'
+
+// A contact inside overlapping boxes can acquire a false sliver in Float32.
+// Recheck marginal pairs in the original frame. Never union or export here.
+async function checkSourceOverlap(api: ManifoldToplevel, a: SourceBox, b: SourceBox, minimum: number) {
+  const scope = new Builder(api)
+  try {
+    const left = fromTriangles(scope, await readSource(a.part.bytes), true)
+    const right = fromTriangles(scope, await readSource(b.part.bytes), true)
+    const placed = verifySolid(scope.keep(right.transform(relativePose(a, b))))
+    const common = scope.keep(left.intersect(placed))
+    if (common.status() !== 'NoError' || !Number.isFinite(common.volume()))
+      throw Error('Could not verify the overlap between parts.')
+    const volume = worldVolumeBound(common.volume(), a)
+    if (!Number.isFinite(volume)) throw Error('Could not verify the overlap between parts.')
+    if (common.isEmpty() || volume <= minimum) throw Error(noOverlap)
+  } finally {
+    scope.release()
+  }
+}
+
 // Grow a connected union. A bridge may appear after either end in selection order.
 // Broad-phase overlap is never sufficient; use actual intersection volume.
-function join(b: Builder, inputs: Manifold[]) {
+async function join(b: Builder, inputs: Manifold[], supports: SourceBox[]) {
   let current = inputs[0]
-  const pending = inputs.slice(1)
+  const accepted = [supports[0]]
+  const pending = inputs.slice(1).map((shape, i) => ({ shape, support: supports[i + 1] }))
   try {
     while (pending.length) {
       const a = current.boundingBox()
-      let overlap = 0
-      const i = pending.findIndex((other) => {
+      let overlap = 0, minimum = 0
+      const i = pending.findIndex(({ shape: other, support }) => {
         const box = other.boundingBox()
         if (a.min.some((v, k) => v >= box.max[k] || a.max[k] <= box.min[k])) return false
+        minimum = Math.max(1e-9, Math.min(current.volume(), other.volume()) * 1e-7)
+        // The union's true overlap cannot exceed the sum of all pair bounds.
+        // Only veto: a possible overlap still has to pass the actual Boolean.
+        const possible = accepted.reduce((v, item) => v + overlapBound(item, support), 0)
+        if (possible <= minimum) return false
         const common = current.intersect(other)
         try {
           if (common.status() !== 'NoError' || !Number.isFinite(common.volume()))
             throw Error('Could not verify the overlap between parts.')
           overlap = common.volume()
-          return overlap > Math.max(1e-9, Math.min(current.volume(), other.volume()) * 1e-7)
+          return overlap > minimum
         } finally {
           common.delete()
         }
       })
-      if (i === -1) throw Error('Join requires overlapping volume. Move separated or just-touching parts into one another.')
-      const [other] = pending.splice(i, 1)
+      if (i === -1) throw Error(noOverlap)
+      const [{ shape: other, support }] = pending.splice(i, 1)
+      if (inputs.length === 2 && !(overlap > roundingSweep(current, accepted[0]) + roundingSweep(other, support)))
+        await checkSourceOverlap(b.api, accepted[0], support, minimum)
+      accepted.push(support)
       const target = current.volume() + other.volume() - overlap
       const result = current.add(other)
       try {
@@ -145,6 +191,7 @@ export async function executeGeometry(api: ManifoldToplevel, job: GeometryReques
   const b = new Builder(api)
   try {
     const sources:Mesh[]=[]
+    const supports = new Map<Mesh, SourceBox>()
     const fusion=job.parts.length>1
     const inputs: Manifold[] = [], caps: Cap[] = []
     let original: Mesh | undefined
@@ -155,11 +202,8 @@ export async function executeGeometry(api: ManifoldToplevel, job: GeometryReques
         throw Error('Combined Studio solid job exceeds 1,100,000 facets.')
       if(job.kind==='mend'){
         const {mesh,report:details}=clean(source)
-        const fixed=mesh // Keep source coordinates. Table retains the pose separately.
-        const bytes=encodeMesh(fixed)
-        const actual=await readSource(bytes)
-        embedded(actual)
-        audit(actual).compare(fixed)
+        // Keep source coordinates. Table retains the pose separately.
+        const { bytes } = await checkedWorkingCopy(mesh, job.kind)
         report(details)
         return bytes
       }
@@ -167,15 +211,10 @@ export async function executeGeometry(api: ManifoldToplevel, job: GeometryReques
       if(job.kind==='export'&&!fusion){
         // Reopened joins may enclose cavities. No Boolean or retriangulation
         // is necessary to serialize a rigid placement.
-        const bytes=encodeMesh(placed)
-        new Uint8Array(bytes,0,80).fill(0)
-        new Uint8Array(bytes).set(new TextEncoder().encode('Iron Foundry Studio | working copy only | mm Z-up | not print-qualified'))
-        const actual=await readSource(bytes)
-        embedded(actual)
-        audit(actual,true).compare(placed)
-        return bytes
+        return (await checkedWorkingCopy(placed, job.kind)).bytes
       }
       if (job.parts.length === 1) original = placed
+      if (fusion) supports.set(placed, sourceBox(source, part))
       sources.push(placed)
 
     }
@@ -200,24 +239,14 @@ export async function executeGeometry(api: ManifoldToplevel, job: GeometryReques
     // Manifold also assigns run IDs in construction order. Fix both orders
     // before comparing serialized bytes, including restored triangles.
     for(const mesh of sources)inputs.push(load(b,mesh,fusion))
-    const shape = inputs.length > 1 ? join(b, inputs) :
+    const shape = inputs.length > 1 ? await join(b, inputs, sources.map(m => supports.get(m)!)) :
       (job.kind === 'export' || job.kind === 'repair') ? inputs[0] : trim(b, inputs[0], job, caps)
     const output = extract(shape, b)
     if(fusion){
       const restored=audit(output,true).restore(sources)
       report({restored})
     }
-    const bytes = encodeMesh(output)
-    const head = new Uint8Array(bytes, 0, 80)
-    head.fill(0)
-    head.set(new TextEncoder().encode('Iron Foundry Studio | working copy only | mm Z-up | not print-qualified'))
-    // Re-index actual serialized coordinates; check the output, not the viewport.
-    const readback = await readSource(bytes)
-    if(fusion&&crossings(readback,1).length)
-      throw Error('The new seam crosses itself. Try a different overlap or Group the pieces.')
-    const check = audit(readback,fusion)
-    if(fusion&&check.restore(sources))throw Error('Lost detail outside the seam.')
-    check.compare(output)
+    const { bytes, readback, check } = await checkedWorkingCopy(output, job.kind, fusion ? sources : undefined)
     requireVolume(check.volume, shape.volume())
     verifyCaps(readback, caps)
     if (original && caps.length) {

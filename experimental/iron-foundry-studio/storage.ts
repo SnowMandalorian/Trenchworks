@@ -70,6 +70,22 @@ function snapshot(scene: SavedScene, known?: Set<IDBValidKey>): SavedScene {
   }
 }
 
+// Use exactly the same ordered fields as persistence. User-facing equality
+// compares group membership, not random group IDs. During open, any change
+// to the stored projection must invalidate the review, including renamed IDs.
+export function layoutKey(pieces: SavedScene['pieces'], mode: 'membership' | 'stored') {
+  const copy = snapshot({version: 1, pieces, favoriteHashes: []}).pieces
+  if (mode === 'membership') {
+    const labels = new Map<string, string>()
+    for (const p of copy) {
+      if (p.group === undefined) continue
+      if (!labels.has(p.group)) labels.set(p.group, String(labels.size))
+      p.group = labels.get(p.group)!
+    }
+  }
+  return JSON.stringify(copy)
+}
+
 export function createHistory(initial: SavedScene, limit = 64) {
   if (!Number.isSafeInteger(limit) || limit < 1) throw new RangeError('Invalid undo limit.')
   const states = [snapshot(initial)]
@@ -120,16 +136,32 @@ async function transaction<T>(
 
 export type ShelfAsset = Omit<AssetData, 'bytes'> & { byteLength: number }
 
-function checkAsset(a: ShelfAsset) {
-  if (!sourceHash(a.hash) || typeof a.name !== 'string' || !a.name ||
+function checkAssetMetadata(a: ShelfAsset) {
+  if (!a || !sourceHash(a.hash) || typeof a.name !== 'string' || !a.name ||
       !Number.isSafeInteger(a.byteLength) || a.byteLength <= 0 ||
       !Number.isSafeInteger(a.triangles) || a.triangles <= 0 ||
-      !(a.preview instanceof Float32Array) || !a.preview.length || a.preview.length % 9 ||
-      a.preview.length / 9 > a.triangles || !a.preview.every(Number.isFinite) ||
       !vector(a.bounds?.min) || !vector(a.bounds?.max) ||
       a.bounds.min.some((v, i) => v > a.bounds.max[i]!)) {
     throw new Error('Invalid source or preview in the local library.')
   }
+}
+
+function validPreview(a: ShelfAsset) {
+  return a.preview instanceof Float32Array && a.preview.length > 0 &&
+    a.preview.length % 9 === 0 && a.preview.length / 9 <= a.triangles &&
+    a.preview.every(Number.isFinite)
+}
+
+function checkAsset(a: ShelfAsset) {
+  checkAssetMetadata(a)
+  if (!validPreview(a)) throw new Error('Invalid display preview in the local library.')
+}
+
+// An empty sample explicitly means "preview unavailable" in memory only.
+// Preserve the hash, original bytes, metadata, favorites and layout references.
+function displayAsset(a: ShelfAsset) {
+  checkAssetMetadata(a)
+  return validPreview(a) ? a : {...a, preview: new Float32Array(0)}
 }
 
 function restore(value: SavedScene | undefined, keys: Set<IDBValidKey>) {
@@ -193,12 +225,12 @@ export async function openStore() {
     const pair = await transaction(db, ['shelf', 'sources'], 'readonly', async tx => {
       const entry: ShelfAsset | undefined = await request(tx.objectStore('shelf').get(hash))
       if (!entry) return null
-      checkAsset(entry)
+      const display = displayAsset(entry)
       const source: Blob | undefined = (await request(tx.objectStore('sources').get(hash)))?.source
       if (!(source instanceof Blob) || source.size !== entry.byteLength) {
         throw new Error('Original STL missing or incomplete: ' + entry.name)
       }
-      return { entry, source }
+      return { entry: display, source }
     })
     if (!pair) return null
     const { hash: key, name, preview, triangles, bounds, creator, sourceUrl, edit, catalog } = pair.entry
@@ -306,7 +338,7 @@ export async function openStore() {
       return transaction(db, ['shelf'], 'readwrite', async tx => {
         const shelf = tx.objectStore('shelf')
         const old: ShelfAsset | undefined = await request(shelf.get(hash))
-        if (!old || old.hash !== hash || old.byteLength !== byteLength || old.triangles !== triangles ||
+        if (!old || !validPreview(old) || old.hash !== hash || old.byteLength !== byteLength || old.triangles !== triangles ||
             min.some((v,i) => v !== old.bounds.min[i]) || max.some((v,i) => v !== old.bounds.max[i])) return
         const next = {...old, preview}
         checkAsset(next)
@@ -337,11 +369,31 @@ export async function openStore() {
         return enriched
       })
     },
+    // Called only with the inspection of the local source Blob, after its
+    // computed digest matches the requested Shelf key. Never write sources or
+    // revisions, and do not replace a healthy preview (including another
+    // window's just-rebuilt preview).
+    async rebuildPreview(asset: AssetData): Promise<ShelfAsset> {
+      const {hash, triangles, bounds, preview, bytes} = asset
+      const replacement = {hash, name:asset.name, triangles, bounds, preview:preview.slice(), byteLength:bytes.byteLength}
+      checkAsset(replacement)
+      return transaction(db, ['shelf'], 'readwrite', async tx => {
+        const shelf = tx.objectStore('shelf')
+        const old: ShelfAsset = await request(shelf.get(hash))
+        checkAssetMetadata(old)
+        if (old.hash !== hash || old.byteLength !== replacement.byteLength || old.triangles !== triangles ||
+            old.bounds.min.some((v,i) => v !== bounds.min[i] || old.bounds.max[i] !== bounds.max[i]))
+          throw new Error('Saved dimensions no longer match the original STL.')
+        if (validPreview(old)) return old
+        const next = {...old, preview:replacement.preview}
+        await request(shelf.put(next))
+        return next
+      })
+    },
     async getShelf(): Promise<ShelfAsset[]> {
       const rows: ShelfAsset[] = await transaction(db, ['shelf'], 'readonly',
         tx => request(tx.objectStore('shelf').getAll()))
-      rows.forEach(checkAsset)
-      return rows
+      return rows.map(displayAsset)
     },
     getAsset,
     // Compatibility for bulk tasks only. Startup should use getShelf().

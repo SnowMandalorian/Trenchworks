@@ -7,7 +7,18 @@ source file paths, device/account IDs and machine telemetry. The printer and
 preset strings identify settings, not a physical printer. No slicer program,
 plugins, proprietary files, or preset download ships with the application.
 
-## Provenance and scope
+## Current authored-support exporter (not enabled for consumer use)
+
+The current control keeps the miniature and authored supports as two editable
+normal parts in a single printable assembly. The 0.20 mm Standard preset
+name identifies the starting profile. The authored export overrides layer
+height to 0.12 mm (first layer 0.20 mm), disables automatic supports and
+disables independent support layer height. Dormant tree parameters do not
+request support generation. The support part has two walls and inner and
+outer wall speeds of 50 mm/s. All part coordinates share one translation.
+The checks below use a synthetic stand and cap, not a converted miniature.
+
+## Base profile provenance and historical auto-tree process
 
 `resinA1Profile.ts` contains the separately identifiable configuration data
 derived from [Bambu Studio v02.09.02.65](https://github.com/bambulab/BambuStudio/tree/v02.09.02.65/resources/profiles/BBL),
@@ -22,7 +33,7 @@ Source/recipe: the tagged profile source above and
 The profile preserves upstream machine start/end/pause, layer change,
 material change, time lapse and filament start/end templates verbatim. They
 are configuration templates, not executed by Iron Foundry Studio. Bambu's
-own slicer resolves them only when you slice. The four process overrides
+own slicer resolves them only when you slice. The historical control’s four process overrides
 are enabling support, choosing automatic tree support, choosing the
 organic tree style, and building from the plate only. Textured PEI is
 selected explicitly; stock A1 Generic PLA temperatures and fan settings
@@ -35,7 +46,7 @@ source and generator available alongside any app distribution carrying it.
 For an A1 with the 0.4 mm nozzle and Textured PEI plate, generic PLA defaults
 are 220 °C nozzle, 65 °C plate, and 60–80% part fan under stock cooling rules.
 Confirm actual hardware and filament, slice and review supports and placement
-before printing. Automatic supports may still need editing, particularly
+before printing. Historical automatic supports may still need editing, particularly
 above other model surfaces or for small details. XY centering does not
 prove room for generated support or brim on a near-full plate. The project is
 not a print job and does not connect to the printer. Version/OS coverage and
@@ -51,10 +62,23 @@ before extracting with `--appimage-extract`. Run:
 
 ```sh
 node --import tsx --test experimental/iron-foundry-studio/tests/resin3mf.test.ts
+python3 experimental/iron-foundry-studio/package/verify_resin_a1.py /path/to/squashfs-root/AppRun
+# Historical control only, not evidence for the current workflow:
 python3 experimental/iron-foundry-studio/package/verify_resin_a1.py \
   /path/to/squashfs-root/AppRun \
-  --stock-profiles /path/to/squashfs-root/resources/profiles/BBL
+  --legacy-control --stock-profiles /path/to/squashfs-root/resources/profiles/BBL
 ```
+
+The default control cold-slices one generated project without external
+settings or auto-arrangement. It compares both named parts' oriented plate-space
+triangles after native re-export, process settings and all 99 wall layers,
+including sample extrusion extents through the stand and cap. The pinned Linux
+CLI retained 24 faces with no generated supports or floating feature markers.
+Unsliced project SHA-256:
+`17c45cdc49c32a3dd2f8ad5a6736692a05c66e61fa792f6f4afe3c6d1943172e`.
+This is an exporter control, not Windows, real conversion or print evidence.
+
+### Historical control only
 
 The optional stock comparison reconstructs the official profile chain,
 applies only the four overrides, passes the supplied full settings to

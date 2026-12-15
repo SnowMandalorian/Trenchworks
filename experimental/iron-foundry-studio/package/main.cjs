@@ -1,5 +1,5 @@
 'use strict'
-const { app, BrowserWindow, dialog, Menu, protocol, session } = require('electron')
+const { app, BrowserWindow, dialog, ipcMain, Menu, protocol, session } = require('electron')
 const path = require('node:path')
 const fs = require('node:fs')
 const { createHash } = require('node:crypto')
@@ -50,6 +50,7 @@ protocol.registerSchemesAsPrivileged([{
 }])
 
 let studio
+require('./advancedResinIpc.cjs').mountAdvancedResin({ipcMain,dialog,app,entry,getWindow:()=>studio})
 async function open() {
   const ses = session.defaultSession
   ses.setPermissionRequestHandler((_wc, _p, respond) => respond(false))
@@ -62,6 +63,7 @@ async function open() {
     title: name, width: 1560, height: 970, minWidth: 1024, minHeight: 680,
     backgroundColor: '#181a1b', show: false,
     webPreferences: {
+      preload: path.join(__dirname,'advancedResinPreload.cjs'),
       sandbox: true, contextIsolation: true, nodeIntegration: false, webSecurity: true,
       webviewTag: false, spellcheck: false, devTools: false,
     },
@@ -69,6 +71,16 @@ async function open() {
   studio.webContents.setWindowOpenHandler(() => ({ action: 'deny' }))
   studio.webContents.on('will-navigate', event => event.preventDefault())
   studio.webContents.on('will-redirect', event => event.preventDefault())
+  // On Electron, preventDefault HERE overrides the renderer's unload veto.
+  // Only an explicit discard may do that. Escape and closing the dialog keep editing.
+  studio.webContents.on('will-prevent-unload', event => {
+    const choice = dialog.showMessageBoxSync(studio, {
+      type: 'warning', title: name, message: 'Your latest changes may not be saved.',
+      detail: 'Keep editing to finish saving or retry a failed save.',
+      buttons: ['Keep editing', 'Close without saving'], defaultId: 0, cancelId: 0, noLink: true,
+    })
+    if (choice === 1) event.preventDefault()
+  })
   await studio.loadURL(entry)
   studio.maximize()
   studio.show()

@@ -6,7 +6,7 @@ This is a separate Shelf → Table → Tray desktop app. It does not replace the
 
 ## Windows x64
 
-Use the verified setup archive if available: extract it, run **Iron-Foundry-Studio-Setup-x64.exe**, and open **Iron Foundry Studio** from Start. No earlier Workbench is required. See [Resin to FDM](RESIN-FDM.md) for the guarded A1 workflow. The portable developer layout is below.
+Use the verified setup archive if available: extract it, run **Iron-Foundry-Studio-Setup-x64.exe**, and open **Iron Foundry Studio** from Start. No earlier Workbench is required. **Support conversion is unavailable in this candidate.** See [Resin to FDM status](RESIN-FDM.md). The portable developer layout is below.
 
 1. Extract the entire Windows ZIP to a new folder. Keep the directory together.
 2. Open **Iron Foundry Studio.exe**. No install, Blender window, Node setup, or local web server is needed.

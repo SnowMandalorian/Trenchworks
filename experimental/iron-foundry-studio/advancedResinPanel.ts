@@ -1,0 +1,256 @@
+import {makeWrapPreview,type WrapPart,type WrapRole} from './advancedResin3d'
+import './advancedResinPanel.css'
+
+type Plan={
+ v:1;sourceSHA256:string;miniature:string[];supports:string[];protected:string[];
+ selected:string[];zoneZ:[number,number];targetDiameterMm:number
+}
+type Review={sourceSHA256:string;token:string;parts:WrapPart[];proposal:Plan}
+type Result={miniature:Uint8Array;supports:Uint8Array;summary:{count:number;min:number;max:number}}
+type Selection={key:string;hash:string;name:string}
+type Bridge={
+ available():Promise<boolean>;choose():Promise<boolean>;inspect(a:Uint8Array,b:string):Promise<Review>;
+ reinforce(token:string,plan:Plan):Promise<Result>;cancel():Promise<boolean>
+}
+type Props={current:()=>Selection|undefined;available:()=>boolean;read:(hash:string)=>Promise<Blob|undefined>;
+ download:(blob:Blob,name:string)=>void}
+type Draft={keep:Set<string>;target:number;flagged:boolean}
+
+function resultPart(id:string,bytes:Uint8Array):WrapPart{
+ const view=new DataView(bytes.buffer,bytes.byteOffset,bytes.byteLength)
+ const faces=view.getUint32(80,true)
+ if(!faces||faces>1_000_000||bytes.length!==84+50*faces)throw Error('The checked output is incomplete.')
+ const preview=new Float32Array(faces*9)
+ const bounds:WrapPart['bounds']=[[Infinity,Infinity,Infinity],[-Infinity,-Infinity,-Infinity]]
+ for(let i=0;i<faces;i++)for(let j=0;j<9;j++){
+   const v=view.getFloat32(96+i*50+j*4,true)
+   if(!Number.isFinite(v))throw Error('The checked output contains an invalid coordinate.')
+   preview[i*9+j]=v
+   bounds[0][j%3]=Math.min(bounds[0][j%3],v)
+   bounds[1][j%3]=Math.max(bounds[1][j%3],v)
+ }
+ return {id,faces,preview,bounds}
+}
+
+// A fresh worker and source/revision binding per request. Cancellation ends
+// packaging immediately, even when a high-resolution archive is compressing.
+function pack(result:Result,name:string,key:string,pair:boolean,signal:AbortSignal):Promise<Blob>{
+ return new Promise((resolve,reject)=>{
+   signal.throwIfAborted()
+   const worker=new Worker(new URL('./advancedResinExport.worker.ts',import.meta.url),{type:'module'})
+   const finish=(file?:Blob,error?:string)=>{
+     clearTimeout(timer);signal.removeEventListener('abort',cancel);worker.terminate()
+     if(file instanceof Blob&&file.size>0)resolve(file)
+     else reject(Error(error||'The checked project could not be packaged.'))
+   }
+   const cancel=()=>finish(undefined,'Cancelled.')
+   const timer=setTimeout(()=>finish(undefined,'Packaging took too long. Nothing was saved.'),120_000)
+   signal.addEventListener('abort',cancel,{once:true})
+   worker.onerror=worker.onmessageerror=()=>finish()
+   worker.onmessage=e=>e.data?.key===key?finish(e.data.file,e.data.error):finish()
+   try{worker.postMessage({miniature:result.miniature,supports:result.supports,name,key,pair})}
+   catch{finish()}
+ })
+}
+
+export function mountAdvancedResin(p:Props){
+ const bridge=(window as Window&{ifsAdvancedResin?:Bridge}).ifsAdvancedResin
+ const d=<T extends HTMLElement=HTMLElement>(id:string)=>document.getElementById('adv-'+id) as T
+ const button=(id:string)=>d<HTMLButtonElement>(id)
+ const dialog=d<HTMLDialogElement>('dialog'), target=d<HTMLInputElement>('target'),isolate=d<HTMLInputElement>('isolate')
+ let source:Selection|undefined, review:Review|undefined, mesh:ReturnType<typeof makeWrapPreview>|undefined
+ let result:{out:Result;project:Blob;parts:WrapPart[]}|undefined
+ let enabled=false,verified=false,after=false,focus=false,picked:string|undefined
+ let task:AbortController|undefined
+ let draft:Draft={keep:new Set(),target:1.3,flagged:false}
+ const history:Draft[]=[]
+ const roles=new Map<string,WrapRole>()
+ const ready=()=>!!(source&&dialog.open&&source.key===p.current()?.key&&source.hash===p.current()?.hash&&p.available())
+ const valid=(ctl:AbortController)=>task===ctl&&!ctl.signal.aborted&&ready()
+ const status=(s:string,err=false)=>{d('status').textContent=s;d('status').dataset.error=String(err)}
+ const fileName=()=> (source!.name.replace(/\.stl$/i,'').replace(/[^a-z0-9 _-]/gi,'_').slice(0,60)||'Miniature')+'-A1'
+ function release(){
+   task?.abort()
+   if(enabled)void bridge?.cancel().catch(()=>{})
+   mesh?.dispose();mesh=undefined;review=result=picked=undefined;roles.clear();history.length=0
+   d('parts').replaceChildren();focus=isolate.checked=false;d<HTMLDetailsElement>('list').open=false
+ }
+ function sync(){
+   if(source&&dialog.open&&!ready()){
+     release();source=undefined
+     status('Your selection changed. Reopen the original to start again. Nothing was saved.',true)
+   }
+   button('open').disabled=!enabled||!p.current()||!p.available()||!!task||dialog.open
+   d('help').textContent=enabled?'Select one pre-supported STL. Only a separate copy will be made.':
+     'Support conversion is unavailable in this build. No replacement supports will be generated.'
+   d('progress').hidden=button('cancel').hidden=!task
+   button('cancel').disabled=!!task?.signal.aborted
+   d('review').hidden=!review
+   d('edit').hidden=!!result
+   d('preview').hidden=!result
+   for(const id of ['a1','pair','compare','revert'])button(id).disabled=!!task||!result
+   if(!review)return
+   const n=review.proposal.selected.length-draft.keep.size
+   button('run').disabled=!!task||!!result||draft.flagged||n<1
+   button('undo').disabled=button('reset').disabled=!!task||!history.length
+   target.disabled=button('wrong').disabled=button('focus').disabled=isolate.disabled=!!task||!!result
+   button('focus').textContent=focus?'Show whole model':'Show only eligible shafts'
+   button('focus').setAttribute('aria-pressed',String(focus))
+   target.value=String(Math.round(draft.target*10))
+   d('mm').textContent=draft.target.toFixed(1)+' mm'
+   const total=review.proposal.selected.length
+   d('count').textContent=total===1?(n?'One eligible shaft selected.':'The only eligible shaft is protected.'):
+     n+' of '+total+' eligible shafts selected.'
+   d('view').textContent=after?'Checked copy':'Original'
+   button('compare').textContent=after?'Show original':'Show checked copy'
+ }
+ function paint(reload=false){
+   if(!mesh||!review)return
+   if(reload)mesh.load(result&&after?result.parts:review.parts,true)
+   if(result){
+     mesh.highlight(after?new Map([['model','sculpt'],['supports','editable']]):roles,new Set())
+     d('picked').textContent='The Table and original STL have not changed.'
+     return
+   }
+   mesh.highlight(roles,draft.keep,picked,!!picked&&isolate.checked,focus?new Set(review.proposal.selected):undefined)
+   const n=review.parts.findIndex(q=>q.id===picked)
+   const desc=n<0?'Tap a shaft or inspect the parts list.':('Part '+(n+1)+' · '+(
+     roles.get(picked!)==='sculpt'?'Miniature · locked':draft.keep.has(picked!)?'Protected by you':
+     review.proposal.selected.includes(picked!)?'Shaft · eligible for thickening':'Support or base · locked'))
+   d('picked').textContent=desc
+ }
+ function remember(next:Draft){
+   if(task||result||!review)return
+   history.push(draft);if(history.length>64)history.shift()
+   draft=next;refresh()
+ }
+ function refresh(){
+   status(draft.flagged?'A role is in doubt. This model needs a fresh review, not an automatic change. Nothing was exported.':
+     review!.proposal.selected.length===draft.keep.size?'No shafts selected. Tap one to restore it.':
+     'Check both colors. If the artwork and supports are mixed, stop before saving.',draft.flagged)
+   sync();paint()
+ }
+ function tap(id:string,toggle=true){
+   if(!review||!mesh||task||result)return
+   picked=id
+   if(toggle&&review.proposal.selected.includes(id)){
+     const keep=new Set(draft.keep)
+     if(keep.has(id))keep.delete(id);else keep.add(id)
+     remember({...draft,keep})
+   }else paint()
+ }
+ function load(r:Review){
+   review=r;after=false
+   draft={keep:new Set(),target:r.proposal.targetDiameterMm,flagged:false}
+   for(const id of r.proposal.miniature)roles.set(id,'sculpt')
+   for(const id of r.proposal.supports)roles.set(id,'editable')
+   for(const id of r.proposal.protected)roles.set(id,'protected')
+   const rows=document.createDocumentFragment()
+   for(const [i,part] of r.parts.entries()){
+     const row=document.createElement('button');row.type='button'
+     const can=r.proposal.selected.includes(part.id)
+     row.textContent='Part '+(i+1)+' · '+(roles.get(part.id)==='sculpt'?'Miniature':can?'Shaft':'Support / base')+' · '+part.faces.toLocaleString()+' faces'
+     row.onclick=()=>{focus=false;sync();tap(part.id,false)};rows.append(row)
+     if(can){
+       const toggle=document.createElement('button');toggle.textContent='Protect / restore shaft '+(i+1)
+       toggle.onclick=()=>tap(part.id);rows.append(toggle)
+     }
+   }
+   d('parts').replaceChildren(rows);sync()
+   try{
+     mesh=makeWrapPreview(d<HTMLCanvasElement>('map'),tap);mesh.load(r.parts);refresh()
+   }catch{
+     release()
+     status('Could not display every part in 3D. No conversion can run without a complete preview.',true)
+   }
+ }
+ async function action(fn:(ctl:AbortController)=>Promise<void>){
+   if(!enabled||!bridge||task||!ready())return
+   const ctl=new AbortController();task=ctl;sync()
+   try{await fn(ctl)}
+   catch(err){
+     if(valid(ctl))status(err instanceof Error?err.message:'Could not verify these supports. No files were saved.',true)
+   }finally{if(task===ctl)task=undefined;sync()}
+ }
+ button('open').onclick=()=>{
+   if(button('open').disabled)return
+   source=p.current();if(!source)return
+   d('source').textContent=source.name+' · Original STL orientation and size, not the Table pose.'
+   dialog.showModal()
+   void action(async ctl=>{
+     if(!verified){
+       status('First use: select your local Advanced 1.6.1 ZIP. It stays on this computer.')
+       const ok=await bridge!.choose()
+       if(!valid(ctl))return
+       if(!ok){status('Setup cancelled. Nothing changed.');return}
+       verified=true
+     }
+     status('Checking the original and identifying the miniature, supports and base…')
+     const hash=source!.hash,blob=await p.read(hash)
+     if(!valid(ctl))return
+     if(!blob||blob.size>17_500_084)throw Error('Use a complete binary STL with at most 350,000 triangles.')
+     const original=new Uint8Array(await blob.arrayBuffer())
+     if(!valid(ctl))return
+     const r=await bridge!.inspect(original,hash)
+     if(!valid(ctl))return
+     if(r.sourceSHA256!==hash||r.proposal?.sourceSHA256!==hash)throw Error('No verified support plan for this original. Nothing changed.')
+     load(r)
+   })
+ }
+ button('close').onclick=()=>dialog.close()
+ dialog.addEventListener('keydown',e=>e.stopPropagation())
+ dialog.addEventListener('close',()=>{release();source=undefined;sync()})
+ button('cancel').onclick=()=>{
+   release();status('Cancelled. The original and Table are unchanged.');sync()
+ }
+ isolate.oninput=()=>{focus=false;sync();paint()}
+ button('focus').onclick=()=>{focus=!focus;isolate.checked=false;picked=undefined;sync();paint()}
+ button('wrong').onclick=()=>remember({...draft,flagged:true})
+ button('undo').onclick=()=>{if(history.length&&!task&&!result){draft=history.pop()!;refresh()}}
+ button('reset').onclick=()=>{
+   if(!review||task||result)return
+   history.length=0;picked=undefined;focus=isolate.checked=false
+   draft={keep:new Set(),target:review.proposal.targetDiameterMm,flagged:false};refresh()
+ }
+ target.oninput=()=>remember({...draft,target:target.valueAsNumber/10})
+ button('run').onclick=()=>void action(async ctl=>{
+   if(!review||result||draft.flagged)return
+   const {token,proposal}=review
+   const plan={...proposal,targetDiameterMm:draft.target,selected:proposal.selected.filter(id=>!draft.keep.has(id)),
+     supports:proposal.supports.filter(id=>!draft.keep.has(id)),protected:[...proposal.protected,...draft.keep]}
+   if(!plan.selected.length)return
+   status('Thickening the selected shafts and verifying the miniature, clearances and final diameters…')
+   const out=await bridge!.reinforce(token,plan)
+   if(!valid(ctl))return
+   status('Checking A1 fit and preparing the two-part project…')
+   const name=fileName(),project=await pack(out,name,source!.key,false,ctl.signal)
+   if(!valid(ctl))return
+   const parts=[resultPart('model',out.miniature),resultPart('supports',out.supports)]
+   result={out,project,parts};after=true
+   try{paint(true)}catch{
+     result=undefined;after=false;paint(true)
+     throw Error('The checked preview could not be drawn. No files were saved.')
+   }
+   const {count,min,max}=out.summary
+   d('measures').textContent=count+' edited shaft'+(count===1?'':'s')+' · measured '+min.toFixed(3)+'–'+max.toFixed(3)+' mm. No new supports generated.'
+   status('A1 project prepared. Check the sliced layers before printing.')
+   if(valid(ctl))p.download(project,name+'.3mf')
+ })
+ button('compare').onclick=()=>{if(result&&!task){after=!after;paint(true);sync()}}
+ button('revert').onclick=()=>{
+   if(!result||task)return
+   result=undefined;after=false;focus=isolate.checked=false;paint(true);sync()
+   status('Checked copy discarded. Your Table never changed. Any file you saved stays on disk.')
+ }
+ button('a1').onclick=()=>{if(result&&ready()&&!task)p.download(result.project,fileName()+'.3mf')}
+ button('pair').onclick=()=>void action(async ctl=>{
+   if(!result)return
+   status('Packing the aligned STLs…')
+   const name=fileName(),file=await pack(result.out,name,source!.key,true,ctl.signal)
+   if(!valid(ctl))return
+   p.download(file,name+'-aligned.zip');status('Import both STLs together. Do not arrange them separately.')
+ })
+ void bridge?.available().then(x=>{enabled=x===true;sync()}).catch(()=>{})
+ sync()
+ return {sync}
+}

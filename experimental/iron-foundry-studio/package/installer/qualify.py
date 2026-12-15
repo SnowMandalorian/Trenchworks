@@ -1,4 +1,5 @@
 """Install, launch and remove the exact deliverable only on a disposable Windows runner."""
+import argparse
 import os
 from pathlib import Path
 import subprocess
@@ -75,7 +76,7 @@ def test(out):
         installed.pop(extra, None)
     check(installed == expected, 'Installed files differ from verified payload')
     print('PASS per-user uninstall record, Start and desktop shortcuts, payload hashes:', len(installed))
-    subprocess.run([sys.executable, '-u', HERE.parent / 'candidate_smoke.py', exe],
+    subprocess.run([sys.executable, '-u', HERE.parent / 'candidate_smoke.py', exe, '--ordinary-only'],
                    check=True, timeout=360)
     check(profile.is_dir(), 'Missing Studio persistence folder')
     marker = profile / 'test-preserve.txt'
@@ -91,8 +92,16 @@ def test(out):
     with setup.open('rb') as f:
         check(portable.digest(f) == original, 'Setup changed after qualification')
     print('PASS uninstall removes installed files, registration and shortcuts; profile retained')
-    print('Qualified unsigned installer SHA256:', original)
+    print('Ordinary checks only, NOT release qualification. Unsigned setup SHA256:', original)
 
 
 if __name__ == '__main__':
-    test(Path(sys.argv[1]).resolve())
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('out', type=Path)
+    parser.add_argument('--ordinary-only', action='store_true',
+                        help='Install, exercise disabled state and uninstall, without qualifying release.')
+    options = parser.parse_args()
+    test(options.out.resolve())
+    if not options.ordinary_only:
+        from resin_smoke import require_native_release
+        require_native_release()

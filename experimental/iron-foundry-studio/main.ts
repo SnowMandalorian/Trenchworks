@@ -1,5 +1,6 @@
 import {bindResize} from './precisionPanel'
-import {mountResinPanel} from './resinPanel'
+import './resinPanel.css'
+import {mountAdvancedResin} from './advancedResinPanel'
 import {hasResizedSource} from './precision'
 import {mountSeating} from "./ferrari-ux";
 import {fitPanel} from './fitPanel'
@@ -14,6 +15,7 @@ import {catalogParts,type CatalogPart} from './catalog';
 import {inspectAsset,type AssetData} from './assets';
 import {openStore,createHistory,type SavedScene,type ShelfAsset,type DenseRecord,type CheckNote} from './storage';
 import {createTable} from './table';
+import {checkDrop, dropPlan} from './quickDrop';
 import {mountSceneList} from './scene-list';
 import {mountProjects} from './projectShelf';
 import {runGeometry,STUDIO_SOLID_FACES} from './geometry';
@@ -30,6 +32,7 @@ let scene:SavedScene={version:1,pieces:[],favoriteHashes:[]};
 let history=createHistory(scene);
 const assets=new Map<string,ShelfAsset>();
 let selected:string|null=null;
+let committedGeneration=0;
 let revision=0, saveGeneration=0, pendingSaves=0, applying=false, saveQueue=Promise.resolve(), importAbort:AbortController|undefined;
 let active:AbortController|undefined;
 // Only ordinary previews can become replacements or go through print export.
@@ -59,23 +62,21 @@ function canChange(){
 }
 const selectedPiece=()=>scene.pieces.find(p=>p.id===selected);
 const currentAsset=()=>{const p=selectedPiece();return p&&assets.get(p.hash);};
-const resinPanel=mountResinPanel({
+const advancedResin=mountAdvancedResin({
  current:()=>{
-   const piece=selectedPiece(),a=currentAsset();
-   if(!piece||!a||piece.group)return undefined;
-   return {key:[revision,piece.id,piece.hash,piece.rotation,piece.scale,piece.mirror].join(':'),hash:piece.hash,
-     name:piece.label??a.name,rotation:piece.rotation,scale:piece.scale,mirror:piece.mirror,preview:a};
+   const piece=selectedPiece(),a=currentAsset()
+   if(!piece||!a||piece.group)return undefined
+   return {key:[revision,piece.id,piece.hash].join(':'),hash:piece.hash,name:piece.label??a.name}
  },
- allowed:()=>loaded&&!active&&!importAbort&&!applying,
+ available:()=>loaded&&!active&&!importAbort&&!applying,
  read:async hash=>(await storage?.getSourceBlob(hash))??undefined,
- thumbnail,download:offerDownload,
-});
-
+ download:offerDownload,
+})
 const resizePanel=bindResize((id,change)=>pose(id,change),canChange,()=>{
  if(align.current())align.cancel();
  if(result||repairPair.length){invalidate();by('result').hidden=true;by('result-image').hidden=true;btn('cancel').hidden=true;}
 });
-const table=(()=>{try{return createTable(by('table'),pick,(id,p,fit)=>fit?applyFit(fit):pose(id,{position:p}),()=>{if(align.current())align.cancel();return canChange()},(id,pos)=>align.drag(id,pos),()=>loaded&&!active&&!applying&&!align.current());}catch{by('table').textContent='3D view unavailable. Enable hardware acceleration or use a compatible graphics driver. Placement controls still work.';return {showFit:(_?:PlacementPreview)=>{},cancelDrag:()=>{},render:()=>{},dropPosition:()=>undefined,flipView:()=>{},fit:()=>{},guide:()=>{},dispose:()=>{}};}})();
+const table=(()=>{try{return createTable(by('table'),pick,(id,p,fit,settle)=>fit?applyFit(fit):settle?dropMove(id,p):pose(id,{position:p}),()=>{if(align.current())align.cancel();return canChange()},(id,pos)=>align.drag(id,pos),()=>loaded&&!active&&!applying&&!align.current());}catch{by('table').textContent='3D view unavailable. Enable hardware acceleration or use a compatible graphics driver. Placement controls still work.';return {showFit:(_?:PlacementPreview)=>{},cancelDrag:()=>{},render:()=>{},dropPosition:()=>undefined,flipView:()=>{},fit:()=>{},guide:()=>{},dispose:()=>{}};}})();
 function applyFit(f:PlacementPreview){
  if(!canChange())return
  pose(f.pose.id,f.pose)
@@ -87,7 +88,7 @@ function applyFit(f:PlacementPreview){
 function view(f?:PlacementPreview){
  table.render(scene.pieces.flatMap(p=>{
    const data=assets.get(p.hash)
-   return data?[{...(f?.pose.id===p.id?f.pose:p),positions:data.preview,sourceBounds:data.bounds}]:[]
+   return data?.preview.length?[{...(f?.pose.id===p.id?f.pose:p),positions:data.preview}]:[]
  }),selected)
  table.showFit(f)
 }
@@ -109,10 +110,29 @@ function pick(id:string){if(!canChange()||id===selected)return; invalidate();sel
 function invalidate(){clearRepair();phase('');align.reset();field('embed').checked=false;revision++;const had=Boolean(active||result);active?.abort();active=undefined;result=undefined;if(had)status('Preview cleared because the table changed. Your originals are unchanged.');}
 function queueSave(){
  const snapshot=structuredClone(scene),generation=++saveGeneration;
+ const badge=by('save'),retry=btn('retry-save');
  pendingSaves++;
- by('save').textContent='Saving…';
- saveQueue=saveQueue.catch(()=>{}).then(async()=>{if(!storage)throw Error('Storage unavailable');await storage.saveScene(snapshot);if(generation===saveGeneration)by('save').textContent='Saved on this device';}).catch(()=>{if(generation===saveGeneration)by('save').textContent='Not saved. Local storage could not write this change.';}).finally(()=>{pendingSaves--;});
+ badge.textContent='Saving…';
+ badge.dataset.error='false';
+ retry.hidden=true;
+ saveQueue=saveQueue.then(async()=>{
+   try{
+     if(!storage)throw Error('Storage unavailable');
+     await storage.saveScene(snapshot);
+     committedGeneration=generation;
+     if(generation===saveGeneration)badge.textContent='Saved on this device';
+   }catch{
+     // Dirty even after the transaction finishes. Retrying captures the latest
+     // scene without adding an Undo entry or activating an outdated snapshot.
+     if(generation===saveGeneration){
+       badge.textContent='Not saved. Retry before closing to keep your changes.';
+       badge.dataset.error='true';
+       retry.hidden=false;
+     }
+   }finally{pendingSaves--;}
+ });
 }
+btn('retry-save').onclick=()=>{if(!btn('retry-save').hidden)queueSave();};
 function setScene(next:SavedScene,makeHistory=true){
  if(active){canChange();return;}
  invalidate();scene=next;if(makeHistory)history.commit(next);
@@ -130,11 +150,56 @@ function shelf({bytes,...rest}:AssetData):ShelfAsset{return {...rest,byteLength:
 function placed(asset:Pick<AssetData,'hash'>,position:Piece['position']=[0,0,0]):Piece{
  return {id:crypto.randomUUID(),hash:asset.hash,position,rotation:0,scale:1,mirror:false};
 }
+function dropMove(id:string,position:Piece['position']){
+ const p=scene.pieces.find(q=>q.id===id)
+ if(p&&!p.group)void settlePiece({...p,position},false)
+}
+async function settlePiece(p:Piece,adding:boolean){
+ if(!canChange())return
+ if(importAbort){render();align.message('Wait for the import before dropping. Nothing moved.',true);return}
+ const controller=new AbortController()
+ const escape=(e:KeyboardEvent)=>{if(e.key==='Escape'&&active===controller)controller.abort()}
+ try{
+   const plan=dropPlan(p,scene.pieces,assets)
+   let landing={z:plan.z,onTable:true,face:true}
+   if(plan.nearby.length){
+     invalidate()
+     const stamp=revision
+     active=controller
+     render();renderShelf()
+     align.message('Checking the full footprint · Esc to cancel')
+     window.addEventListener('keydown',escape)
+     landing=await checkDrop(p,plan,assets,async hash=>(await storage?.getSourceBlob(hash))??undefined,controller.signal)
+     if(active!==controller||revision!==stamp||controller.signal.aborted)return
+     active=undefined
+     renderShelf()
+   }
+   const position:Piece['position']=[p.position[0],p.position[1],landing.z]
+   if(adding){
+     selected=p.id
+     setScene({...scene,pieces:[...scene.pieces,{...p,position}]})
+     if(scene.pieces.length===1)table.fit()
+   }else pose(p.id,{position})
+   const note=landing.onTable?'Placed on the table.':landing.face?'Placed at first surface contact. Pieces stay separate.':'First contact only. Check balance and gaps.'
+   status(note+' Undo to move back.')
+   if(!landing.face&&!landing.onTable)align.message(note,true)
+ }catch(e){
+   if(controller.signal.aborted&&active!==controller)return
+   if(active===controller)active=undefined
+   render();renderShelf()
+   const reason=controller.signal.aborted?'Drop cancelled.':e instanceof Error?e.message:'Drop unavailable.'
+   const note=reason+' Nothing moved.'+(controller.signal.aborted?'':' Use Alt-drag for manual placement.')
+   status(note,true);align.message(note,true)
+ }finally{
+   window.removeEventListener('keydown',escape)
+ }
+}
 function add(hash:string,drop?:DragEvent){
- const a=assets.get(hash);if(!canChange()||!a)return;
+ const a=assets.get(hash);if(!canChange()||!a?.preview.length)return;
  const where=drop?table.dropPosition(drop,a.bounds):undefined;
  if(drop&&!where){status('Couldn’t find a surface at that angle. Try from above, or use Place on Table.');return;}
  const p=placed(a,where??[scene.pieces.length*12-a.bounds.min[0],-a.bounds.min[1],-a.bounds.min[2]]);
+ if(drop&&!drop.altKey){void settlePiece(p,true);return}
  selected=p.id;setScene({...scene,pieces:[...scene.pieces,p]});if(scene.pieces.length===1)table.fit();
 }
 function button(text:string,fn:()=>void){const b=document.createElement('button');b.textContent=text;b.onclick=fn;return b;}
@@ -152,8 +217,15 @@ function thumbnail(a:Pick<AssetData,'preview'|'bounds'>,canvas:HTMLCanvasElement
  for(const j of tris){const p=project(j),q=project(j+3),r=project(j+6),side=(q[0]-p[0])*(r[1]-p[1])-(q[1]-p[1])*(r[0]-p[0]);cx.fillStyle=side>0?'#cfb895':'#998467';cx.beginPath();cx.moveTo(p[0],p[1]);cx.lineTo(q[0],q[1]);cx.lineTo(r[0],r[1]);cx.closePath();cx.fill();cx.stroke();}
 }
 function renderShelf(){
+ const missing=[...assets.values()].filter(a=>!a.preview.length).length;
+ const warning=by('preview-warning');
+ warning.hidden=missing===0;
+ warning.textContent=missing ? (missing===1?'One preview is':missing+' previews are')+
+   ' unavailable. The saved layouts still include these pieces. Use Rebuild preview to check the local STL and restore its display.' : '';
  drawShelf({
    assets,favorites:scene.favoriteHashes,canMutate:()=>loaded&&!active&&!applying,
+   canRebuild:()=>loaded&&!active&&!applying&&!importAbort,
+   rebuild:hash=>void rebuildPreview(hash),
    place:add,toggle:hash=>{
      const fav=scene.favoriteHashes.includes(hash);
      setScene({...scene,favoriteHashes:fav?scene.favoriteHashes.filter(x=>x!==hash):[...scene.favoriteHashes,hash]});
@@ -178,12 +250,13 @@ function modes(){
  btn('preview').textContent=kind==='export'?'Check selected STL':'Preview edit';
 }
 function render(){
- resinPanel.refresh();
+ advancedResin.sync();
  const piece=selectedPiece(),a=currentAsset();by('selection').textContent=piece?.label??a?.name??'Select a piece on the table.';
  const locked=Boolean(active);
  seating.render(piece, scene.pieces, assets, locked || !loaded || applying || !!importAbort);
  by<HTMLFieldSetElement>('pose').disabled=!piece||locked;
- field('stl').disabled=!loaded||locked;
+ field('stl').disabled=!loaded||locked||!!importAbort;
+ document.querySelector('label[for="stl"]')!.setAttribute('aria-disabled',String(field('stl').disabled));
  by('table-guidance').dataset.locked=String(locked);
  by('table-guidance').textContent=locked?'Checking · Table locked · Drag empty space to orbit · Scroll to zoom':'Drop a piece onto a surface · Alt-drag to keep height · Drag empty space to orbit';
  by<HTMLFieldSetElement>('tools').disabled=!piece||locked||Boolean(importAbort)||!!piece.group;
@@ -213,6 +286,7 @@ function render(){
 }
 function friendly(e:unknown){
  const m=e instanceof Error?e.message:String(e);const lower=m.toLowerCase();
+ if(/^(Surface check incomplete|Geometry timed out)/.test(m))return m;
  if(/new seam|Crossing surfaces|local repair|Crossings remain|cavities|changed too much/i.test(m))return m;
  if(/missing or incomplete|missing original/i.test(m))return 'I couldn’t read the whole original STL. Keep your source file and try a verified backup.';
  if(/checksum/i.test(m))return 'The saved original didn’t match its checksum. The model on the Table is unchanged.';
@@ -414,7 +488,11 @@ async function apply(){
    }
    selected=replacement.id;
    const pieces=scene.pieces.flatMap(p=>p.id===output.sourceIds[0]?[replacement]:output.sourceIds.includes(p.id)?[]:[p]);
-   setScene({...scene,pieces});status('Replaced on Table. Undo brings back the previous placement. The originals are still on the Shelf.');
+   // All awaited work is complete. Derive control availability once with the
+   // final state while the workspace remains inert until this stack unwinds.
+   applying=false;
+   setScene({...scene,pieces});
+   status('Replaced on Table. Working copy saved on the Shelf. Undo restores the previous placement.');
  }catch{status('Could not save this result. The table and originals are unchanged.',true);}
  finally{applying=false;workspace.inert=false;btn('apply').disabled=false;renderShelf();}
 }
@@ -431,8 +509,40 @@ function download(){
 document.addEventListener('pointerdown',e=>{
  if(active&&e.target instanceof Element&&e.target.closest('#pieces button,#pose,#tools,#undo,#redo,#assets button:disabled,label[for="stl"]'))canChange();
 },true);
+async function rebuildPreview(hash:string){
+ const entry=assets.get(hash), s=storage;
+ if(!entry||entry.preview.length||!s||!canChange()||importAbort)return;
+ const controller=new AbortController();importAbort=controller;
+ const progress=by<HTMLProgressElement>('progress'), cancel=btn('cancel-import');
+ progress.value=0;progress.hidden=false;cancel.hidden=false;cancel.textContent='Cancel preview rebuild';
+ render();renderShelf();
+ status('Checking the original STL for '+entry.name+'…');
+ try{
+   const source=await s.getSourceBlob(hash);
+   controller.signal.throwIfAborted();
+   if(!source||source.size!==entry.byteLength)throw Error('The local original STL is missing or incomplete.');
+   const rebuilt=await inspectAsset(new File([source],entry.name),p=>{progress.value=p;},controller.signal);
+   controller.signal.throwIfAborted();
+   if(rebuilt.hash!==hash)throw Error('The local original STL did not match its checksum.');
+   // The check is finished. Do not offer cancellation mid-transaction.
+   cancel.hidden=true;
+   status('Saving rebuilt preview…');
+   assets.set(hash,await s.rebuildPreview(rebuilt));
+   status('Preview rebuilt. The original STL and its placements were not changed.');
+ }catch(e){
+   status(controller.signal.aborted?'Preview rebuild cancelled. Nothing was changed.' :
+     'Preview not rebuilt. '+(e instanceof Error?e.message:'Could not read the local STL.')+' No original or placement was written.',
+     !controller.signal.aborted);
+ }finally{
+   importAbort=undefined;progress.hidden=true;cancel.hidden=true;cancel.textContent='Cancel import';
+   render();renderShelf();
+ }
+}
 field('stl').onchange=async()=>{
- const files=Array.from(field('stl').files??[]);field('stl').value='';if(!canChange()||importAbort||!storage||!files.length)return;
+ const files=Array.from(field('stl').files??[]);field('stl').value='';
+ if(!files.length)return;
+ if(importAbort){status('Another import is running. Choose these files again when it finishes.',true);return;}
+ if(!canChange()||!storage)return;
  const controller=new AbortController();importAbort=controller;render();by('progress').hidden=false;btn('cancel-import').hidden=false;
  let imported=0,refreshed=0;
  try{for(const selectedFile of files){
@@ -505,7 +615,7 @@ btn('cancel').onclick=()=>{
  status('Check cancelled — nothing changed.');
  record('cancel','Check cancelled — nothing changed. '+name);
 };
-window.addEventListener('beforeunload',e=>{if(pendingSaves||applying||savingCopy){e.preventDefault();e.returnValue='';}});
+window.addEventListener('beforeunload',e=>{if(pendingSaves||committedGeneration!==saveGeneration||applying||savingCopy){e.preventDefault();e.returnValue='';}});
 field('stl').disabled=true;renderShelf();render();
 openStore().then(async s=>{
  storage=s;

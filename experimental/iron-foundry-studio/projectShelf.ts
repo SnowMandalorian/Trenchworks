@@ -1,6 +1,6 @@
 import { sha256 } from '@noble/hashes/sha256'
 import { bytesToHex } from '@noble/hashes/utils'
-import type { LocalProject, SavedScene, ShelfAsset, openStore } from './storage'
+import { layoutKey, type LocalProject, type SavedScene, type ShelfAsset, type openStore } from './storage'
 import {width, height} from './shelfRaster'
 import './projectShelf.css'
 
@@ -32,7 +32,6 @@ function button(text: string, click: () => void, cls?: string) {
 
 const count = (pieces: Pieces) => pieces.length + (pieces.length === 1 ? ' piece' : ' pieces')
 const when = new Intl.DateTimeFormat(undefined, {dateStyle: 'medium', timeStyle: 'medium'})
-const snapshotKey = (pieces: Pieces) => JSON.stringify(pieces, ['id','label','hash','position','rotation','scale','mirror'])
 
 // A plan of transformed footprints, explicitly not a render of the print mesh.
 // Calculate it only for visible cards, from full bounds & the saved transform.
@@ -89,7 +88,7 @@ function sceneSample(pieces: Pieces, assets: Host['assets']) {
   const limit = 120_000
   if (!pieces.length || pieces.length>limit) return
   const items = pieces.map(piece=>({piece, asset:assets.get(piece.hash)}))
-  if (items.some(item=>!item.asset)) return
+  if (items.some(item=>!item.asset?.preview.length)) return
   const total=items.reduce((n,item)=>n+item.asset!.preview.length/9,0)
   const preview=new Float32Array(9*Math.min(total,limit))
   const min=[Infinity,Infinity,Infinity], max=[-Infinity,-Infinity,-Infinity]
@@ -353,7 +352,7 @@ export function mountProjects(host: Host) {
     const target=row?.pieces??[]
     const current=host.scene()
     const rev=host.revision()
-    const same=snapshotKey(current.pieces)===snapshotKey(target)
+    const same=layoutKey(current.pieces,'membership')===layoutKey(target,'membership')
     const checkpoint=current.pieces.length>0 && !same
     const header=element('h3',row?.name??'Start with an empty table?')
     const info=element('p',row ? edition+' · '+count(target)+' · '+when.format(row.created) : 'Only placed pieces will be cleared.')
@@ -373,7 +372,7 @@ export function mountProjects(host: Host) {
       try {
         if(row) {
           const fresh=await host.store.readProject(row.id)
-          if(snapshotKey(fresh.pieces)!==snapshotKey(target)) throw Error('changed')
+          if(layoutKey(fresh.pieces,'stored')!==layoutKey(target,'stored')) throw Error('changed')
           await checkOriginals(host,fresh.pieces,controller.signal,say)
         }
         controller.signal.throwIfAborted()
