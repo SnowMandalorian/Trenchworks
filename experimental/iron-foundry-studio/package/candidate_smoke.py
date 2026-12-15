@@ -72,7 +72,7 @@ def inspect(data, scale=1):
           f'{volume6/6:.4f} mm³, sha256={sha256(data).hexdigest()}', flush=True)
 
 
-def native_save(pid, target, cancel=False, pattern='*join*.stl'):
+def native_save(pid, target, cancel=False):
     """Control only the file dialog owned by our own test process. No global keystrokes."""
     import ctypes as c
     from ctypes import wintypes as wt
@@ -128,11 +128,17 @@ def native_save(pid, target, cancel=False, pattern='*join*.stl'):
     # the shell's internal picker. The hosted runner has a disposable desktop.
     folders = [Path.home() / name for name in ('Downloads', 'Documents', 'Desktop')]
     folders.append(target.parent)
+    label = text.value.strip()
+    suffix = target.suffix.lower()
+    if not label or Path(label).name != label or suffix not in ('.stl', '.3mf'):
+        raise RuntimeError('Unexpected native dialog filename')
+    name = label if label.lower().endswith(suffix) else label + suffix
     def joins():
-        return {f for folder in folders for f in folder.glob(pattern) if f.is_file()}
+        return {folder / name for folder in folders if (folder / name).is_file()}
     before = joins()
-    if target.exists() or before or any(folder.joinpath(text.value).exists() for folder in folders if text.value):
-        raise RuntimeError('Unexpected prior join on test desktop')
+    if target.exists() or before:
+        raise RuntimeError('Unexpected existing native destination: ' +
+                           ', '.join(sorted(str(p) for p in before)))
     if not ui.PostMessageW(button, 0x00F5, 0, 0):  # BM_CLICK
         raise RuntimeError('Cannot click native dialog button')
     until(lambda: not ui.IsWindowVisible(hwnd), 'Save As did not close')
@@ -143,7 +149,7 @@ def native_save(pid, target, cancel=False, pattern='*join*.stl'):
     else:
         try:
             created = until(lambda: [p for p in joins() - before if p.stat().st_size > 84],
-                            'No fresh STL in the default native Save As location')
+                            'No fresh output in the default native Save As location')
         except TimeoutError:
             print('Synthetic output diagnostics:', [
                 (p.parent.name, p.name, p.stat().st_size) for folder in folders
@@ -306,7 +312,7 @@ def run(exe):
                         raise RuntimeError(f'Changed originals or renderer errors: {errors}')
                     print('PASS two sources restored; saved STL reimported and rechecked', flush=True)
                 from resin_smoke import check_resin
-                check_resin(page, root, (lambda target: native_save(proc.pid, target, pattern='*-FDM.3mf')) if win else None)
+                check_resin(page, root, (lambda target: native_save(proc.pid, target)) if win else None)
                 page.close()
                 if proc.wait(timeout=15) != 0:
                     raise RuntimeError('Studio did not exit cleanly')
