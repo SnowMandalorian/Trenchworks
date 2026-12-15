@@ -1,3 +1,6 @@
+import {bindResize} from './precisionPanel'
+import {hasResizedSource} from './precision'
+import {mountSeating} from "./ferrari-ux";
 import {fitPanel} from './fitPanel'
 import {duplicate,members,rigid} from './assembly'
 import type {Fit} from './terrain'
@@ -13,6 +16,7 @@ import {createTable} from './table';
 import {mountSceneList} from './scene-list';
 import {mountProjects} from './projectShelf';
 import {runGeometry,STUDIO_SOLID_FACES} from './geometry';
+import "./ferrari-workbench.css";
 
 type Piece=SavedScene['pieces'][number];
 type Kind='cut'|'join'|'crop'|'flatten'|'repair'|'mend'|'export';
@@ -31,6 +35,15 @@ let active:AbortController|undefined;
 let result:{asset:AssetData;revision:number;sourceIds:string[];kind:Kind}|undefined;
 let denseCopy:DenseRecord|undefined, denseBusy=false, denseUnavailable=false, savingCopy=false;
 let blockedMove=false;
+let repairPair: string[] = [];
+function phase(label: string) {
+ by('edit-phase').textContent=label;
+ by('edit-progress').hidden=!label;
+}
+function clearRepair(){
+ repairPair=[];
+ by('repair-actions').hidden=true;
+}
 const refusal="Too big for me to check safely — I won't join these two yet. Nothing has changed, and both originals are untouched.";
 let storage:Awaited<ReturnType<typeof openStore>>|undefined;
 let loaded=false;
@@ -45,7 +58,11 @@ function canChange(){
 }
 const selectedPiece=()=>scene.pieces.find(p=>p.id===selected);
 const currentAsset=()=>{const p=selectedPiece();return p&&assets.get(p.hash);};
-const table=(()=>{try{return createTable(by('table'),pick,(id,p,fit)=>fit?applyFit(fit):pose(id,{position:p}),()=>{if(align.current())align.cancel();return canChange()},(id,pos)=>align.drag(id,pos));}catch{by('table').textContent='3D view unavailable. Enable hardware acceleration or use a compatible graphics driver. Placement controls still work.';return {showFit:(_?:Fit)=>{},cancelDrag:()=>{},render:()=>{},dropPosition:()=>undefined,flipView:()=>{},fit:()=>{},guide:()=>{},dispose:()=>{}};}})();
+const resizePanel=bindResize((id,change)=>pose(id,change),canChange,()=>{
+ if(align.current())align.cancel();
+ if(result||repairPair.length){invalidate();by('result').hidden=true;by('result-image').hidden=true;btn('cancel').hidden=true;}
+});
+const table=(()=>{try{return createTable(by('table'),pick,(id,p,fit)=>fit?applyFit(fit):pose(id,{position:p}),()=>{if(align.current())align.cancel();return canChange()},(id,pos)=>align.drag(id,pos),()=>loaded&&!active&&!applying&&!align.current());}catch{by('table').textContent='3D view unavailable. Enable hardware acceleration or use a compatible graphics driver. Placement controls still work.';return {showFit:(_?:Fit)=>{},cancelDrag:()=>{},render:()=>{},dropPosition:()=>undefined,flipView:()=>{},fit:()=>{},guide:()=>{},dispose:()=>{}};}})();
 function applyFit(f:Fit){
  if(!canChange())return
  pose(f.pose.id,f.pose)
@@ -74,8 +91,9 @@ const align=fitPanel({
  }
 })
 const pieceList=mountSceneList(by('pieces'),pick,(id,label)=>pose(id,{label}));
+const seating = mountSeating(by("pose"), (id, position) => pose(id, { position }));
 function pick(id:string){if(!canChange()||id===selected)return; invalidate();selected=id; render();if(by("status").dataset.error==="true")status("Piece selected. Your originals are unchanged.");}
-function invalidate(){align.reset();field('embed').checked=false;revision++;const had=Boolean(active||result);active?.abort();active=undefined;result=undefined;if(had)status('Preview cleared because the table changed. Your originals are unchanged.');}
+function invalidate(){clearRepair();phase('');align.reset();field('embed').checked=false;revision++;const had=Boolean(active||result);active?.abort();active=undefined;result=undefined;if(had)status('Preview cleared because the table changed. Your originals are unchanged.');}
 function queueSave(){
  const snapshot=structuredClone(scene),generation=++saveGeneration;
  pendingSaves++;
@@ -149,6 +167,7 @@ function modes(){
 function render(){
  const piece=selectedPiece(),a=currentAsset();by('selection').textContent=piece?.label??a?.name??'Select a piece on the table.';
  const locked=Boolean(active);
+ seating.render(piece, scene.pieces, assets, locked || !loaded || applying || !!importAbort);
  by<HTMLFieldSetElement>('pose').disabled=!piece||locked;
  field('stl').disabled=!loaded||locked;
  by('table-guidance').dataset.locked=String(locked);
@@ -160,6 +179,7 @@ function render(){
  btn('undo').disabled=locked||!history.canUndo;btn('redo').disabled=locked||!history.canRedo;
  btn('preview').disabled=false;
  if(piece){xyz.forEach((v,i)=>field(v).value=String(piece.position[i]));field('angle').value=String(piece.rotation);field('scale').value=String(piece.scale);}
+ resizePanel.render(piece,a,Boolean(a&&a.triangles>STUDIO_SOLID_FACES));
  btn('mirror').setAttribute('aria-pressed',String(Boolean(piece?.mirror)));
  const old=select('other').value;
  select('other').replaceChildren(...scene.pieces.flatMap((p,i)=>p.id===selected?[]:[new Option((i+1)+'. '+(p.label??assets.get(p.hash)?.name??'Piece'),p.id)]));
@@ -265,7 +285,8 @@ btn('dense-remove').onclick=async()=>{
 };
 
 async function preview(){
- const piece=selectedPiece();if(!piece||active||applying||importAbort)return;
+ const piece=selectedPiece();if(!piece||active||applying||importAbort||resizePanel.pending())return;
+ clearRepair();
  const kind=select('kind').value as Kind;
  const p2=scene.pieces.find(p=>p.id===select('other').value);
  if(kind==='join'&&!p2){status('Place a second piece on the table, then choose it to join. Your model is unchanged.',true);return;}
@@ -302,6 +323,7 @@ async function preview(){
    }
  }
  const stamp=revision,controller=new AbortController();
+ phase('Reading original geometry');
  table.cancelDrag();active=controller;blockedMove=false;result=undefined;render();renderShelf();
  status(kind==='join'?'Checking the joined copy carefully. This can take a minute. Your originals are untouched.':'Checking the original geometry. Your originals are untouched.');
  by('cancel').scrollIntoView({block:'nearest'});
@@ -314,15 +336,17 @@ async function preview(){
      const {runDense}=await import('./denseRun');
      if(active!==controller||revision!==stamp)return;
      const op=kind==='cut'?{kind:'cut' as const,z,keep:select('keep').value as 'above'|'below'}:{kind:'crop' as const,z,maxZ};
+     phase('Processing dense source');
      const sliced=await runDense(new File([blob],info[0]!.name),op,controller.signal,message=>{
        if(active===controller&&revision===stamp&&!blockedMove)status(message);
      });
      if(sliced.sourceSha256!==piece.hash)throw Error('Local source checksum mismatch.');
      const copy={...sliced,op,id:crypto.randomUUID(),name:source+'-'+kind+'-working.stl'};
+     phase('Verifying the working copy');
      const checked=await checkCopy(copy,controller.signal);
      if(active!==controller||revision!==stamp)return;
      // Verification has finished. Do not promise cancellation mid-commit.
-     savingCopy=true;by('cancel').hidden=true;
+     savingCopy=true;by('cancel').hidden=true;phase('Saving the working copy');
      status('Saving your working copy…');
      try{await storage.saveDenseCopy(copy);}
      catch{denseUnavailable=true;status('Could not save the working copy. Check the Tray before retrying. Your original is unchanged.',true);return;}
@@ -333,9 +357,11 @@ async function preview(){
    }
    const parts=await Promise.all(src.map(async p=>{const a=await storage!.getAsset(p.hash);if(!a)throw Error('Missing original');return {...p,bytes:a.bytes};}));
    if(active!==controller||revision!==stamp)return;
+   phase(kind==='join'?'Joining and checking the seam':kind==='mend'?'Repairing a separate copy':'Checking full-resolution geometry');
    let details:Record<string,number>={}
    const bytes=await runGeometry({kind,parts,z,maxZ,keep:select('keep').value as 'above'|'below'},controller.signal,d=>details=d);
    if(active!==controller||revision!==stamp)return;
+   phase('Inspecting the new STL');
    const processed=await inspectAsset(new File([bytes],source+'-'+kind+'.stl'),undefined,controller.signal);
    const edited={...processed,edit:{kind,parents:src.map(p=>p.hash),recipe:JSON.stringify({kind,details,frame:kind==='mend'?'local':'world',z,keep:select('keep').value,maxZ,transforms:src.map(({hash,position,rotation,scale,mirror})=>({hash,position,rotation,scale,mirror}))})}};
    if(active!==controller||revision!==stamp)return;
@@ -346,11 +372,17 @@ async function preview(){
  }catch(e){
    if(active!==controller||revision!==stamp||controller.signal.aborted)return;
    console.warn('Edit refused',e);
+   if(kind==='join'&&/Crossing surfaces/i.test(String(e))){
+     repairPair=src.map(p=>p.id);
+     by('repair-actions').hidden=false;
+     btn('repair-first').textContent='Preview repair: '+(piece.label||info[0]!.name);
+     btn('repair-second').textContent='Preview repair: '+(p2!.label||info[1]!.name);
+   }
    if(kind==='join'&&/out of memory|not enough memory|allocation failed|bad_alloc|cannot enlarge memory|memory budget/i.test(String(e))){
      refuseJoin(info,true);
    }else status(friendly(e)+(/checksum/i.test(String(e))?'':' Your models are unchanged.'),true);
  }
- finally{if(active===controller){active=undefined;render();renderShelf();if(result)by('result').scrollIntoView({block:'nearest',behavior:'instant'});}}
+ finally{if(active===controller){active=undefined;phase('');render();renderShelf();if(result||repairPair.length)by('job').scrollIntoView({block:'nearest',behavior:'instant'});}}
 }
 function fitToA1(a:AssetData){return Math.abs(a.bounds.min[2])<.001&&a.bounds.min.every((n,i)=>a.bounds.max[i]-n<=256);}
 async function apply(){
@@ -375,7 +407,9 @@ async function apply(){
 function download(){
  const out=result;if(!out||out.revision!==revision||applying)return;
  if(!fitToA1(out.asset)){status('Not exported: the mesh must sit at Z = 0 and fit within 256 mm on every axis. Your originals are unchanged.',true);return;}
- offerDownload(new Blob([out.asset.bytes],{type:'model/stl'}),out.asset.name);
+ // A local repair preserves the original frame; never imply Table scaling on it.
+ const name=hasResizedSource(out.asset.edit)?out.asset.name.replace(/\.stl$/i,'-resized.stl'):out.asset.name;
+ offerDownload(new Blob([out.asset.bytes],{type:'model/stl'}),name);
  status('Choose where to save the STL. Digital checks are not a print test. Review supports and orientation in your slicer.');
 }
 // Native disabled controls reject keyboard activation; explain pointer attempts
@@ -420,7 +454,7 @@ btn('cancel-import').onclick=()=>importAbort?.abort();
 field('search').oninput=renderShelf;field('favorites').onchange=renderShelf;
 by('table').ondragover=e=>e.preventDefault();by('table').ondrop=e=>{e.preventDefault();const hash=e.dataTransfer?.getData('application/x-ifs-asset');if(hash)add(hash,e);};
 xyz.forEach((v,i)=>{field(v).onchange=()=>{const p=selectedPiece();if(!p)return;const pos=[...p.position] as Piece['position'];pos[i]=field(v).valueAsNumber;pose(p.id,{position:pos});};});
-for(const id of [...xyz,'angle','scale'])field(id).oninput=()=>{if(!canChange())return;if(result){invalidate();by('result').hidden=true;by('result-image').hidden=true;btn('cancel').hidden=true;by<HTMLFieldSetElement>('tools').disabled=false;}btn('preview').disabled=!['x','y','z','angle','scale'].every(k=>Number.isFinite(field(k).valueAsNumber))||field('scale').valueAsNumber<0.01||field('scale').valueAsNumber>100;};
+for(const id of [...xyz,'angle','scale'])field(id).oninput=()=>{if(!canChange())return;if(result){invalidate();by('result').hidden=true;by('result-image').hidden=true;btn('cancel').hidden=true;by<HTMLFieldSetElement>('tools').disabled=false;}btn('preview').disabled=resizePanel.pending()||!['x','y','z','angle','scale'].every(k=>Number.isFinite(field(k).valueAsNumber))||field('scale').valueAsNumber<0.01||field('scale').valueAsNumber>100;};
 for(const [id,key] of [['angle','rotation'],['scale','scale']] as const)field(id).onchange=()=>{const p=selectedPiece();if(p)pose(p.id,{[key]:field(id).valueAsNumber});};
 btn('turn').onclick=()=>{const p=selectedPiece();if(p)pose(p.id,{rotation:(p.rotation+15)%360});};
 btn('mirror').onclick=()=>{const p=selectedPiece();if(p)pose(p.id,{mirror:!p.mirror});};
@@ -439,6 +473,14 @@ btn('oversize').onclick=()=>{
  if(!result||result.kind!=='join'||result.revision!==revision||applying||btn('oversize').hidden)return
  offerDownload(new Blob([result.asset.bytes],{type:'model/stl'}),'Oversized-'+result.asset.name)
  status('Working copy only. This exceeds the A1 plate. Split or resize before printing.')
+}
+// Crossing surfaces can occur within either original, independent of placement.
+for(const [i,key] of ['repair-first','repair-second'].entries()){
+ btn(key).onclick=()=>{
+   const id=repairPair[i];
+   if(!id||!canChange()||importAbort||!scene.pieces.some(p=>p.id===id&&!p.group))return;
+   pick(id);select('kind').value='mend';invalidate();render();void preview();
+ };
 }
 btn('preview').onclick=()=>void preview();btn('apply').onclick=()=>void apply();btn('export').onclick=download;
 btn('dismiss').onclick=()=>{if(!canChange())return;invalidate();render();status('Preview closed. Your models are unchanged.');};

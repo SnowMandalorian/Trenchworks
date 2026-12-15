@@ -1,4 +1,5 @@
 import type {Fit} from './terrain'
+import { createNudges } from './nudgeOverlay'
 import * as THREE from 'three'
 import { createWorkbench } from './workbench'
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js'
@@ -71,6 +72,7 @@ export function createTable(
   onMove: (id: string, pos: XYZ,fit?:Fit) => void,
   canMove: () => boolean = () => true,
   suggest?:(id:string,pos?:XYZ)=>Fit|undefined,
+  nudgesEnabled: () => boolean = () => true,
 ) {
   const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true })
   renderer.shadowMap.enabled = true
@@ -80,6 +82,7 @@ export function createTable(
   canvas.style.cssText = 'display:block;width:100%;height:100%;cursor:grab;touch-action:none;background:radial-gradient(ellipse at 50% 43%,#33362d,#181b17 86%)'
   canvas.setAttribute('aria-label', '3D worktable. Drag a piece to move it, drag empty space to orbit above and below, right-drag to pan, scroll to zoom. Escape cancels a move.')
   host.append(canvas)
+  const nudges = createNudges(host, onMove, () => nudgesEnabled() && canMove())
 
   const scene = new THREE.Scene()
   const camera = new THREE.OrthographicCamera(-160, 160, 160, -160, .1, 4000)
@@ -172,6 +175,7 @@ export function createTable(
         }
       }
       renderer.render(scene, camera)
+      nudges.draw(drag?.moved || !nudgesEnabled() ? null : selected, camera, width, height)
     })
   }
   controls.addEventListener('change', draw)
@@ -497,6 +501,7 @@ export function createTable(
     key.shadow.dispose()
     clay.dispose()
     brass.dispose()
+    nudges.dispose()
     finishLabel.remove()
     palette.dispose()
     renderer.dispose()

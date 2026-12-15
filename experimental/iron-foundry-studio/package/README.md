@@ -26,3 +26,32 @@ Extract the candidate ZIP to a fresh directory. With the [matching official Linu
 ```
 
 The test uses a fresh temporary profile, imports a synthetic tetrahedron via the file input, checks WebGL, local save, a 5 mm cut and an STL download event (intercepted before save). The harness is not shipped. This exercises the extracted code, not the Windows binary. Separately verify on Windows x64: launch by double click, import and place, close/reopen to check persistence, cut and save a copy through the native dialog, reopen in a slicer. Verify a second launch focuses the existing window. No physical print result is implied.
+
+## Consolidation: packaged Windows regression gate
+
+`.github/workflows/ifs-windows-gate.yml` runs only on pushes to
+`eva/ifs-consolidated-1215`. A disposable GitHub-hosted Windows runner builds Studio,
+checks the pinned runtime and Windows ZIP, and launches the **extracted executable**.
+No install or artifact upload. The checksum and individual checkpoints appear in the
+job log. Only a green job on the exact candidate revision counts.
+
+The external `candidate_smoke.py` driver attaches Playwright to an ephemeral loopback
+debugging port, with browser defaults preserved. It refuses to use a pre-existing
+Studio profile. Two synthetic boxes (10 × 10 × 10 and 8 × 8 × 7 mm) overlap by 2 mm
+on X. The script checks Join at 1× and 20×; at 20× the 320 mm assembly must fail
+ordinary A1 export, with a separate oversized working-copy action. Each Windows case
+must cancel a real Save As and then save through the same dialog, scoped to Studio's
+own process. The independent binary reader verifies record length, finite geometry,
+directed edge pairing, connectivity, expected bounds and signed volume. It then
+reloads the workspace and reimports the saved STL through the app's file input.
+No test bridge or automation code ships in the package. Missing UI, missing file or
+an unavailable native dialog fails the job; it never falls back to a simulated Save As.
+
+For the Linux control, unpack the matching Linux Electron ZIP into a new temporary
+directory. Move its `resources/default_app.asar` outside the directory and copy the
+Windows ZIP's entire `resources/app` folder to its `resources/app`. With Python 3.12
+and Playwright 1.62.0 installed, run
+`python -u package/candidate_smoke.py /path/to/temporary/electron`.
+This Linux-only control uses CDP to save the file and **does not** verify a native
+Windows dialog. Neither test proves performance on dense terrain, verifies a private
+model, validates a physical print, or qualifies the owner's installed build.
