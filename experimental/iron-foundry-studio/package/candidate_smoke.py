@@ -5,6 +5,7 @@ from hashlib import sha256
 import math
 import os
 from pathlib import Path
+import shutil
 import struct
 import subprocess
 import sys
@@ -117,22 +118,45 @@ def native_save(pid, target, cancel=False):
                     return hwnd, edit, button
 
     hwnd, edit, button = until(find, 'No native Save As for this Studio process')
-    if target.exists():
-        raise FileExistsError(target)
-    name, result = c.create_unicode_buffer(str(target)), c.c_size_t()
-    if not ui.SendMessageTimeoutW(edit, 0x000C, 0, c.addressof(name), 2, 3000,
-                                      c.byref(result)) or not result.value:
-        raise RuntimeError('Failed to set native File name')
+    text, count = c.create_unicode_buffer(512), c.c_size_t()
+    if not ui.SendMessageTimeoutW(edit, 0x000D, len(text), c.addressof(text), 2, 3000,
+                                  c.byref(count)):
+        raise RuntimeError('Cannot read native filename')
+    print('Dialog suggested:', text.value, flush=True)
+    # Use Explorer's suggested filename, without injecting text or overriding
+    # Chromium. A SetWindowText on its edit child may not commit the path to
+    # the shell's internal picker. The hosted runner has a disposable desktop.
+    folders = [Path.home() / name for name in ('Downloads', 'Documents', 'Desktop')]
+    folders.append(target.parent)
+    def joins():
+        return {f for folder in folders for f in folder.glob('*-join*.stl') if f.is_file()}
+    before = joins()
+    if target.exists() or before or any(folder.joinpath(text.value).exists() for folder in folders if text.value):
+        raise RuntimeError('Unexpected prior join on test desktop')
     if not ui.PostMessageW(button, 0x00F5, 0, 0):  # BM_CLICK
         raise RuntimeError('Cannot click native dialog button')
     until(lambda: not ui.IsWindowVisible(hwnd), 'Save As did not close')
     if cancel:
-        if target.exists():
+        if joins() != before:
             raise RuntimeError('Cancel wrote a file')
         print('PASS native Save As cancellation', flush=True)
     else:
-        until(lambda: target.is_file() and target.stat().st_size > 84, 'No native Save As file')
-        print('PASS native Save As file created', flush=True)
+        try:
+            created = until(lambda: [p for p in joins() - before if p.stat().st_size > 84],
+                            'No fresh STL in the default native Save As location')
+        except TimeoutError:
+            print('Synthetic output diagnostics:', [
+                (p.parent.name, p.name, p.stat().st_size) for folder in folders
+                for p in folder.glob('*join*') if p.is_file()
+            ], flush=True)
+            raise
+        if len(created) != 1:
+            raise RuntimeError('Ambiguous native save')
+        print('PASS native Save As file created:', created[0].name, flush=True)
+        # Runner Downloads and RUNNER_TEMP may be on different drives.
+        # Move only this newly generated synthetic STL to its unique test name.
+        shutil.move(created[0], target)
+        return target
 
 
 def run(exe):
@@ -191,7 +215,16 @@ def run(exe):
 
                 place(a)
                 place(b)
-                if not win:
+                if win:
+                    # Passive listeners only. No Browser.setDownloadBehavior or
+                    # Playwright accept_downloads override on this leg.
+                    events = context.new_cdp_session(page)
+                    events.on('Page.downloadWillBegin', lambda e:
+                              print('CDP suggested:', e.get('suggestedFilename'), flush=True))
+                    events.on('Page.downloadProgress', lambda e:
+                              print('CDP transfer:', e.get('state'), e.get('receivedBytes'), flush=True))
+                    events.send('Page.enable')
+                else:
                     print('Linux control: CDP save, NOT Windows dialog evidence', flush=True)
                     browser.new_browser_cdp_session().send('Browser.setDownloadBehavior',
                                                             {'behavior':'allow', 'downloadPath':tmp})
@@ -221,7 +254,10 @@ def run(exe):
                         native_save(proc.pid, output, cancel=True)
                         expect(loc('#result')).to_be_visible()
                         button.click()
-                        native_save(proc.pid, output)
+                        try:
+                            output = native_save(proc.pid, output)
+                        finally:
+                            page.wait_for_timeout(200)  # flush passive transfer diagnostics
                     else:
                         button.click()
                         file = until(lambda: next(root.glob('*-join.stl'), None), 'Missing Linux control')
