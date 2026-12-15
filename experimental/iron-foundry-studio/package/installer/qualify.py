@@ -56,8 +56,14 @@ def test(out):
         original = portable.digest(f)
     expected = files(out / NAME)
     check(NAME + '.exe' in expected, 'Missing assembled Windows payload')
-    subprocess.run([setup, *FLAGS, '/TASKS=desktopicon'], check=True, timeout=160)
-    check(registered() == NAME, 'Missing per-user uninstall registration')
+    log = out / 'setup-install.log'
+    subprocess.run([setup, *FLAGS, '/TASKS=desktopicon', f'/LOG={log}'], check=True, timeout=160)
+    display = registered()
+    if display != NAME:
+        print('Observed uninstall DisplayName:', repr(display), 'installed:', install.is_dir())
+        if log.is_file():
+            print(log.read_text(encoding='utf-8-sig', errors='replace')[-5000:])
+    check(display == NAME, 'Missing or unexpected per-user uninstall registration')
     exe = install / (NAME + '.exe')
     for link in links:
         check(link.is_file(), f'Missing {link.name}')

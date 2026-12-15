@@ -19,6 +19,7 @@ OutputBaseFilename=Iron-Foundry-Studio-Setup-x64
 WizardStyle=modern
 Compression=lzma2/fast
 SolidCompression=yes
+UninstallDisplayName=Iron Foundry Studio
 UninstallDisplayIcon={app}\Iron Foundry Studio.exe
 CloseApplications=no
 RestartApplications=no
