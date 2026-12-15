@@ -36,8 +36,7 @@ jobs:
           $inno = Join-Path ${env:ProgramFiles(x86)} 'Inno Setup 6'
           $iscc = Join-Path $inno 'ISCC.exe'
           if (!(Test-Path -LiteralPath $iscc -PathType Leaf)) { throw 'Missing Inno Setup 6.7.x' }
-          # ISCC has a zeroed Windows FileVersion on the hosted image.
-          # Read the compiler's own banner or the runner's local package receipt.
+          # The hosted Inno binaries have no meaningful PE FileVersion.
           $PSNativeCommandUseErrorActionPreference = $false
           $version = (& $iscc --version 2>&1 | Out-String)
           if ($version -notmatch '(?<![\d.])6\.7\.\d+(?![\d.])') {
@@ -45,43 +44,13 @@ jobs:
           }
           if ($version -notmatch '(?<![\d.])6\.7\.\d+(?![\d.])') {
             $receipt = (& choco list innosetup --exact --limit-output 2>&1 | Out-String)
-            if ($receipt -notmatch '(?im)^innosetup\|6\.7\.\d+\s*          $inno | Out-File -FilePath $env:GITHUB_PATH -Append -Encoding utf8
-      - name: Locked dependencies and Studio build
-        shell: pwsh
-        run: |
-          pnpm install --frozen-lockfile --ignore-scripts --ignore-pnpmfile
-          if ($LASTEXITCODE) { exit $LASTEXITCODE }
-          python -m pip install playwright==1.62.0
-          if ($LASTEXITCODE) { exit $LASTEXITCODE }
-          pnpm exec tsc -p experimental/iron-foundry-studio/tsconfig.json --noEmit
-          if ($LASTEXITCODE) { exit $LASTEXITCODE }
-          pnpm exec vite build --config experimental/iron-foundry-studio/vite.studio.config.ts
-          if ($LASTEXITCODE) { exit $LASTEXITCODE }
-      - name: Verify runtime and assemble unsigned disposable setup
-        working-directory: experimental/iron-foundry-studio
-        shell: pwsh
-        run: |
-          python -m unittest discover -s package
-          if ($LASTEXITCODE) { exit $LASTEXITCODE }
-          node --test package/test_advanced_resin_ipc.cjs
-          if ($LASTEXITCODE) { exit $LASTEXITCODE }
-          curl.exe --retry 2 -fLsS https://github.com/electron/electron/releases/download/v45.7.0/electron-v45.7.0-win32-x64.zip -o "$env:RUNNER_TEMP/runtime.zip"
-          if ($LASTEXITCODE) { exit $LASTEXITCODE }
-          python -u package/installer/build.py "$env:RUNNER_TEMP/runtime.zip" "$env:RUNNER_TEMP/ifs"
-          if ($LASTEXITCODE) { exit $LASTEXITCODE }
-          Write-Host "Payload SHA256 $((Get-FileHash "$env:RUNNER_TEMP/ifs/payload.zip" -Algorithm SHA256).Hash)"
-      - name: Synthetic installed EXE and uninstall only (not release)
-        working-directory: experimental/iron-foundry-studio
-        env:
-          IFS_RUNNER_ENVIRONMENT: ${{ runner.environment }}
-        run: python -u package/installer/qualify.py "$env:RUNNER_TEMP/ifs" --ordinary-only
-) {
+            if ($receipt -notmatch '(?im)^innosetup\|6\.7\.\d+\s*$') {
               Write-Host $version
-              throw "Could not verify installed Inno Setup 6.7.x at $iscc. Local package receipt: $receipt"
+              throw "Cannot verify installed Inno Setup 6.7.x. Local package receipt: $receipt"
             }
-            Write-Host "ISCC at $iscc; verified original runner package: $receipt"
+            Write-Host "Verified original runner Inno package: $receipt"
           } else {
-            Write-Host "ISCC at $iscc; verified compiler banner match: $($Matches[0])"
+            Write-Host "Verified compiler banner version: $($Matches[0])"
           }
           $global:LASTEXITCODE = 0
           $inno | Out-File -FilePath $env:GITHUB_PATH -Append -Encoding utf8
