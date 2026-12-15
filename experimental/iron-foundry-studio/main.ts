@@ -83,6 +83,11 @@ const align=fitPanel({
  name:p=>(scene.pieces.indexOf(p)+1)+'. '+(p.label??assets.get(p.hash)?.name??'Piece'),
  read:async hash=>(await storage?.getSourceBlob(hash))??undefined,
  preview:f=>{view(f);if(f)table.fit()},apply:applyFit,
+ slide:(id,position)=>{
+   if(id!==selected||!canChange())return;
+   pose(id,{position});
+   status('Snapped to touch. Both pieces are still separate. Undo to move back.');
+ },
  group:q=>{
    const p=selectedPiece();if(!p)return
    const group=q?crypto.randomUUID():undefined
@@ -367,7 +372,7 @@ async function preview(){
    if(active!==controller||revision!==stamp)return;
    result={asset:edited,revision:stamp,sourceIds:src.map(p=>p.id),kind};
    const onBed=Math.abs(edited.bounds.min[2])<.001;
-   const changes=kind==='mend'?`Resolved ${details.crossings} crossing pairs · ${details.moved} points moved up to ${details.max.toFixed(5)} mm · ${details.reversed} faces reversed · ${details.duplicates} duplicates and ${details.degenerate} zero-area triangles removed. Closed, no remaining crossings. Download uses original size and coordinates. `:kind==='join'?`One closed solid · no crossings · ${details.restored} protected faces restored. ${fitToA1(edited)?'':'Outside A1 limits. Split or resize before printing. '}`:''
+   const changes=kind==='mend'?`Resolved ${details.crossings} crossing pair${details.crossings===1?'':'s'} · ${details.moved} point${details.moved===1?'':'s'} moved up to ${details.max.toFixed(5)} mm · ${details.reversed} faces reversed · ${details.duplicates} duplicates and ${details.degenerate} zero-area triangles removed. Closed, no remaining crossings. Download uses original size and coordinates. `:kind==='join'?`One closed solid · no crossings · ${details.restored} protected faces restored. ${fitToA1(edited)?'':'Outside A1 limits. Split or resize before printing. '}`:''
    status('Preview ready. '+changes+'You haven’t changed the table.\n'+edited.triangles.toLocaleString()+' triangles · '+(onBed?'seated at Z = 0':'not seated at Z = 0')+'. Check scale and supports in your slicer.');
  }catch(e){
    if(active!==controller||revision!==stamp||controller.signal.aborted)return;

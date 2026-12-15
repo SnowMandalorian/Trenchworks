@@ -1,6 +1,8 @@
 import type { SavedScene } from './storage'
 import { binaryCount } from './geometryContract'
-import { readSource } from './geometryTopology'
+import { audit, readSource } from './geometryTopology'
+import { crossings } from './intersections'
+import { extract, type WallSource } from './placementContact'
 
 export type Piece = SavedScene['pieces'][number]
 type V = Piece['position']
@@ -16,7 +18,7 @@ type Port = {
   trace: number[]
   base: number
 }
-export type Terrain = { ports: Port[]; low: V; high: V }
+export type Terrain = { ports: Port[]; low: V; high: V; wall?: WallSource }
 const rad = Math.PI / 180
 const wrap = (a: number) => (((a % 360) + 540) % 360) - 180
 const median = (a: number[]) => a.sort((x, y) => x - y)[a.length >> 1]
@@ -198,6 +200,26 @@ export async function analyse(bytes: ArrayBuffer): Promise<Terrain> {
         p.width = hi - lo
         p.along = (lo + hi) / 2
       }
+    }
+  }
+  // A straight-sided wall is a separate, deliberately bounded case.
+  // Never infer it from the display proxy or suppress mismatched trench ports.
+  const triangles = count || mesh!.indices.length / 3
+  if (!ports.length && triangles >= 8 && triangles <= 256) {
+    try {
+      const whole = mesh ?? await readSource(bytes)
+      const positions = new Float32Array(triangles * 9)
+      for (let k = 0; k < whole.indices.length; k++) {
+        const j = whole.indices[k] * 3
+        positions.set(whole.positions.subarray(j, j + 3), k * 3)
+      }
+      const wall = { triangles, positions, bounds: { min: low, max: high } }
+      if (extract(wall)) {
+        audit(whole)
+        if (!crossings(whole, 1).length) return { ports, low, high, wall }
+      }
+    } catch {
+      // Unverified geometry is still viewable; no wall contact claim.
     }
   }
   return { ports, low, high }

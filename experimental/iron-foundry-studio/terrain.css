@@ -43,3 +43,7 @@
 #status {
   overflow-wrap: anywhere;
 }
+
+#fit-info[data-contact='touching'] { color:#a3dfc2 }
+#fit-info[data-contact='near'] { color:#efcf90 }
+#fit-info[data-contact='overlapping'] { color:#ffae91 }

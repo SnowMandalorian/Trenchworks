@@ -1,4 +1,5 @@
 import { clearance, matches, type Fit, type Piece, type Terrain } from './terrain'
+import { placementContact, type Contact } from './placementContact'
 import { members } from './assembly'
 
 export function fitPanel(host: {
@@ -9,9 +10,11 @@ export function fitPanel(host: {
   apply: (fit: Fit) => void
   preview: (fit?: Fit) => void
   group: (other?: Piece) => void
+  slide: (id: string, position: Piece['position']) => void
   available: () => boolean
 }) {
   const el = (id: string) => document.getElementById(id)!
+  const touch = el('snap-to-touch') as HTMLButtonElement
   const mate = el('mate') as HTMLSelectElement
   const banner = el('fit-banner'),
     info = el('fit-info')
@@ -70,6 +73,43 @@ export function fitPanel(host: {
     }
     return result.sort((a, b) => a.score - b.score)
   }
+  // Explicit placement only. A wall contact cannot authorize trench overlap
+  // or Join. Re-evaluate on click and refuse any uncertain third-piece fit.
+  function walls(p: Piece, q: Piece, propose = false): Contact | undefined {
+    const a = data.get(p.hash), b = data.get(q.hash)
+    if (p.group || !a?.wall || !b?.wall || a.ports.length || b.ports.length) return
+    let budget = 8192 - a.wall.triangles * b.wall.triangles
+    if (budget < 0) return
+    const pair = placementContact(p, a.wall, q, b.wall, propose)
+    if (pair.state === 'unknown') return
+    if (pair.snap) {
+      const moved = { ...p, position: pair.snap }
+      for (const r of host.pieces()) {
+        if (r.id === p.id || r.id === q.id) continue
+        const t = data.get(r.hash)
+        if (t && clearance(moved, r, a, t).kind !== 'uncertain') continue
+        if (t?.wall && (budget -= a.wall.triangles * t.wall.triangles) >= 0 &&
+            ['near','apart','touching'].includes(placementContact(moved, a.wall, r, t.wall, false).state)) continue
+        pair.snap = undefined
+        break
+      }
+    }
+    return pair
+  }
+  function wallLabel(pair: Contact) {
+    const distance = pair.gap && pair.gap < 0.01 ? '<0.01' : pair.gap?.toFixed(2)
+    if (pair.state === 'touching') return 'Touching · separate pieces. Join needs overlap.'
+    if (pair.state === 'overlapping') return 'Overlapping · these pieces pass into each other.'
+    if (pair.state === 'near') return 'Near · ' + distance + ' mm apart.'
+    return 'Apart · move within 3 mm to snap.'
+  }
+  touch.onclick = () => {
+    const p = host.selected(), q = other()
+    if (locked || !host.available() || !p || !q || current() || stopCheck) return
+    const pair = walls(p, q, true)
+    if (pair?.snap) host.slide(p.id, pair.snap)
+    else refresh()
+  }
   function refresh() {
     const p = host.selected(),
       q = other()
@@ -79,6 +119,9 @@ export function fitPanel(host: {
     ;(el('match') as HTMLButtonElement).disabled = !q || !!group
     check.disabled = !q
     if (current() || stopCheck) return
+    delete info.dataset.contact
+    touch.hidden = touch.disabled = true
+    el('match').hidden = false
     if (!p || !q) {
       info.textContent = 'Place two pieces to match their openings.'
       return
@@ -94,6 +137,16 @@ export function fitPanel(host: {
         failed.has(p.hash) || failed.has(q.hash)
           ? 'Could not check the full source. Place by hand.'
           : 'Reading the original edges…'
+      return
+    }
+    const wall = walls(p, q, true)
+    if (wall) {
+      info.dataset.contact = wall.state
+      info.textContent = wallLabel(wall) + (wall.snap ? ' Snap moves only this piece.' :
+        wall.state === 'near' || wall.state === 'overlapping' ? ' No clear slide. Move by hand.' : '')
+      el('match').hidden = true
+      touch.hidden = false
+      touch.disabled = !wall.snap
       return
     }
     const { kind, gap } = clearance(p, q, a, b)
@@ -194,9 +247,12 @@ export function fitPanel(host: {
     function done(text: string) {
       if (stopCheck !== stop) return
       stop()
+      refresh()
       info.textContent = text
     }
     stopCheck = stop
+    delete info.dataset.contact
+    touch.disabled = true
     check.textContent = 'Cancel check'
     info.textContent = 'Checking both originals at this placement…'
     const unknown = 'Could not rule out overlap. Check the openings or repair each copy.'
@@ -258,10 +314,20 @@ export function fitPanel(host: {
         refresh()
         return
       }
-      if (!p || p.id !== id || locked || p.group || !(el('assist') as HTMLInputElement).checked) return
-      const a = data.get(p.hash)
-      if (!a?.ports.length) return
+      if (!p || p.id !== id || locked || p.group) return
       const moved = { ...p, position: pos }
+      const a = data.get(p.hash)
+      if (!a?.ports.length) {
+        const q = other()
+        const pair = q && walls(moved, q)
+        if (pair) {
+          info.dataset.contact = pair.state
+          info.textContent = wallLabel(pair)
+          if (pair.state !== 'apart') message(info.textContent, pair.state === 'overlapping')
+        }
+        return
+      }
+      if (!(el('assist') as HTMLInputElement).checked) return
       const near = host
         .pieces()
         .filter((q) => q.id !== id && data.has(q.hash) && clearance(moved, q, a, data.get(q.hash)!).gap <= 10)
