@@ -1,7 +1,8 @@
 import type { SavedScene } from './storage'
 import { binaryCount } from './geometryContract'
-import { audit, readSource } from './geometryTopology'
+import { audit, auditPlacementSurfaces, readSource } from './geometryTopology'
 import { crossings } from './intersections'
+import { supportingFaces } from './straightFace'
 import { extract, type WallSource } from './placementContact'
 
 export type Piece = SavedScene['pieces'][number]
@@ -18,7 +19,7 @@ type Port = {
   trace: number[]
   base: number
 }
-export type Terrain = { ports: Port[]; low: V; high: V; wall?: WallSource }
+export type Terrain = { ports: Port[]; low: V; high: V; wall?: WallSource; straight?: ReturnType<typeof supportingFaces> }
 const rad = Math.PI / 180
 const wrap = (a: number) => (((a % 360) + 540) % 360) - 180
 const median = (a: number[]) => a.sort((x, y) => x - y)[a.length >> 1]
@@ -205,6 +206,18 @@ export async function analyse(bytes: ArrayBuffer): Promise<Terrain> {
   // A straight-sided wall is a separate, deliberately bounded case.
   // Never infer it from the display proxy or suppress mismatched trench ports.
   const triangles = count || mesh!.indices.length / 3
+  let straight: Terrain['straight']
+  if (!ports.length && triangles >= 8 && triangles <= 300_000) {
+    const faces = supportingFaces(low, high, fn => scan(() => fn(t)))
+    if (faces.length) {
+      try {
+        // Open sheets aren't mating faces. This bounded topology audit isn't a
+        // solid/export qualification: the halfspaces independently prove separation.
+        auditPlacementSurfaces(mesh ?? await readSource(bytes))
+        straight = faces
+      } catch { /* Unverifiable source: stay in manual placement. */ }
+    }
+  }
   if (!ports.length && triangles >= 8 && triangles <= 256) {
     try {
       const whole = mesh ?? await readSource(bytes)
@@ -216,13 +229,13 @@ export async function analyse(bytes: ArrayBuffer): Promise<Terrain> {
       const wall = { triangles, positions, bounds: { min: low, max: high } }
       if (extract(wall)) {
         audit(whole)
-        if (!crossings(whole, 1).length) return { ports, low, high, wall }
+        if (!crossings(whole, 1).length) return { ports, low, high, wall, straight }
       }
     } catch {
       // Unverified geometry is still viewable; no wall contact claim.
     }
   }
-  return { ports, low, high }
+  return { ports, low, high, straight }
 }
 
 function frame(p: Piece, a: Port) {
