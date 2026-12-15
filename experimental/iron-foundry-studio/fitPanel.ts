@@ -1,4 +1,5 @@
 import { clearance, matches, type Fit, type Piece, type Terrain } from './terrain'
+import { supportingContact } from './straightFace'
 import { placementContact, type Contact } from './placementContact'
 import { members } from './assembly'
 
@@ -46,13 +47,13 @@ export function fitPanel(host: {
     if (!f) return
     el('cycle').hidden = candidates.length < 2
     el('accept').hidden = el('hide-fit').hidden = false
-    const lift = Math.abs(f.step) > 0.001 ? ' · bases differ by ' + Math.abs(f.step).toFixed(2) + ' mm' : ''
-    const gap = f.gap > 0.001 ? ' · gap ' + f.gap.toFixed(3) + ' mm' : ''
-    const mismatch = f.widthDelta > 0.05 ? ' · widths differ by ' + f.widthDelta.toFixed(2) + ' mm' : ''
+    const lift = Math.abs(f.step) > 0.001 ? ' � bases differ by ' + Math.abs(f.step).toFixed(2) + ' mm' : ''
+    const gap = f.gap > 0.001 ? ' � gap ' + f.gap.toFixed(3) + ' mm' : ''
+    const mismatch = f.widthDelta > 0.05 ? ' � widths differ by ' + f.widthDelta.toFixed(2) + ' mm' : ''
     const label =
-      'Fit ' + (index + 1) + ' of ' + candidates.length + ' · floors at ' + f.center[2].toFixed(2) + ' mm'
+      'Fit ' + (index + 1) + ' of ' + candidates.length + ' � floors at ' + f.center[2].toFixed(2) + ' mm'
     message(label + gap + lift + mismatch, !!gap || !!lift || !!mismatch)
-    info.textContent = label + ' · turn ' + f.turn.toFixed(1) + '°' + gap + lift + mismatch + '. Preview only.'
+    info.textContent = label + ' � turn ' + f.turn.toFixed(1) + '�' + gap + lift + mismatch + '. Preview only.'
   }
   function fits(p: Piece, targets: Piece[]) {
     const a = data.get(p.hash)
@@ -77,18 +78,19 @@ export function fitPanel(host: {
   // or Join. Re-evaluate on click and refuse any uncertain third-piece fit.
   function walls(p: Piece, q: Piece, propose = false): Contact | undefined {
     const a = data.get(p.hash), b = data.get(q.hash)
-    if (p.group || !a?.wall || !b?.wall || a.ports.length || b.ports.length) return
-    let budget = 8192 - a.wall.triangles * b.wall.triangles
+    if (p.group || !a || !b || a.ports.length || b.ports.length) return
+    let budget = 8192 - (a.wall?.triangles ?? 0) * (b.wall?.triangles ?? 0)
     if (budget < 0) return
-    const pair = placementContact(p, a.wall, q, b.wall, propose)
-    if (pair.state === 'unknown') return
+    const pair: Contact | undefined = a.wall && b.wall ? placementContact(p, a.wall, q, b.wall, propose) :
+      supportingContact(p, a.straight ?? [], q, b.straight ?? [], propose)
+    if (!pair || pair.state === 'unknown') return
     if (pair.snap) {
       const moved = { ...p, position: pair.snap }
       for (const r of host.pieces()) {
         if (r.id === p.id || r.id === q.id) continue
         const t = data.get(r.hash)
         if (t && clearance(moved, r, a, t).kind !== 'uncertain') continue
-        if (t?.wall && (budget -= a.wall.triangles * t.wall.triangles) >= 0 &&
+        if (t?.wall && a.wall && (budget -= a.wall.triangles * t.wall.triangles) >= 0 &&
             ['near','apart','touching'].includes(placementContact(moved, a.wall, r, t.wall, false).state)) continue
         pair.snap = undefined
         break
@@ -98,10 +100,10 @@ export function fitPanel(host: {
   }
   function wallLabel(pair: Contact) {
     const distance = pair.gap && pair.gap < 0.01 ? '<0.01' : pair.gap?.toFixed(2)
-    if (pair.state === 'touching') return 'Touching · separate pieces. Join needs overlap.'
-    if (pair.state === 'overlapping') return 'Overlapping · these pieces pass into each other.'
-    if (pair.state === 'near') return 'Near · ' + distance + ' mm apart.'
-    return 'Apart · move within 3 mm to snap.'
+    if (pair.state === 'touching') return 'Touching � separate pieces. Join needs overlap.'
+    if (pair.state === 'overlapping') return 'Overlapping � these pieces pass into each other.'
+    if (pair.state === 'near') return 'Near � ' + distance + ' mm apart.'
+    return 'Apart � move within 3 mm to snap.'
   }
   touch.onclick = () => {
     const p = host.selected(), q = other()
@@ -127,7 +129,7 @@ export function fitPanel(host: {
       return
     }
     if (group) {
-      info.textContent = 'Grouped · drag, turn or duplicate together. Ungroup for individual edits.'
+      info.textContent = 'Grouped � drag, turn or duplicate together. Ungroup for individual edits.'
       return
     }
     const a = data.get(p.hash),
@@ -136,7 +138,7 @@ export function fitPanel(host: {
       info.textContent =
         failed.has(p.hash) || failed.has(q.hash)
           ? 'Could not check the full source. Place by hand.'
-          : 'Reading the original edges…'
+          : 'Reading the original edges.'
       return
     }
     const wall = walls(p, q, true)
@@ -152,11 +154,11 @@ export function fitPanel(host: {
     const { kind, gap } = clearance(p, q, a, b)
     info.textContent =
       kind === 'contact'
-        ? 'Touching · trench floors aligned. Still two pieces.'
+        ? 'Touching � trench floors aligned. Still two pieces.'
         : kind === 'gap'
           ? 'Gap of at least ' + gap.toFixed(3) + ' mm. Try Find a fit.'
           : kind === 'separated'
-            ? 'Apart · drag closer or find a fit.'
+            ? 'Apart � drag closer or find a fit.'
             : 'Possible overlap. Move apart or find a fit.'
   }
   function schedule() {
@@ -254,7 +256,7 @@ export function fitPanel(host: {
     delete info.dataset.contact
     touch.disabled = true
     check.textContent = 'Cancel check'
-    info.textContent = 'Checking both originals at this placement…'
+    info.textContent = 'Checking both originals at this placement.'
     const unknown = 'Could not rule out overlap. Check the openings or repair each copy.'
     worker.onerror = () => done(unknown)
     worker.onmessage = ({ data: r }) => {
@@ -262,9 +264,9 @@ export function fitPanel(host: {
         r.kind === 'crossing'
           ? 'Surfaces cross. Move apart or use Find a fit.'
           : r.kind === 'penetration'
-            ? 'Overlap · ' + r.volume.toPrecision(4) + ' mm³. Move apart to keep pieces separate.'
+            ? 'Overlap � ' + r.volume.toPrecision(4) + ' mm3. Move apart to keep pieces separate.'
             : r.kind === 'contact'
-              ? 'Touching · separate pieces.'
+              ? 'Touching � separate pieces.'
               : r.kind === 'gap' || r.kind === 'separated'
                 ? 'Apart.' + (r.gap ? ' Gap at least ' + r.gap.toPrecision(3) + ' mm.' : '')
                 : unknown,
@@ -332,7 +334,7 @@ export function fitPanel(host: {
         .pieces()
         .filter((q) => q.id !== id && data.has(q.hash) && clearance(moved, q, a, data.get(q.hash)!).gap <= 10)
       if (near.length > 16) {
-        message('Several pieces nearby · choose one in Match with', true)
+        message('Several pieces nearby � choose one in Match with', true)
         return
       }
       const best = fits(moved, near).find(
@@ -344,12 +346,12 @@ export function fitPanel(host: {
           f.widthDelta < 0.05,
       )
       info.textContent = best
-        ? 'Preview · the openings meet at ' + best.center[2].toFixed(2) + ' mm.'
+        ? 'Preview � the openings meet at ' + best.center[2].toFixed(2) + ' mm.'
         : near.length
           ? 'Check contact after placing.'
           : 'Move closer to an opening.'
-      if (best) message('Floors aligned · release to snap · Alt to move freely')
-      else if (near.length) message('Near an edge · check for overlap · try Find a fit', true)
+      if (best) message('Floors aligned � release to snap � Alt to move freely')
+      else if (near.length) message('Near an edge � check for overlap � try Find a fit', true)
       return best
     },
   }

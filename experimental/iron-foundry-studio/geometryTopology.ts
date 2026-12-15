@@ -315,3 +315,29 @@ export function audit(mesh: Mesh, allowCavities=false) {
   }
   return { volume, compare, retained, restore }
 }
+
+// Placement describes contact between triangle surfaces, never solid fusion.
+// Each surface must still be closed, consistently wound and vertex-manifold;
+// unlike audit(), this allows distinct closed shells in one artwork file.
+export function auditPlacementSurfaces({positions,indices}:Mesh){
+  const vertexCount=positions.length/3
+  for(let i=0;i<indices.length;i+=3){
+    const a=3*indices[i],b=3*indices[i+1],c=3*indices[i+2]
+    const x=positions[b]-positions[a],y=positions[b+1]-positions[a+1],z=positions[b+2]-positions[a+2]
+    const u=positions[c]-positions[a],v=positions[c+1]-positions[a+1],w=positions[c+2]-positions[a+2]
+    const area=Math.hypot(y*w-z*v,z*u-x*w,x*v-y*u)
+    if(!(area>0)||!Number.isFinite(area))throw Error('Zero-area or invalid placement facet.')
+  }
+  const {twin}=pairEdges(indices,vertexCount)
+  const seen=new Uint8Array(indices.length),vertices=new Uint8Array(vertexCount)
+  for(let h=0;h<indices.length;h++){
+    if(seen[h])continue
+    if(vertices[indices[h]])throw Error('Non-manifold placement vertex.')
+    vertices[indices[h]]=1
+    let k=h
+    do{
+      seen[k]=1
+      k=next(twin[k])
+    }while(k!==h)
+  }
+}
