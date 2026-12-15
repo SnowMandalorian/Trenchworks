@@ -219,6 +219,28 @@ def run(exe):
 
                 place(a)
                 place(b)
+                # Exercise #71 in the same packaged/installed process as the native
+                # save/reopen gate, without touching assets or replacing either part.
+                for index, x in enumerate((0, 20)):
+                    loc('#pieces button').nth(index).click()
+                    for axis, value in (('#x', x), ('#y', 0), ('#z', 0)):
+                        loc(axis).fill(str(value))
+                        loc(axis).press('Tab')
+                loc('#mate').select_option(index=0)
+                loc('#slide-direction').select_option('-X')
+                loc('#slide').click()
+                expect(loc('#fit-info')).to_contain_text('X -11.0000 mm', timeout=20000)
+                expect(loc('#x')).to_have_value('20')
+                page.keyboard.press('Escape')
+                expect(loc('#accept')).to_be_hidden()
+                expect(loc('#x')).to_have_value('20')
+                loc('#slide').click()
+                loc('#accept').click()
+                expect(loc('#x')).to_have_value('9')
+                expect(loc('#pieces button')).to_have_count(2)
+                loc('#undo').click()
+                expect(loc('#x')).to_have_value('20')
+                print('PASS checked assembly slide, preview before movement, Escape, separate parts and Undo', flush=True)
                 if win:
                     # Passive listeners only. No Browser.setDownloadBehavior or
                     # Playwright accept_downloads override on this leg.

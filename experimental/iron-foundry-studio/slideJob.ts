@@ -81,11 +81,18 @@ export async function solveSlide(job: SlideJob, load: (source: Source) => Promis
     throw Error('No close flat match. Choose a slide direction to inspect first contact.')
   // Stop just short of a sloping witness to absorb depth interpolation noise.
   // A flat support patch uses exact constant depth.
-  const distance = Math.max(0, hit.distance - (hit.face ? 0 : 1e-8))
-  const pose = advanced(p, d, distance)
+  let distance = Math.max(0, hit.distance - (hit.face ? 0 : 1e-8))
+  let pose = advanced(p, d, distance)
   // Re-evaluate the actual representable pose. This also catches a
   // translation that lost low bits when added to a large local origin.
-  const verified = firstContact(mesh, pose, targetMesh, q, d)
+  let verified = firstContact(mesh, pose, targetMesh, q, d)
+  // A flat translation can round just past its witness (0.4 - 0.3).
+  // Retreat once and recheck; never accept even a tiny negative distance.
+  if (hit.face && verified.distance < 0 && verified.distance >= -1e-8) {
+    distance = Math.max(0, hit.distance - 1e-8)
+    pose = advanced(p, d, distance)
+    verified = firstContact(mesh, pose, targetMesh, q, d)
+  }
   if (!(verified.distance >= 0 && verified.distance <= 1e-7))
     throw Error('Could not confirm final contact. Try another direction.')
   const reverse = directions.find((x) => x !== d && x[1] === d[1])!

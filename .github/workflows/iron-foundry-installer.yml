@@ -1,0 +1,72 @@
+name: Iron Foundry Studio installer
+on:
+  push:
+    branches: ['eva/ifs-one-installer-1215']
+permissions:
+  contents: read
+concurrency:
+  group: ifs-installer-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  installer:
+    if: github.repository == 'SnowMandalorian/Trenchworks'
+    runs-on: windows-2025
+    timeout-minutes: 20
+    env:
+      IFS_RUNNER_ENVIRONMENT: ${{ runner.environment }}
+      PYTHONUTF8: '1'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 10
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install locked dependencies and native test driver
+        run: |
+          pnpm install --frozen-lockfile
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          python -m pip install playwright==1.62.0
+      - name: Run Studio test suite
+        run: pnpm exec tsx --test experimental/iron-foundry-studio/tests/*.test.ts
+      - name: Type-check and build Studio
+        run: |
+          pnpm exec tsc -p experimental/iron-foundry-studio/tsconfig.json
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          pnpm exec vite build --config experimental/iron-foundry-studio/vite.studio.config.ts
+      - name: Verify runtime, assemble payload and compile per-user setup
+        working-directory: experimental/iron-foundry-studio
+        run: |
+          python -m unittest discover -s package
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          curl.exe --retry 2 -fLsS https://github.com/electron/electron/releases/download/v45.7.0/electron-v45.7.0-win32-x64.zip -o "$env:RUNNER_TEMP/runtime.zip"
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          python -u package/installer/build.py "$env:RUNNER_TEMP/runtime.zip" "$env:RUNNER_TEMP/ifs"
+      - name: Install, validate shortcuts, exercise installed EXE, verify native save, reimport and uninstall
+        working-directory: experimental/iron-foundry-studio
+        run: python -u package/installer/qualify.py "$env:RUNNER_TEMP/ifs"
+      - name: Encrypt verified setup to owner transport certificate
+        working-directory: experimental/iron-foundry-studio
+        run: |
+          $openssl = "$env:ProgramFiles\Git\usr\bin\openssl.exe"
+          if (!(Test-Path $openssl)) { $openssl = (Get-Command openssl.exe -ErrorAction Stop).Source }
+          $setup = "$env:RUNNER_TEMP/ifs/Iron-Foundry-Studio-Setup-x64.exe"
+          Write-Host "Source commit: $env:GITHUB_SHA"
+          Write-Host "Unsigned Setup SHA256: $((Get-FileHash $setup -Algorithm SHA256).Hash)"
+          & $openssl cms -encrypt -binary -aes256 -outform DER -in $setup -out "$env:RUNNER_TEMP/Studio.cms" package/installer/transport-cert.pem
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          Write-Host "Envelope SHA256: $((Get-FileHash "$env:RUNNER_TEMP/Studio.cms" -Algorithm SHA256).Hash)"
+      - name: Store only encrypted installer
+        uses: actions/upload-artifact@v4
+        with:
+          name: Studio-encrypted-${{ github.sha }}
+          path: ${{ runner.temp }}/Studio.cms
+          compression-level: 0
+          retention-days: 2
+          if-no-files-found: error

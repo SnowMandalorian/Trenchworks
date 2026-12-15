@@ -107,3 +107,20 @@ test('scaled, rotated, mirrored and vertical slides retain double precision acro
   assert.ok(inPath(p, one, piece('edge', 1, 1), one, '-X'))
   assert.ok(!inPath(p, one, piece('outside', 1, 2), one, '-X'))
 })
+
+test('quarter turn with decimal offsets retries without accepting any penetration', async () => {
+  const m = { ...piece('moving', 0, 0.4), rotation: 90 }
+  const t = { ...piece('target', 0, 0.1), rotation: 90 }
+  const request = { ...job, moving: source(m), target: source(t), direction: '-Y' as const, automatic: true }
+  const load = async () => flat
+  const first = firstContact(flat, m, flat, t, '-Y')
+  assert.ok(firstContact(flat, advanced(m, '-Y', first.distance), flat, t, '-Y').distance < 0)
+  const result = await solveSlide(request, load)
+  const check = firstContact(flat, result.pose, flat, t, '-Y')
+  assert.ok(check.distance >= 0 && check.distance <= 1e-7 && check.face)
+  assert.equal(orderedContact(flat, result.pose, flat, t)?.kind, 'contact')
+  const past = { ...m, position: [0, 0.1 - 1e-10, 0] as Piece['position'] }
+  await assert.rejects(solveSlide({ ...request, moving: source(past) }, load), /Past first/)
+  const third = { ...piece('third', 0, 0.100001), rotation: 90 }
+  await assert.rejects(solveSlide({ ...request, nearby: [source(third)] }, load), /blocked.*third/)
+})
