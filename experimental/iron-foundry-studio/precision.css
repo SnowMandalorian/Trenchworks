@@ -18,6 +18,12 @@
  padding:4px; display:flex; align-items:center; justify-content:space-between; gap:3px;
  background:rgba(31,34,28,.95); border:1px solid #71634d; border-radius:9px;
  box-shadow:0 4px 12px #0005; font-size:11px; font-weight:650; user-select:none}
+.piece-scale-handle {position:absolute; z-index:5; width:32px; height:32px; transform:translate(-50%,-50%);
+  padding:0; font:700 21px/1 system-ui; border:1px solid #ffe1a0; border-radius:7px;
+  color:#241b0e; background:#ffda8a; cursor:nesw-resize; touch-action:none; user-select:none;
+  box-shadow:0 2px 8px #000a}
+.piece-scale-handle:hover {background:#ffedc5}
+.piece-scale-handle:focus-visible {outline:2px solid white; outline-offset:2px}
 .axis-nudges > span {display:flex; align-items:center; gap:1px}
 .axis-X {color:#ffa996} .axis-Y {color:#a7e2ae} .axis-Z {color:#abcfff}
 .axis-nudges button {font:17px/1 system-ui; padding:0; width:clamp(22px,2.2vw,27px); height:27px; color:inherit; background:#ffffff08; border-color:transparent}

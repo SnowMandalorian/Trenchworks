@@ -14,6 +14,7 @@ export type TablePiece = {
   positions: Float32Array
   position: XYZ
   rotation: number
+  minZ?: number
   scale: number
   mirror: boolean
 }
@@ -72,6 +73,7 @@ export function createTable(
   canMove: () => boolean = () => true,
   suggest?:(id:string,pos?:XYZ)=>Fit|undefined,
   nudgesEnabled: () => boolean = () => true,
+  onScale: (id: string, scale: number, position: XYZ) => void = () => {},
 ) {
   const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true })
   renderer.shadowMap.enabled = true
@@ -174,7 +176,7 @@ export function createTable(
         }
       }
       renderer.render(scene, camera)
-      nudges.draw(drag?.moved || !nudgesEnabled() ? null : selected, camera, width, height)
+      nudges.draw(drag?.moved || !nudgesEnabled() ? null : selected, camera, width, height, !!scaling, !selected || !placements.get(selected.name)?.group)
     })
   }
   controls.addEventListener('change', draw)
@@ -281,7 +283,7 @@ export function createTable(
   }
 
   function down(e: PointerEvent) {
-    if (drag) { e.stopImmediatePropagation(); return }
+    if (drag || scaling) { e.stopImmediatePropagation(); return }
     if (!e.isPrimary || e.button !== 0 || e.shiftKey || e.ctrlKey || e.metaKey) return
     aim(e)
     const hit = ray.intersectObjects([...meshes.values()], false)[0]
@@ -369,8 +371,67 @@ export function createTable(
   function cancel(e: PointerEvent) {
     if (e.pointerId === drag?.pointerId) finish(false)
   }
-  function escape(e: KeyboardEvent) { if (e.key === 'Escape') finish(false) }
-  function blur() { finish(false) }
+  let scaling: { mesh: THREE.Mesh; initial: TablePiece; id: number; x: number; y: number; scale: number } | null = null
+  function scaleTarget() {
+    const mesh = brackets.parent as THREE.Mesh | null
+    const initial = mesh && placements.get(mesh.name)
+    if (!mesh || !initial || initial.group || drag || !nudgesEnabled() || !canMove()) return
+    return {mesh, initial}
+  }
+  function resizedPosition(p: TablePiece, scale: number): XYZ {
+    return [p.position[0], p.position[1], p.position[2] + (p.minZ ?? 0) * (p.scale - scale)]
+  }
+  const scaleHandle = nudges.resize
+  scaleHandle.onpointerdown = e => {
+    if (!e.isPrimary || e.button !== 0 || scaling) return
+    const target = scaleTarget()
+    if (!target) return
+    scaling = {...target, id: e.pointerId, x: e.clientX, y: e.clientY, scale: target.initial.scale}
+    scaleHandle.setPointerCapture(e.pointerId)
+  }
+  scaleHandle.onpointermove = e => {
+    const s = scaling
+    if (!s || s.id !== e.pointerId) return
+    const distance = (e.clientX - s.x) - (e.clientY - s.y)
+    s.scale = THREE.MathUtils.clamp(s.initial.scale * 2 ** (Math.abs(distance) < 4 ? 0 : distance / 160), .01, 100)
+    s.mesh.scale.set(s.initial.mirror ? -s.scale : s.scale, s.scale, s.scale)
+    s.mesh.position.fromArray(resizedPosition(s.initial, s.scale))
+    renderer.shadowMap.needsUpdate = true
+    draw()
+  }
+  function finishScale(commit: boolean) {
+    if (!scaling) return
+    const s = scaling
+    scaling = null
+    if (scaleHandle.hasPointerCapture(s.id)) scaleHandle.releasePointerCapture(s.id)
+    // Restore first so that an application-layer refusal never leaves a transient transform.
+    const p = s.initial
+    s.mesh.scale.set(p.mirror ? -p.scale : p.scale, p.scale, p.scale)
+    s.mesh.position.fromArray(p.position)
+    renderer.shadowMap.needsUpdate = true
+    draw()
+    if (commit && s.scale !== p.scale) onScale(p.id, s.scale, resizedPosition(p, s.scale))
+  }
+  scaleHandle.onpointerup = e => {
+    if (e.pointerId !== scaling?.id) return
+    scaleHandle.onpointermove?.(e)
+    finishScale(true)
+  }
+  scaleHandle.onpointercancel = scaleHandle.onlostpointercapture = e => {
+    if (e.pointerId === scaling?.id) finishScale(false)
+  }
+  scaleHandle.onkeydown = e => {
+    const direction = ['ArrowRight', 'ArrowUp'].includes(e.key) ? 1 : ['ArrowLeft', 'ArrowDown'].includes(e.key) ? -1 : 0
+    if (!direction || scaling) return
+    const target = scaleTarget()
+    if (!target) return
+    e.preventDefault()
+    const p = target.initial
+    const scale = THREE.MathUtils.clamp(p.scale * (e.shiftKey ? 1.1 : 1.01) ** direction, .01, 100)
+    if (scale !== p.scale) onScale(p.id, scale, resizedPosition(p, scale))
+  }
+  function escape(e: KeyboardEvent) { if (e.key === 'Escape') { finish(false); finishScale(false) } }
+  function blur() { finish(false); finishScale(false) }
   canvas.addEventListener('pointerdown', down, true)
   canvas.addEventListener('pointermove', move)
   canvas.addEventListener('pointerup', up)
@@ -381,6 +442,7 @@ export function createTable(
 
   function render(pieces: TablePiece[], selected: string | null) {
     if (disposed) return
+    finishScale(false)
     const wasEmpty = !meshes.size
     const ids = new Set(pieces.map(p => p.id))
     const used = new Set(pieces.map(p => p.positions))
@@ -435,6 +497,7 @@ export function createTable(
     if (disposed) return
     disposed = true
     finish(false)
+    finishScale(false)
     observer.disconnect()
     cancelAnimationFrame(frame)
     window.removeEventListener('keydown', escape)
@@ -473,5 +536,5 @@ export function createTable(
     canvas.remove()
   }
 
-  return { render, fit, showFit, flipView, dispose, guide, dropPosition, cancelDrag: () => finish(false) }
+  return { render, fit, showFit, flipView, dispose, guide, dropPosition, cancelDrag: () => { finish(false); finishScale(false) } }
 }

@@ -76,7 +76,7 @@ const resizePanel=bindResize((id,change)=>pose(id,change),canChange,()=>{
  if(align.current())align.cancel();
  if(result||repairPair.length){invalidate();by('result').hidden=true;by('result-image').hidden=true;btn('cancel').hidden=true;}
 });
-const table=(()=>{try{return createTable(by('table'),pick,(id,p,fit,settle)=>fit?applyFit(fit):settle?dropMove(id,p):pose(id,{position:p}),()=>{if(align.current())align.cancel();return canChange()},(id,pos)=>align.drag(id,pos),()=>loaded&&!active&&!applying&&!align.current());}catch{by('table').textContent='3D view unavailable. Enable hardware acceleration or use a compatible graphics driver. Placement controls still work.';return {showFit:(_?:PlacementPreview)=>{},cancelDrag:()=>{},render:()=>{},dropPosition:()=>undefined,flipView:()=>{},fit:()=>{},guide:()=>{},dispose:()=>{}};}})();
+const table=(()=>{try{return createTable(by('table'),pick,(id,p,fit,settle)=>fit?applyFit(fit):settle?dropMove(id,p):pose(id,{position:p}),()=>{if(align.current())align.cancel();return canChange()},(id,pos)=>align.drag(id,pos),()=>loaded&&!active&&!applying&&!align.current(),(id,scale,position)=>pose(id,{scale,position}));}catch{by('table').textContent='3D view unavailable. Enable hardware acceleration or use a compatible graphics driver. Placement controls still work.';return {showFit:(_?:PlacementPreview)=>{},cancelDrag:()=>{},render:()=>{},dropPosition:()=>undefined,flipView:()=>{},fit:()=>{},guide:()=>{},dispose:()=>{}};}})();
 function applyFit(f:PlacementPreview){
  if(!canChange())return
  pose(f.pose.id,f.pose)
@@ -88,7 +88,7 @@ function applyFit(f:PlacementPreview){
 function view(f?:PlacementPreview){
  table.render(scene.pieces.flatMap(p=>{
    const data=assets.get(p.hash)
-   return data?.preview.length?[{...(f?.pose.id===p.id?f.pose:p),positions:data.preview}]:[]
+   return data?.preview.length?[{...(f?.pose.id===p.id?f.pose:p),positions:data.preview, minZ:data.bounds.min[2]}]:[]
  }),selected)
  table.showFit(f)
 }

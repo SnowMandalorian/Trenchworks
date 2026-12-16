@@ -11,6 +11,14 @@ export function createNudges(host: HTMLElement,
   root.setAttribute('aria-label', 'Move selected piece along table axes')
   root.hidden = true
   host.append(root)
+  const resize = document.createElement('button')
+  resize.type = 'button'
+  resize.className = 'piece-scale-handle'
+  resize.hidden = true
+  resize.textContent = '↗'
+  resize.setAttribute('aria-label', 'Resize selected piece')
+  resize.title = 'Resize: drag up-right to enlarge, down-left to shrink. Arrow keys also work.'
+  host.append(resize)
   let target: Mesh | null = null
   const step = document.createElement('select')
   step.setAttribute('aria-label', 'Distance per arrow click')
@@ -42,10 +50,11 @@ export function createNudges(host: HTMLElement,
   })
   root.append(step)
   const screen = new Vector3()
-  function draw(mesh: Mesh | null, camera: OrthographicCamera, width: number, height: number) {
+  function draw(mesh: Mesh | null, camera: OrthographicCamera, width: number, height: number, resizing = false, resizeAllowed = true) {
     target = mesh
+    resize.hidden = true
     root.hidden = !mesh
-    if (!mesh) return
+    if (!mesh) { resize.hidden = true; return }
     // Project the local bounding box, not the display triangles. No per-vertex work.
     const { min, max } = mesh.geometry.boundingBox!
     let top = Infinity, bottom = -Infinity, left = Infinity, right = -Infinity
@@ -56,7 +65,10 @@ export function createNudges(host: HTMLElement,
       left = Math.min(left, (screen.x + 1) * width / 2)
       right = Math.max(right, (screen.x + 1) * width / 2)
     }
-    if (bottom < 0 || top > height || right < 0 || left > width) { root.hidden = true; return }
+    if (bottom < 0 || top > height || right < 0 || left > width) { root.hidden = true; resize.hidden = !resizing; return }
+    resize.hidden = !resizeAllowed
+    if (!resizing) resize.style.left = Math.max(19, Math.min(right + 17, width - 19)) + 'px'
+    if (!resizing) resize.style.top = Math.max(19, Math.min((top + bottom) / 2, height - 19)) + 'px'
     root.style.setProperty('--center', (left + right) / 2 + 'px')
     root.style.top = Math.max(6, Math.min(top - 48, height - 46)) + 'px'
     // In an orthographic view the two screen basis rows give world-axis directions.
@@ -73,5 +85,5 @@ export function createNudges(host: HTMLElement,
       }
     })
   }
-  return { draw, dispose: () => root.remove() }
+  return { draw, resize, dispose: () => { root.remove(); resize.remove() } }
 }

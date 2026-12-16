@@ -3,9 +3,9 @@
 [Setup]
 AppId=IronFoundryStudio.x64
 AppName=Iron Foundry Studio
-AppVersion=0.2.0
+AppVersion=0.2.1
 AppPublisher=Iron Foundry Studio
-VersionInfoVersion=0.2.0.0
+VersionInfoVersion=0.2.1.0
 VersionInfoDescription=Iron Foundry Studio Setup (x64)
 DefaultDirName={localappdata}\Programs\Iron Foundry Studio
 UsePreviousAppDir=no

@@ -1,0 +1,56 @@
+import argparse, functools, http.server, json, pathlib, threading
+from playwright.sync_api import sync_playwright, expect
+from workflow import box, metadata
+parser=argparse.ArgumentParser(description="Test the direct scale handle on the built Studio renderer.")
+parser.add_argument("--chromium", help="Optional Chromium executable; otherwise use Playwright Chromium.")
+args=parser.parse_args()
+root=pathlib.Path(__file__).resolve().parents[1]
+server=http.server.ThreadingHTTPServer(('127.0.0.1',0),functools.partial(http.server.SimpleHTTPRequestHandler,directory=str(root/'dist')))
+threading.Thread(target=server.serve_forever,daemon=True).start()
+with sync_playwright() as pw:
+ browser=pw.chromium.launch(executable_path=args.chromium,headless=True,args=['--enable-unsafe-swiftshader','--use-angle=swiftshader'])
+ page=browser.new_page(viewport={'width':1440,'height':960}, accept_downloads=True)
+ errors=[]; page.on('pageerror', lambda e:errors.append(str(e)))
+ page.goto('http://127.0.0.1:'+str(server.server_port))
+ loc=page.locator; handle=page.get_by_role('button',name='Resize selected piece')
+ expect(loc('#stl')).to_be_enabled()
+ expect(handle).to_be_hidden()
+ data=box(10)
+ page.set_input_files('#stl',{'name':'Plinth.stl','mimeType':'model/stl','buffer':data})
+ expect(loc('#status')).to_contain_text('1 new model')
+ page.get_by_role('button',name='Place on Table').click()
+ expect(handle).to_be_visible()
+ def drag(dx,dy,cancel=False):
+  page.evaluate("() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)))")
+  b=handle.bounding_box(); x=b['x']+b['width']/2;y=b['y']+b['height']/2
+  page.mouse.move(x,y);page.mouse.down()
+  page.mouse.move(x+dx,y+dy,steps=6)
+  if cancel: page.keyboard.press('Escape')
+  page.mouse.up()
+ drag(80,-80,True)
+ expect(loc('#scale')).to_have_value('1')
+ drag(80,-80)
+ expect(loc('#scale')).to_have_value('2')
+ expect(loc('#resize-current')).to_have_text('24 \u00d7 20 \u00d7 20 mm')
+ expect(loc('#z')).to_have_value('0')
+ loc('#undo').click();expect(loc('#scale')).to_have_value('1')
+ loc('#redo').click();expect(loc('#scale')).to_have_value('2')
+ drag(-80,80)
+ expect(loc('#scale')).to_have_value('1')
+ loc('#undo').click();expect(loc('#scale')).to_have_value('2')
+ expect(loc('#save')).to_contain_text('Saved')
+ page.reload()
+ expect(loc('#pieces button')).to_have_count(1)
+ expect(handle).to_be_hidden()
+ loc('#pieces button').first.click()
+ expect(loc('#scale')).to_have_value('2')
+ loc('#kind').select_option('export')
+ loc('#preview').click()
+ expect(loc('#status')).to_contain_text('Preview ready',timeout=30000)
+ with page.expect_download() as d: loc('#export').click()
+ mesh=metadata(pathlib.Path(d.value.path()).read_bytes())
+ assert mesh['min'][2]==0 and mesh['max'][2]==20,mesh
+ assert [round(b-a) for a,b in zip(mesh['min'],mesh['max'])]==[24,20,20],mesh
+ assert not errors,errors
+ print(json.dumps({'controls':['selected only','pointer scale up/down','Escape cancels','one Undo and Redo','reopened workspace','actual downloaded STL'],'mesh':mesh,'errors':errors}))
+ browser.close()
