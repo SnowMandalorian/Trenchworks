@@ -130,3 +130,72 @@ test('synthetic reinforcement: false, truthy, mutated and absent independent evi
    assert.equal(result.summary.count,2);assert.equal(result.delta,undefined)
  }finally{await fs.rm(root,{recursive:true,force:true})}
 })
+
+test('verifyConvertedResin accepts valid thickened output and rejects thin tips, altered miniature, extra LevelCube faces, and welded input',()=>{
+ const {verifyConvertedResin}=require('./verifyConvertedResin.cjs')
+ const makeStl=(tris)=>{
+   const buf=Buffer.alloc(84+50*tris.length)
+   buf.writeUInt32LE(tris.length,80)
+   tris.forEach((t,i)=>{
+     const off=84+i*50
+     buf.writeFloatLE(0,off);buf.writeFloatLE(0,off+4);buf.writeFloatLE(1,off+8)
+     for(let v=0;v<3;v++)for(let c=0;c<3;c++)buf.writeFloatLE(t[v][c],off+12+v*12+c*4)
+   })
+   return buf
+ }
+ const tri=(a,b,c)=>[a,b,c]
+ const miniTris=[tri([0,0,5],[2,0,5],[0,2,5]),tri([0,0,7],[2,0,7],[0,2,7])]
+ const supTris=[tri([0,0,0],[1,0,0],[0,1,0]),tri([0,0,4],[0.5,0,4],[0,0.5,4])]
+ const source=makeStl([...miniTris,...supTris])
+ const mini=makeStl(miniTris)
+ const sup=makeStl(supTris)
+ const receipt={
+   sourceSHA256:digest(source),
+   miniatureFaces:2,
+   supportsFaces:2,
+   noLevelCube:true,
+   partCount:2,
+   modifiedTipsCount:1,
+   untouchedTipsCount:0,
+   tips:[{partIndex:1,tipZ:4.5,widthMm:0.44,thickened:true}]
+ }
+ const ok=verifyConvertedResin({sourceBytes:source,miniatureBytes:mini,supportsBytes:sup,receipt})
+ assert.equal(ok.verifiedContacts,1)
+ assert.equal(ok.minVerifiedTipWidthMm,0.44)
+ assert.throws(()=>verifyConvertedResin({
+   sourceBytes:source,miniatureBytes:mini,supportsBytes:sup,
+   receipt:{...receipt,tips:[{partIndex:1,tipZ:4.5,widthMm:0.18,thickened:false}]}
+ }),/too thin/i)
+ const alteredMini=makeStl([tri([0,0,5],[2,0,5],[0,2,5]),tri([0,0,7.5],[2,0,7],[0,2,7])])
+ assert.throws(()=>verifyConvertedResin({sourceBytes:source,miniatureBytes:alteredMini,supportsBytes:sup,receipt}),/changed/i)
+ assert.throws(()=>verifyConvertedResin({sourceBytes:source,miniatureBytes:mini,supportsBytes:sup,receipt:{...receipt,noLevelCube:false}}),/LevelCube/i)
+ assert.throws(()=>verifyConvertedResin({sourceBytes:source,miniatureBytes:mini,supportsBytes:sup,receipt:{...receipt,partCount:1}}),/single welded/i)
+})
+
+test('ifs-advanced:save writes atomically and preserves existing file on cancel',async()=>{
+ const dir=await fs.realpath(await fs.mkdtemp(path.join(os.tmpdir(),'ifs-save-test-')))
+ try{
+   const target=path.join(dir,'existing.3mf')
+   await fs.writeFile(target,'PREVIOUS_VALID')
+   const handles={}
+   const sender={},frame={url:'ifs://studio/index.html'}
+   sender.mainFrame=frame
+   let dialogBehavior='cancel'
+   m.mountAdvancedResin({
+     ipcMain:{handle:(k,f)=>{handles[k]=f}},
+     app:{on:()=>{}},
+     entry:frame.url,
+     getWindow:()=>({isDestroyed:()=>false,webContents:sender}),
+     dialog:{showSaveDialog:async()=>dialogBehavior==='cancel'?{canceled:true}:{canceled:false,filePath:target}},
+     qualifiedWindowsRunner:{available:()=>true,choose:async()=>true,convert:async()=>{throw Error('unused')}}
+   })
+   const ev={sender,senderFrame:frame}
+   const cancelled=await handles['ifs-advanced:save'](ev,new Uint8Array([1,2,3]),'out.3mf')
+   assert.deepEqual(cancelled,{saved:false})
+   assert.equal(await fs.readFile(target,'utf8'),'PREVIOUS_VALID')
+   dialogBehavior='save'
+   const saved=await handles['ifs-advanced:save'](ev,new Uint8Array([9,8,7]),'out.3mf')
+   assert.deepEqual(saved,{saved:true,filePath:target})
+   assert.deepEqual(await fs.readFile(target),Buffer.from([9,8,7]))
+ }finally{await fs.rm(dir,{recursive:true,force:true})}
+})

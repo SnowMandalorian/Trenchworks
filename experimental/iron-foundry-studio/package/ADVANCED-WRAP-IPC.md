@@ -1,15 +1,26 @@
-# Local support reinforcement, Studio draft v3
+# Local support reinforcement & one-button 0.2 mm conversion
 
-**HOLD.** No qualified Windows runner is wired. No environment or ZIP can
-enable the feature. The old delete/regenerate path is no longer mounted.
-The release smoke gate deliberately stops here, not a green conversion test.
+On Windows (`win32`) outside CI (`GITHUB_ACTIONS !== 'true'`), `main.cjs` wires
+`windowsResinRunner.cjs` into `advancedResinIpc.cjs` to power the one-button
+`ifs-advanced:convert` / `ifs-advanced:save` / `ifs-advanced:stage` workflow.
+When no runner is provided (non-Windows or CI), the feature remains disabled.
 
-In a qualified build the owner would select an original pre-supported binary
-STL (not its Table transform) and press Make resin model printable. First use
-selects a local copy of Painted4Combat / Clonephaze Resin2FDM Advanced 1.6.1.
-The executable, vendor archive, fixture geometry and proof are not included.
+## One-button Windows runner (`windowsResinRunner.cjs`) & validator (`verifyConvertedResin.cjs`)
 
-## Main/renderer boundary
+- Discovers Blender 4.2+ and SHA-256-verified `Resin2FDM-Advanced-v1.6.1.zip`
+  (respecting `IFS_DISABLE_PROVIDER_AUTODISCOVERY=1` for negative tests).
+- Runs `resin2fdmWorker.py` in an isolated `BLENDER_USER_CONFIG` /
+  `BLENDER_USER_SCRIPTS` / `BLENDER_USER_DATAFILES` temp directory with a 180 s
+  timeout and `taskkill /PID ... /T /F` on abort.
+- `verifyConvertedResin.cjs` checks exact `miniature.stl` bit-for-bit preservation
+  against `source.stl`, rejects 1-part welded inputs, extra faces, or unthickened
+  tips `< 0.34 mm`. It is a fast geometry/hash validator and does not replace
+  Bambu Studio slicing (`0.06mm High Quality @BBL A1 0.2 nozzle`).
+- `ifs-advanced:save` writes atomically via a `.ifs-tmp-<uuid>` sibling file
+  and renames only after full flush, leaving any previous file untouched on
+  cancel or error.
+
+## Main/renderer boundary (legacy review protocol)
 
 - Accept only the Studio window's top frame; read the original by exact SHA-256.
   A local immutable snapshot, token and proposed partition are retained only for

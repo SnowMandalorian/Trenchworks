@@ -38,8 +38,10 @@ async function serve(request) {
   } })
 }
 
+const customDataDirArg = process.argv.find(a => a.startsWith('--user-data-dir='))
+const customDataDir = customDataDirArg ? customDataDirArg.slice('--user-data-dir='.length) : ''
 app.setName(name)
-const profile = path.join(app.getPath('appData'), 'IronFoundryStudio-Standalone-v1')
+const profile = customDataDir ? path.resolve(customDataDir) : path.join(app.getPath('appData'), 'IronFoundryStudio-Standalone-v1')
 fs.mkdirSync(profile, { recursive: true })
 app.setPath('userData', profile)
 app.setPath('sessionData', profile)
@@ -50,7 +52,13 @@ protocol.registerSchemesAsPrivileged([{
 }])
 
 let studio
-require('./advancedResinIpc.cjs').mountAdvancedResin({ipcMain,dialog,app,entry,getWindow:()=>studio})
+const { createWindowsResinRunner } = require('./windowsResinRunner.cjs')
+const qualifiedWindowsRunner = (process.platform === 'win32' && process.env.GITHUB_ACTIONS !== 'true')
+  ? createWindowsResinRunner({ app, dialog, getWindow: () => studio })
+  : null
+require('./advancedResinIpc.cjs').mountAdvancedResin({
+  ipcMain, dialog, app, entry, getWindow: () => studio, qualifiedWindowsRunner,
+})
 async function open() {
   const ses = session.defaultSession
   ses.setPermissionRequestHandler((_wc, _p, respond) => respond(false))

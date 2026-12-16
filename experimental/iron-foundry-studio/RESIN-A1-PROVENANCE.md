@@ -7,7 +7,18 @@ source file paths, device/account IDs and machine telemetry. The printer and
 preset strings identify settings, not a physical printer. No slicer program,
 plugins, proprietary files, or preset download ships with the application.
 
-## Current authored-support exporter (not enabled for consumer use)
+## Current authored-support exporter (0.2 mm miniature workflow)
+
+`resinA1Profile02.ts` and `buildAuthoredA1_02Project` package the miniature and
+its converted supports as two editable normal parts in a single printable
+assembly using the stock Bambu Studio profile `0.06mm High Quality @BBL A1 0.2 nozzle`
+(`GP118`, `0.06 mm` layer height, `0.10 mm` initial layer height, `0.22 mm` line
+width) with `Bambu Lab A1 0.2 nozzle` (`GM029`) and `Generic PLA @BBL A1 0.2 nozzle`
+(`GFSL99_05`), `support_enable = 0`, and `independent_support_layer_height = 0`
+(triangle limit `2,000,000`). The 0.4 mm `buildBambuA1Project` and
+`buildAuthoredA1Project` paths remain unchanged for terrain/trenches.
+
+## Historical 0.4 mm authored-support exporter (not enabled for consumer use)
 
 The current control keeps the miniature and authored supports as two editable
 normal parts in a single printable assembly. The 0.20 mm Standard preset

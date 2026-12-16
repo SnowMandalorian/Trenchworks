@@ -8,6 +8,7 @@ const PROVIDER = 'Resin2FDM Advanced'
 const VERSION = '1.6.1'
 const HASH = /^[a-f0-9]{64}$/
 const MAX_INPUT = 84 + 50 * 350000
+const MAX_ONE_BUTTON_INPUT = 84 + 50 * 1500000
 const MAX_OUTPUT = 84 + 50 * 1100000
 const MAX_PREVIEW = 350000 * 9
 const sha = b => createHash('sha256').update(b).digest('hex')
@@ -185,10 +186,11 @@ async function validateOutput(jobRoot, confirmed, allowProof, original, stagedPl
   return output
 }
 function mountAdvancedResin({ipcMain,dialog,app,entry,getWindow,qualifiedWindowsRunner=null}) {
-  // Deliberately no qualified runner wired in the app. Never substitute the
-  // Linux/seccomp worker or expose an environment-variable bypass.
+  // Never substitute a Linux/seccomp worker or expose an environment-variable bypass.
   const runner=process.platform==='win32'?qualifiedWindowsRunner:null
-  const enabled=!!(runner&&typeof runner.run==='function'&&typeof runner.allowReinforceProof==='function')
+  const hasOneButton=!!(runner&&typeof runner.convert==='function')
+  const hasLegacy=!!(runner&&typeof runner.run==='function'&&typeof runner.allowReinforceProof==='function')
+  const enabled=hasOneButton||hasLegacy
   let vendor, review, active
   const scope=e=>{
     const win=getWindow()
@@ -196,7 +198,7 @@ function mountAdvancedResin({ipcMain,dialog,app,entry,getWindow,qualifiedWindows
       e.senderFrame===win.webContents.mainFrame&&e.senderFrame.url===entry, 'Only the Studio window can prepare this model.')
   }
   ipcMain.handle('ifs-advanced:available',e=>{scope(e);return enabled})
-  for(const [name,fn] of Object.entries({choose,inspect,reinforce,cancel})){
+  for(const [name,fn] of Object.entries({choose,inspect,reinforce,convert,save,cancel})){
     ipcMain.handle('ifs-advanced:'+name,(e,...args)=>{
       scope(e);need(enabled,'Support conversion is not qualified on this Windows build.')
       if(name!=='cancel')need(!active,'Finish or cancel the current check first.')
@@ -204,6 +206,45 @@ function mountAdvancedResin({ipcMain,dialog,app,entry,getWindow,qualifiedWindows
     })
   }
   app.on('before-quit',()=>active?.abort())
+  async function convert(source, hash, _name){
+    need(hasOneButton,'One-button Windows conversion is unavailable in this build.')
+    need(source instanceof Uint8Array&&source.length<=MAX_ONE_BUTTON_INPUT&&typeof hash==='string'&&HASH.test(hash),
+      'Use a complete binary STL with at most 1,500,000 triangles.')
+    const original=Buffer.from(source)
+    need(binary(original,MAX_ONE_BUTTON_INPUT)&&sha(original)===hash,'The full original STL did not match.')
+    return job(async(folder,signal)=>{
+      const sourcePath=path.join(folder,'source.stl')
+      await fs.writeFile(sourcePath,original,{flag:'wx'})
+      const onStage=msg=>{
+        const win=getWindow()
+        if(win&&!win.isDestroyed())win.webContents.send('ifs-advanced:stage',String(msg||''))
+      }
+      const res=await runner.convert({sourcePath,jobFolder:folder,signal,onStage})
+      need(!signal.aborted,'Cancelled.')
+      return res
+    })
+  }
+  async function save(projectBytes, suggestedName){
+    need(projectBytes instanceof Uint8Array&&projectBytes.length>0,'Nothing to save.')
+    const win=getWindow()
+    const baseName=String(suggestedName||'Miniature-A1-0.2mm.3mf').replace(/[<>:"/\\|?*]/g,'_')
+    const choice=await dialog.showSaveDialog(win||undefined,{
+      title:'Save Bambu Studio 3MF',
+      defaultPath:baseName.toLowerCase().endsWith('.3mf')?baseName:baseName+'.3mf',
+      filters:[{name:'Bambu Studio 3MF',extensions:['3mf']}],
+    })
+    if(choice.canceled||!choice.filePath)return {saved:false}
+    const target=choice.filePath
+    const tmp=path.join(path.dirname(target),`.ifs-tmp-${randomUUID()}.3mf`)
+    try{
+      await fs.writeFile(tmp,Buffer.from(projectBytes),{flag:'wx'})
+      await fs.rename(tmp,target)
+      return {saved:true,filePath:target}
+    }catch(err){
+      await fs.rm(tmp,{force:true}).catch(()=>{})
+      throw err
+    }
+  }
   async function choose(){
     vendor=review=undefined
     return job(async(_folder,signal)=>{
@@ -263,7 +304,16 @@ function mountAdvancedResin({ipcMain,dialog,app,entry,getWindow,qualifiedWindows
     active=controller
     let folder
     try{folder=await fs.mkdtemp(path.join(await fs.realpath(app.getPath('temp')),'ifs-wrap-'));return await run(folder,controller.signal)}
-    finally{try{if(folder)await fs.rm(folder,{recursive:true,force:true})}finally{active=undefined}}
+    finally{
+      try{
+        if(folder){
+          for(let i=0;i<5;i++){
+            try{await fs.rm(folder,{recursive:true,force:true});break}
+            catch{await new Promise(r=>setTimeout(r,150))}
+          }
+        }
+      }finally{active=undefined}
+    }
   }
   async function stage(folder,original,zip){
     await fs.writeFile(path.join(folder,'source.stl'),original,{flag:'wx'})

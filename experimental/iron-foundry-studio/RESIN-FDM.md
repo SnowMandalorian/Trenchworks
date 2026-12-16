@@ -1,15 +1,26 @@
-# Resin to FDM: unavailable in this build
+# Resin to FDM: one-button 0.2 mm miniature workflow
 
-The Advanced workflow is **not enabled**. Do not interpret an older installer,
-a passing safety test, or a synthetic export as proof that the app converts
-models. Ordinary terrain editing and STL export are separate.
+On Windows with a local Blender 4.2+ installation and the owner's licensed
+`Resin2FDM-Advanced-v1.6.1.zip`, selecting an unscaled pre-supported binary STL
+and clicking **Convert to FDM** runs a cancellable local conversion:
 
-The intended route preserves the original miniature and strengthens only
-reviewed support shafts. The A1 project has one printable assembly with two
-editable parts, Miniature and Authored supports. It uses 0.12 mm layers
-(0.20 mm first layer), an A1 0.4 mm nozzle, Generic PLA and Textured PEI,
-with automatic support generation off. A qualified Windows runner, independent
-model validation and a reviewed real slice are still required. See the
+1. Identifies the miniature and existing support parts without altering the
+   miniature geometry or original STL file.
+2. Uses Resin2FDM Advanced local tip operations only on tips narrower than
+   `0.36 mm` (targeting `~0.48 mm` with a `BVHTree` clearance guard) while
+   leaving thicker tips (`>= 0.36 mm`) untouched.
+3. Runs `verifyConvertedResin.cjs` to check exact miniature SHA-256 identity,
+   distinct parts, and minimum verified tip width (`>= 0.34 mm`).
+4. Packages a two-part Bambu Studio 3MF using the stock
+   `0.06mm High Quality @BBL A1 0.2 nozzle` (`0.06 mm` layer height) profile
+   and opens a Save dialog with atomic write.
+
+`verifyConvertedResin.cjs` is a fast geometry, hash, and clearance check—not a
+Bambu Studio slice or physical print test. Always slice and inspect layers in
+Bambu Studio before printing. Ordinary 0.4 mm terrain editing and STL export
+are separate and unchanged. If Blender or the licensed ZIP is missing, or if the
+model is not a valid multi-part pre-supported STL, conversion stops without
+writing any output. See [A1 profile provenance](RESIN-A1-PROVENANCE.md) and
 [Windows qualification checklist](package/ADVANCED-WRAP-IPC.md).
 
 ## Historical shell-removal control only (not the current interface)

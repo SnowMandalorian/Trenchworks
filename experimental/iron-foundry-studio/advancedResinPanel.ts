@@ -7,10 +7,16 @@ type Plan={
 }
 type Review={sourceSHA256:string;token:string;parts:WrapPart[];proposal:Plan}
 type Result={miniature:Uint8Array;supports:Uint8Array;summary:{count:number;min:number;max:number}}
-type Selection={key:string;hash:string;name:string}
+type Selection={key:string;hash:string;name:string;scaled?:boolean}
+type ConvertResult={miniature:Uint8Array;supports:Uint8Array;summary:{
+  verifiedContacts:number;minVerifiedTipWidthMm:number;modifiedTipsCount:number;untouchedTipsCount:number
+}}
 type Bridge={
  available():Promise<boolean>;choose():Promise<boolean>;inspect(a:Uint8Array,b:string):Promise<Review>;
- reinforce(token:string,plan:Plan):Promise<Result>;cancel():Promise<boolean>
+ reinforce(token:string,plan:Plan):Promise<Result>;cancel():Promise<boolean>;
+ convert?:(source:Uint8Array,hash:string,name:string)=>Promise<ConvertResult>;
+ save?:(projectBytes:Uint8Array,suggestedName:string)=>Promise<{saved:boolean;filePath?:string}>;
+ onStage?:(cb:(msg:string)=>void)=>()=>void;
 }
 type Props={current:()=>Selection|undefined;available:()=>boolean;read:(hash:string)=>Promise<Blob|undefined>;
  download:(blob:Blob,name:string)=>void}
@@ -178,6 +184,60 @@ export function mountAdvancedResin(p:Props){
    d('source').textContent=source.name+' · Original STL orientation and size, not the Table pose.'
    dialog.showModal()
    void action(async ctl=>{
+     if(bridge?.convert){
+       if(source!.scaled){
+         status('Select an unscaled pre-supported miniature. The Table scale was not applied and no files were saved.',true)
+         return
+       }
+       if(!verified){
+         status('Checking Blender and Resin2FDM Advanced…')
+         const ok=await bridge.choose()
+         if(!valid(ctl))return
+         if(!ok){status('Licensed Resin2FDM Advanced 1.6.1 not found or cancelled. Nothing changed.',true);return}
+         verified=true
+       }
+       status('Reading original miniature…')
+       const hash=source!.hash,blob=await p.read(hash)
+       if(!valid(ctl))return
+       if(!blob||blob.size>100_000_084)throw Error('Use a complete binary STL with at most 2,000,000 triangles.')
+       const original=new Uint8Array(await blob.arrayBuffer())
+       if(!valid(ctl))return
+       const unsub=bridge.onStage?.(msg=>{if(valid(ctl))status(msg)})
+       let conv:ConvertResult
+       try{
+         status('Identifying miniature and supports…')
+         conv=await bridge.convert(original,hash,source!.name)
+       }finally{unsub?.()}
+       if(!valid(ctl))return
+       status('Packaging Bambu Studio A1 0.2 mm 3MF…')
+       const out:Result={
+         miniature:conv.miniature,
+         supports:conv.supports,
+         summary:{
+           count:conv.summary.modifiedTipsCount,
+           min:conv.summary.minVerifiedTipWidthMm,
+           max:conv.summary.minVerifiedTipWidthMm,
+         },
+       }
+       const name=fileName(),project=await pack(out,name,source!.key,false,ctl.signal)
+       if(!valid(ctl))return
+       if(bridge.save){
+         status('Choose where to save the A1 0.2 mm 3MF…')
+         const bytes=new Uint8Array(await project.arrayBuffer())
+         if(!valid(ctl))return
+         const saved=await bridge.save(bytes,name+'.3mf')
+         if(!valid(ctl))return
+         if(saved.saved){
+           status('Geometry verified ('+conv.summary.verifiedContacts+' contacts, min tip '+conv.summary.minVerifiedTipWidthMm.toFixed(2)+' mm) and saved to '+(saved.filePath||name+'.3mf')+'. Slice in Bambu Studio with 0.06mm High Quality @BBL A1 0.2 nozzle before printing.')
+         }else{
+           status('Save cancelled. Geometry was verified ('+conv.summary.verifiedContacts+' contacts), and no file was written.')
+         }
+       }else{
+         p.download(project,name+'.3mf')
+         status('Geometry verified ('+conv.summary.verifiedContacts+' contacts, min tip '+conv.summary.minVerifiedTipWidthMm.toFixed(2)+' mm). Slice in Bambu Studio with 0.06mm High Quality @BBL A1 0.2 nozzle before printing.')
+       }
+       return
+     }
      if(!verified){
        status('First use: select your local Advanced 1.6.1 ZIP. It stays on this computer.')
        const ok=await bridge!.choose()

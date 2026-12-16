@@ -60,3 +60,23 @@ test('Authored A1 has two aligned editable parts and no regenerated supports', a
   assert.deepEqual(pair['miniature.stl'],sculpture);assert.deepEqual(pair['authored-supports.stl'],supports);
   assert.throws(()=>buildAuthoredA1Project(sculpture,overhangFixture(0,0,-1)),/not grounded/);
 });
+
+test('Authored A1 0.2 mm embeds stock 0.06mm High Quality @BBL A1 0.2 nozzle profile and keeps 0.4 mm separate', async () => {
+  const {buildAuthoredA1_02Project}=await import('../resin3mf');
+  const sculpture=overhangFixture(0,0,5), supports=overhangFixture(0,2,0);
+  const entries=unzipSync(new Uint8Array(await buildAuthoredA1_02Project(sculpture,supports,'Combat Engineer').arrayBuffer()));
+  const model=strFromU8(entries['3D/3dmodel.model']);
+  const config=strFromU8(entries['Metadata/model_settings.config']);
+  assert.equal(model.match(/<build><item objectid="3"/g)?.length,1);
+  assert.match(model,/<component objectid="1"[^/]+\/><component objectid="2"/);
+  assert.match(config,/<part id="1"[^>]*>[^]*?value="Miniature"/);
+  assert.match(config,/<part id="2"[^>]*>[^]*?value="Authored supports"/);
+  const process=JSON.parse(strFromU8(entries['Metadata/project_settings.config']));
+  assert.equal(process.printer_settings_id,'Bambu Lab A1 0.2 nozzle');
+  assert.equal(process.print_settings_id,'0.06mm High Quality @BBL A1 0.2 nozzle');
+  assert.deepEqual(process.filament_settings_id,['Generic PLA @BBL A1 0.2 nozzle']);
+  assert.equal(process.layer_height,'0.06');
+  assert.equal(process.initial_layer_print_height,'0.1');
+  assert.equal(process.enable_support,'0');
+  assert.equal(process.independent_support_layer_height,'0');
+});
