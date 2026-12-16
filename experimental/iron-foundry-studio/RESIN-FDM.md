@@ -1,16 +1,25 @@
-# Resin to FDM: unavailable in this build
+# Resin to FDM: official Resin2FDM adapter (A1 0.2 mm)
 
-The Advanced workflow is **not enabled**. Do not interpret an older installer,
-a passing safety test, or a synthetic export as proof that the app converts
-models. Ordinary terrain editing and STL export are separate.
+On Windows with Blender 4.2+ and the owner's licensed **Resin2FDM Advanced**
+(`Resin2FDM-Advanced-v1.6.1.zip` or installed Advanced addon), selecting an
+unscaled pre-supported binary STL and clicking **Make resin model printable**
+runs the official `Resin2FDM.scripting` pipeline in an isolated background
+Blender process:
 
-The intended route preserves the original miniature and strengthens only
-reviewed support shafts. The A1 project has one printable assembly with two
-editable parts, Miniature and Authored supports. It uses 0.12 mm layers
-(0.20 mm first layer), an A1 0.4 mm nozzle, Generic PLA and Textured PEI,
-with automatic support generation off. A qualified Windows runner, independent
-model validation and a reviewed real slice are still required. See the
-[Windows qualification checklist](package/ADVANCED-WRAP-IPC.md).
+1. Splits loose parts and auto-detects the miniature vs supports (`select_miniature_parts`),
+   displaying a two-color preview (Gold = Miniature, Blue = Supports) where parts
+   can be tapped to correct classification if needed.
+2. Runs official Resin2FDM support & tip thickening (using official addon defaults
+   by default, with optional overrides under **Advanced settings**) without
+   substituting a generic FDM support generator or altering the original STL.
+3. Packages `Miniature` and `Authored supports` as two distinct editable parts
+   in a single Bambu Studio 3MF using the stock `0.06mm High Quality @BBL A1 0.2 nozzle`
+   (`0.06 mm` layer height) profile and saves atomically.
+
+Slicer validation is not a physical print guarantee. Always slice and inspect
+layers in Bambu Studio before printing. Ordinary 0.4 mm terrain editing and STL
+export are separate and unchanged. See [A1 profile provenance](RESIN-A1-PROVENANCE.md)
+and [Windows integration notes](package/ADVANCED-WRAP-IPC.md).
 
 ## Historical shell-removal control only (not the current interface)
 

@@ -1,8 +1,11 @@
 import { strToU8, zipSync } from 'fflate';
 import { A1_PROFILE } from './resinA1Profile';
+import { A1_02_PROFILE } from './resinA1Profile02';
 
 export const BAMBU_A1_SUPPORT_SUMMARY = 'Bambu Lab A1, 0.4 mm nozzle, Generic PLA, Textured PEI, 0.20 mm layers, automatic organic tree supports';
+export const BAMBU_A1_02_AUTHORED_SUMMARY = 'Bambu Lab A1, 0.2 mm nozzle, 0.06mm High Quality, Generic PLA, Textured PEI, two-part aligned assembly';
 const NUMBER_OF_TRIANGLES_LIMIT = 1_000_000;
+const AUTHORED_02_TRIANGLES_LIMIT = 2_000_000;
 const A1 = 256;
 const HEADER = 84;
 const RECORD = 50;
@@ -14,7 +17,7 @@ const escapeAttr = (raw: string) => raw.replace(/[^\x20-\x7e]/g, '_').replace(/[
   ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&apos;' })[ch]!);
 const file = (s: string) => strToU8(s);
 
-function mesh(stl: ArrayBuffer | Uint8Array, aligned = false) {
+function mesh(stl: ArrayBuffer | Uint8Array, aligned = false, maxTriangles = NUMBER_OF_TRIANGLES_LIMIT) {
   const view = stl instanceof Uint8Array
     ? new DataView(stl.buffer, stl.byteOffset, stl.byteLength)
     : new DataView(stl);
@@ -22,8 +25,8 @@ function mesh(stl: ArrayBuffer | Uint8Array, aligned = false) {
   const facets = view.getUint32(80, true);
   if (!facets || view.byteLength !== HEADER + facets * RECORD)
     throw new Error('Binary STL has an invalid record count.');
-  if (facets > NUMBER_OF_TRIANGLES_LIMIT)
-    throw new Error('A1 project export is limited to 1 million triangles. Export the FDM body STL instead.');
+  if (facets > maxTriangles)
+    throw new Error('A1 project export is limited to ' + maxTriangles.toLocaleString() + ' triangles. Export the FDM body STL instead.');
   const ids = new Map<string, number>();
   const vertices: string[] = [];
   const faces: string[] = [];
@@ -114,13 +117,18 @@ const directTypes = XML + '<Types xmlns="http://schemas.openxmlformats.org/packa
 const directRels = XML + '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">' +
   '<Relationship Target="/' + MODEL_PATH + '" Id="rel-1" Type="http://schemas.microsoft.com/3dmanufacturing/2013/01/3dmodel"/></Relationships>';
 
-/** One compound print item; artwork and authored supports remain separately editable parts. */
-export function buildAuthoredA1Project(sculpt: AuthoredStl, supports: AuthoredStl, name = 'Pre-supported miniature'): Blob {
-  const minis = mesh(sculpt, true), scaffolding = mesh(supports, true);
+function buildAuthoredAssembly(
+  sculpt: AuthoredStl,
+  supports: AuthoredStl,
+  name: string,
+  process: Record<string, unknown>,
+  maxTriangles: number,
+): Blob {
+  const minis = mesh(sculpt, true, maxTriangles), scaffolding = mesh(supports, true, maxTriangles);
   const loft = Math.min(minis.loZ, scaffolding.loZ), top = Math.max(minis.hiZ, scaffolding.hiZ);
   const lx = Math.min(minis.loX, scaffolding.loX), hx = Math.max(minis.hiX, scaffolding.hiX);
   const ly = Math.min(minis.loY, scaffolding.loY), hy = Math.max(minis.hiY, scaffolding.hiY);
-  if (minis.facets + scaffolding.facets > NUMBER_OF_TRIANGLES_LIMIT)
+  if (minis.facets + scaffolding.facets > maxTriangles)
     throw new Error('The sculpt and supports together exceed the A1 project facet budget.');
   if (loft < -0.20001 || loft > 0.00001)
     throw new Error('Source supports are not grounded. Seat the full assembly together before conversion.');
@@ -144,10 +152,21 @@ export function buildAuthoredA1Project(sculpt: AuthoredStl, supports: AuthoredSt
     part(2,'Authored supports',scaffolding.facets,localSupport) + '</object><plate><metadata key="plater_id" value="1"/>' +
     '<metadata key="plater_name" value=""/><metadata key="locked" value="false"/><model_instance><metadata key="object_id" value="3"/>' +
     '<metadata key="instance_id" value="0"/><metadata key="identify_id" value="1"/></model_instance></plate><assemble/></config>';
-  const process = {...A1_PROFILE, enable_support:'0', layer_height:'0.12', independent_support_layer_height:'0'};
   const archive = zipSync({'[Content_Types].xml':file(directTypes),'_rels/.rels':file(directRels),[MODEL_PATH]:file(model),
     'Metadata/model_settings.config':file(settings),'Metadata/project_settings.config':file(JSON.stringify(process))}, {level:3,mtime:ZIP_EPOCH});
   return new Blob([new Uint8Array(archive)], { type: 'model/3mf' });
+}
+
+/** One compound print item; artwork and authored supports remain separately editable parts (0.4 mm). */
+export function buildAuthoredA1Project(sculpt: AuthoredStl, supports: AuthoredStl, name = 'Pre-supported miniature'): Blob {
+  const process = {...A1_PROFILE, enable_support:'0', layer_height:'0.12', independent_support_layer_height:'0'};
+  return buildAuthoredAssembly(sculpt, supports, name, process, NUMBER_OF_TRIANGLES_LIMIT);
+}
+
+/** One compound print item using stock Bambu Studio 0.06mm High Quality @BBL A1 0.2 nozzle. */
+export function buildAuthoredA1_02Project(sculpt: AuthoredStl, supports: AuthoredStl, name = 'Pre-supported miniature'): Blob {
+  const process = {...A1_02_PROFILE, enable_support:'0', independent_support_layer_height:'0', curr_bed_type:'Textured PEI Plate'};
+  return buildAuthoredAssembly(sculpt, supports, name, process, AUTHORED_02_TRIANGLES_LIMIT);
 }
 
 /** Original-frame aligned bytes; the app applies no separate translation. */

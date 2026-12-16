@@ -2,6 +2,7 @@
 const fs = require('node:fs/promises')
 const { constants } = require('node:fs')
 const path = require('node:path')
+const {inflateRawSync}=require('node:zlib')
 const { createHash, randomUUID } = require('node:crypto')
 const SHA = '38fe1528957f273bb86a6da70bbd440aa7ee8f4558b4b31276bf8acfb00624b3'
 const PROVIDER = 'Resin2FDM Advanced'
@@ -134,7 +135,7 @@ function validateMeasurements(receipt, confirmed) {
     Array.isArray(rows)&&rows.length===confirmed.selected.length&&same(rows.map(r=>r?.id),confirmed.selected)&&
     rows.every(r=>Number.isFinite(r.wallMm)&&r.wallMm>0&&range(r.beforeMm)&&range(r.afterMm)&&
       r.afterMm[0]>=1&&r.afterMm[1]<=1.4&&r.afterMm[0]>r.beforeMm[0]&&r.afterMm[1]>r.beforeMm[1]),
-    'The edited shafts could not be verified in the 1–1.4 mm range. Nothing changed.')
+    'The edited shafts could not be verified in the 1-1.4 mm range. Nothing changed.')
   return {count:rows.length,min:Math.min(...rows.map(r=>r.afterMm[0])),max:Math.max(...rows.map(r=>r.afterMm[1]))}
 }
 async function validateOutput(jobRoot, confirmed, allowProof, original, stagedPlanSHA256) {
@@ -184,19 +185,56 @@ async function validateOutput(jobRoot, confirmed, allowProof, original, stagedPl
   if(reinforce) return {miniature:output.miniature,supports:output.supports,summary}
   return output
 }
+// Accept only the bounded local ZIP layout produced by the A1 project writer.
+function checkOfficial3mf(bytes){
+  need(bytes instanceof Uint8Array&&bytes.byteLength>=22&&bytes.byteLength<=128*1024*1024,'No valid 3MF to save.')
+  const b=Buffer.from(bytes), end=b.length-22
+  const req=new Set(['[Content_Types].xml','_rels/.rels','3D/3dmodel.model','Metadata/model_settings.config','Metadata/project_settings.config'])
+  need(b.readUInt32LE(end)===0x06054b50&&b.readUInt16LE(end+8)===5&&b.readUInt16LE(end+10)===5&&b.readUInt16LE(end+20)===0,'Malformed A1 3MF.')
+  const cd=b.readUInt32LE(end+16)
+  need(cd+b.readUInt32LE(end+12)===end,'Malformed A1 3MF directory.')
+  let off=cd
+  for(let i=0;i<5;i++){
+    need(off+46<=end&&b.readUInt32LE(off)===0x02014b50,'Malformed A1 3MF entry.')
+    const method=b.readUInt16LE(off+10), n=b.readUInt16LE(off+28), extra=b.readUInt16LE(off+30), comment=b.readUInt16LE(off+32)
+    const local=b.readUInt32LE(off+42), size=b.readUInt32LE(off+20)
+    need(n>0&&off+46+n+extra+comment<=end&&local+30<=cd&&b.readUInt32LE(local)===0x04034b50,'Malformed A1 3MF entry.')
+    const name=b.toString('utf8',off+46,off+46+n), start=local+30+n+b.readUInt16LE(local+28)
+    need(req.delete(name)&&b.readUInt16LE(local+26)===n&&b.toString('utf8',local+30,local+30+n)===name&&
+      b.readUInt16LE(local+8)===method&&(method===0||method===8)&&start+size<=cd,'Unexpected A1 3MF entry.')
+    if(name==='Metadata/project_settings.config'||name==='Metadata/model_settings.config'){
+      const data=b.subarray(start,start+size)
+      const xml=(method===8?inflateRawSync(data,{maxOutputLength:262144}):data).toString('utf8')
+      if(name.endsWith('project_settings.config')){
+        const j=JSON.parse(xml)
+        need(j.printer_settings_id==='Bambu Lab A1 0.2 nozzle'&&j.print_settings_id==='0.06mm High Quality @BBL A1 0.2 nozzle'&&
+          j.layer_height==='0.06'&&JSON.stringify(j.nozzle_diameter)==='["0.2"]'&&j.enable_support==='0','Incorrect A1 miniature profile.')
+      }else need(xml.includes('Miniature')&&xml.includes('Authored supports'),'3MF is missing the separate authored parts.')
+    }
+    off+=46+n+extra+comment
+  }
+  need(!req.size&&off===end,'Incomplete A1 3MF.')
+  return b
+}
 function mountAdvancedResin({ipcMain,dialog,app,entry,getWindow,qualifiedWindowsRunner=null}) {
-  // Deliberately no qualified runner wired in the app. Never substitute the
-  // Linux/seccomp worker or expose an environment-variable bypass.
   const runner=process.platform==='win32'?qualifiedWindowsRunner:null
-  const enabled=!!(runner&&typeof runner.run==='function'&&typeof runner.allowReinforceProof==='function')
+  const officialMode=!!(runner&&typeof runner.convert==='function'&&typeof runner.inspect==='function')
+  const legacyEnabled=!!(runner&&typeof runner.run==='function'&&typeof runner.allowReinforceProof==='function')
+  const enabled=officialMode||legacyEnabled
   let vendor, review, active
   const scope=e=>{
     const win=getWindow()
     need(win&&!win.isDestroyed()&&e.sender===win.webContents&&
       e.senderFrame===win.webContents.mainFrame&&e.senderFrame.url===entry, 'Only the Studio window can prepare this model.')
   }
-  ipcMain.handle('ifs-advanced:available',e=>{scope(e);return enabled})
-  for(const [name,fn] of Object.entries({choose,inspect,reinforce,cancel})){
+  const emitStage=msg=>{
+    try{
+      const win=getWindow()
+      if(win&&!win.isDestroyed())win.webContents.send('ifs-advanced:stage',String(msg))
+    }catch{}
+  }
+  ipcMain.handle('ifs-advanced:available',e=>{scope(e);return officialMode?runner.available():enabled})
+  for(const [name,fn] of Object.entries({choose,inspect,reinforce,cancel,'inspect-official':inspectOfficial,convert,save})){
     ipcMain.handle('ifs-advanced:'+name,(e,...args)=>{
       scope(e);need(enabled,'Support conversion is not qualified on this Windows build.')
       if(name!=='cancel')need(!active,'Finish or cancel the current check first.')
@@ -205,6 +243,7 @@ function mountAdvancedResin({ipcMain,dialog,app,entry,getWindow,qualifiedWindows
   }
   app.on('before-quit',()=>active?.abort())
   async function choose(){
+    if(officialMode)return runner.choose()
     vendor=review=undefined
     return job(async(_folder,signal)=>{
       const choice=await dialog.showOpenDialog(getWindow(),{
@@ -218,6 +257,55 @@ function mountAdvancedResin({ipcMain,dialog,app,entry,getWindow,qualifiedWindows
       vendor=data
       return true
     })
+  }
+  async function inspectOfficial(source, hash, opts){
+    need(officialMode,'Official adapter is not enabled.')
+    need(source instanceof Uint8Array&&source.length<=100_000_084&&typeof hash==='string'&&HASH.test(hash),
+      'Choose a valid binary STL first.')
+    const ctl=new AbortController()
+    active=ctl
+    try{
+      return await runner.inspect(new Uint8Array(source),hash,opts||{},emitStage,ctl.signal)
+    }finally{if(active===ctl)active=undefined}
+  }
+  async function convert(source, hash, opts){
+    need(officialMode,'Official adapter is not enabled.')
+    need(source instanceof Uint8Array&&source.length<=100_000_084&&typeof hash==='string'&&HASH.test(hash),
+      'Choose a valid binary STL first.')
+    const ctl=new AbortController()
+    active=ctl
+    try{
+      return await runner.convert(new Uint8Array(source),hash,opts||{},emitStage,ctl.signal)
+    }finally{if(active===ctl)active=undefined}
+  }
+  async function save(bytes, suggestedName){
+    const payload=checkOfficial3mf(bytes)
+    const ctl=new AbortController()
+    active=ctl
+    try{ return await saveChecked(payload,suggestedName,ctl.signal) }
+    finally{if(active===ctl)active=undefined}
+  }
+  async function saveChecked(bytes,suggestedName,signal){
+    const cleanName=String(suggestedName||'miniature-A1.3mf').replace(/[^a-zA-Z0-9._ -]/g,'_')
+    const res=await dialog.showSaveDialog(getWindow(),{
+      title:'Save Bambu Studio A1 0.2 mm 3MF',
+      defaultPath:cleanName.endsWith('.3mf')?cleanName:cleanName+'.3mf',
+      filters:[{name:'3MF Project',extensions:['3mf']}],
+    })
+    if(res.canceled||!res.filePath||signal.aborted)return {saved:false}
+    const target=res.filePath
+    need(path.extname(target).toLowerCase()==='.3mf','Save to a new filename ending in .3mf.')
+    const tmp=path.join(path.dirname(target),`.ifs-tmp-${randomUUID()}.3mf`)
+    try{
+      await fs.writeFile(tmp,bytes,{flag:'wx'})
+      if(signal.aborted)return {saved:false}
+      try{await fs.link(tmp,target)}
+      catch(err){
+        if(err.code==='EEXIST')throw Error('That file already exists. Choose a new name; nothing was overwritten.')
+        throw err
+      }
+      return {saved:true,filePath:target}
+    }finally{await fs.rm(tmp,{force:true}).catch(()=>{})}
   }
   async function inspect(source, hash) {
     review=undefined

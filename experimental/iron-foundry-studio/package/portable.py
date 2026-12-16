@@ -19,8 +19,7 @@ TYPES = {
     ".woff2": "font/woff2", ".woff": "font/woff", ".svg": "image/svg+xml",
     ".png": "image/png", ".jpg": "image/jpeg", ".webp": "image/webp", ".txt": "text/plain",
 }
-CONVERSION_NOTICE = ('Support conversion is unavailable in this build. '
-                     'No replacement supports will be generated.')
+CONVERSION_NOTICE = ('For pre-supported miniatures, the included licensed Resin2FDM Advanced requires existing Blender 4.2+ on Windows. Use the A1 0.2 mm nozzle and 0.06 mm High Quality profile. Slice and inspect the result before printing.' if (Path(__file__).resolve().parent / 'vendor' / 'Resin2FDM-Advanced-v1.6.1.zip').is_file() else 'Support conversion requires compatible Blender and Resin2FDM Advanced. No replacement supports will be generated.')
 README = f"""Iron Foundry Studio | Windows x64
 Extract ALL files into a fresh folder. Open Iron Foundry Studio.exe.
 Keep the folder together. No installer, local web server, or external browser.
@@ -89,8 +88,11 @@ def package(dist, runtime, out):
                     write(result, BASE + target, stream)
             write(result, BASE + "READ ME.txt", README.replace("\n", "\r\n").encode())
             write(result, APP + "main.cjs", SHELL.read_bytes())
-            for module in ("advancedResinIpc.cjs", "advancedResinPreload.cjs"):
+            for module in ("advancedResinIpc.cjs", "advancedResinPreload.cjs", "blenderResinRunner.cjs", "resin2fdmAdapter.py"):
                 write(result, APP + module, SHELL.with_name(module).read_bytes())
+            vendor_zip = SHELL.with_name("vendor") / "Resin2FDM-Advanced-v1.6.1.zip"
+            if vendor_zip.is_file():
+                write(result, APP + "vendor/Resin2FDM-Advanced-v1.6.1.zip", vendor_zip.read_bytes())
             write(result, APP + "package.json", json.dumps({
                 "name": "iron-foundry-studio", "productName": NAME, "version": "0.2.0",
                 "private": True, "main": "main.cjs",

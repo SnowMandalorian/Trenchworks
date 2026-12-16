@@ -82,7 +82,7 @@ test('reinforce proposal: full-facet view, exact original, fixed groups and veto
    assert.throws(()=>m.validateReinforce({...p,...overrides},rows,digest(original),p))
  }
 })
-test('reinforcement report needs exact selected IDs, real growth and each measured diameter inside 1–1.4 mm',()=>{
+test('reinforcement report needs exact selected IDs, real growth and each measured diameter inside 1-1.4 mm',()=>{
  const row={id:id(2),wallMm:.1,beforeMm:[1,1.1],afterMm:[1.2,1.3]}
  const report={operation:'reinforce',targetDiameterMm:1.3,measurements:[row,{...row,id:id(3)}]}
  assert.deepEqual(m.validateMeasurements(report,nativePlan),{count:2,min:1.2,max:1.3})
@@ -129,4 +129,76 @@ test('synthetic reinforcement: false, truthy, mutated and absent independent evi
    await assert.rejects(check(()=>true),/staged model changed/)
    assert.equal(result.summary.count,2);assert.equal(result.delta,undefined)
  }finally{await fs.rm(root,{recursive:true,force:true})}
+})
+
+test('ifs-advanced:save writes atomically and preserves existing file on cancel',async()=>{
+ const dir=await fs.realpath(await fs.mkdtemp(path.join(os.tmpdir(),'ifs-save-test-')))
+ try{
+   const target=path.join(dir,'existing.3mf')
+   await fs.writeFile(target,'PREVIOUS_VALID')
+   const handles={}
+   const sender={},frame={url:'ifs://studio/index.html'}
+   sender.mainFrame=frame
+   let dialogBehavior='cancel'
+   m.mountAdvancedResin({
+     ipcMain:{handle:(k,f)=>{handles[k]=f}},
+     app:{on:()=>{}},
+     entry:frame.url,
+     getWindow:()=>({isDestroyed:()=>false,webContents:sender}),
+     dialog:{showSaveDialog:async()=>dialogBehavior==='cancel'?{canceled:true}:{canceled:false,filePath:dialogBehavior==='save'?target:dialogBehavior}},
+     qualifiedWindowsRunner:{available:()=>true,choose:async()=>true,inspect:async()=>{throw Error('unused')},convert:async()=>{throw Error('unused')}}
+   })
+   const ev={sender,senderFrame:frame}
+   const {zipSync,strToU8}=require('fflate')
+   const buf=zipSync({
+     '[Content_Types].xml':strToU8('type'),
+     '_rels/.rels':strToU8('relations'),
+     '3D/3dmodel.model':strToU8('geometry'),
+     'Metadata/model_settings.config':strToU8('Miniature Authored supports'),
+     'Metadata/project_settings.config':strToU8(JSON.stringify({printer_settings_id:'Bambu Lab A1 0.2 nozzle',print_settings_id:'0.06mm High Quality @BBL A1 0.2 nozzle',layer_height:'0.06',nozzle_diameter:['0.2'],enable_support:'0'}))
+   },{level:0})
+   await assert.rejects(handles['ifs-advanced:save'](ev,new Uint8Array([1,2,3]),'out.3mf'),/No valid 3MF/)
+   assert.deepEqual(await handles['ifs-advanced:save'](ev,buf,'out.3mf'),{saved:false})
+   dialogBehavior='save'
+   await assert.rejects(handles['ifs-advanced:save'](ev,buf,'out.3mf'),/already exists/)
+   assert.equal(await fs.readFile(target,'utf8'),'PREVIOUS_VALID')
+   const wrong=path.join(dir,'original.stl')
+   await fs.writeFile(wrong,'ORIGINAL')
+   dialogBehavior=wrong
+   await assert.rejects(handles['ifs-advanced:save'](ev,buf,'out.3mf'),/ending in .3mf/)
+   assert.equal(await fs.readFile(wrong,'utf8'),'ORIGINAL')
+   const fresh=path.join(dir,'fresh.3mf')
+   dialogBehavior=fresh
+   assert.deepEqual(await handles['ifs-advanced:save'](ev,buf,'out.3mf'),{saved:true,filePath:fresh})
+   assert.deepEqual(await fs.readFile(fresh),Buffer.from(buf))
+ }finally{await fs.rm(dir,{recursive:true,force:true})}
+})
+
+test('blenderResinRunner rejects Lite-only directories and respects IFS_DISABLE_PROVIDER_AUTODISCOVERY',async()=>{
+ const {createBlenderResinRunner,isAdvancedAddonDir}=require('./blenderResinRunner.cjs')
+ const dir=await fs.realpath(await fs.mkdtemp(path.join(os.tmpdir(),'ifs-runner-test-')))
+ const prev=process.env.IFS_DISABLE_PROVIDER_AUTODISCOVERY
+ try{
+   const liteDir=path.join(dir,'Resin2FDM_Lite')
+   await fs.mkdir(path.join(liteDir,'operators'),{recursive:true})
+   await fs.writeFile(path.join(liteDir,'__init__.py'),'')
+   assert.equal(isAdvancedAddonDir(liteDir),false)
+   const advDir=path.join(dir,'Resin2FDM')
+   await fs.mkdir(path.join(advDir,'operators'),{recursive:true})
+   await fs.writeFile(path.join(advDir,'scripting.py'),'')
+   await fs.writeFile(path.join(advDir,'operators','tip_detection_ops.py'),'')
+   assert.equal(isAdvancedAddonDir(advDir),true)
+   process.env.IFS_DISABLE_PROVIDER_AUTODISCOVERY='1'
+   const runner=createBlenderResinRunner({
+     app:{getPath:()=>dir},
+     dialog:{showOpenDialog:async()=>({canceled:true})},
+     getWindow:()=>({})
+   })
+   assert.equal(runner.hasProvider(),false)
+   assert.equal(await runner.choose(),false)
+ }finally{
+   if(prev===undefined)delete process.env.IFS_DISABLE_PROVIDER_AUTODISCOVERY
+   else process.env.IFS_DISABLE_PROVIDER_AUTODISCOVERY=prev
+   await fs.rm(dir,{recursive:true,force:true})
+ }
 })

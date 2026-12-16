@@ -66,7 +66,7 @@ const advancedResin=mountAdvancedResin({
  current:()=>{
    const piece=selectedPiece(),a=currentAsset()
    if(!piece||!a||piece.group)return undefined
-   return {key:[revision,piece.id,piece.hash].join(':'),hash:piece.hash,name:piece.label??a.name}
+   return {key:[revision,piece.id,piece.hash].join(':'),hash:piece.hash,name:piece.label??a.name,scaled:Math.abs(piece.scale-1)>1e-4}
  },
  available:()=>loaded&&!active&&!importAbort&&!applying,
  read:async hash=>(await storage?.getSourceBlob(hash))??undefined,
