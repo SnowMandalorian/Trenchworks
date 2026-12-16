@@ -151,8 +151,14 @@ function createBlenderResinRunner({ app, dialog, getWindow }) {
   function resolveProvider() {
     const saved = readSavedProvider()
     if (saved) return saved
-    if (process.env.IFS_DISABLE_PROVIDER_AUTODISCOVERY !== '1' && process.env.IFS_RESIN2FDM_ZIP && fs.existsSync(process.env.IFS_RESIN2FDM_ZIP)) {
-      return { kind: 'zip', path: process.env.IFS_RESIN2FDM_ZIP }
+    if (process.env.IFS_DISABLE_PROVIDER_AUTODISCOVERY !== '1') {
+      if (process.env.IFS_RESIN2FDM_ZIP && fs.existsSync(process.env.IFS_RESIN2FDM_ZIP)) {
+        return { kind: 'zip', path: process.env.IFS_RESIN2FDM_ZIP }
+      }
+      const bundled = path.join(__dirname, 'vendor', 'Resin2FDM-Advanced-v1.6.1.zip')
+      if (fs.existsSync(bundled)) {
+        return { kind: 'zip', path: bundled }
+      }
     }
     return findInstalledAdvancedAddon()
   }
