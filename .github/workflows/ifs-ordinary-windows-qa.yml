@@ -1,4 +1,4 @@
-name: Iron Foundry Windows ordinary QA (no artifact, not release)
+name: Iron Foundry 0.2 mm candidate ordinary QA (no artifact, not release)
 on:
   push:
     branches: ['eva/ifs-official-windows-qa-1216']
