@@ -19,8 +19,7 @@ TYPES = {
     ".woff2": "font/woff2", ".woff": "font/woff", ".svg": "image/svg+xml",
     ".png": "image/png", ".jpg": "image/jpeg", ".webp": "image/webp", ".txt": "text/plain",
 }
-CONVERSION_NOTICE = ('Support conversion is unavailable in this build. '
-                     'No replacement supports will be generated.')
+CONVERSION_NOTICE = ('For pre-supported miniatures, the included licensed Resin2FDM Advanced requires existing Blender 4.2+ on Windows. Use the A1 0.2 mm nozzle and 0.06 mm High Quality profile. Slice and inspect the result before printing.' if (Path(__file__).resolve().parent / 'vendor' / 'Resin2FDM-Advanced-v1.6.1.zip').is_file() else 'Support conversion requires compatible Blender and Resin2FDM Advanced. No replacement supports will be generated.')
 README = f"""Iron Foundry Studio | Windows x64
 Extract ALL files into a fresh folder. Open Iron Foundry Studio.exe.
 Keep the folder together. No installer, local web server, or external browser.

@@ -82,7 +82,7 @@ test('reinforce proposal: full-facet view, exact original, fixed groups and veto
    assert.throws(()=>m.validateReinforce({...p,...overrides},rows,digest(original),p))
  }
 })
-test('reinforcement report needs exact selected IDs, real growth and each measured diameter inside 1–1.4 mm',()=>{
+test('reinforcement report needs exact selected IDs, real growth and each measured diameter inside 1-1.4 mm',()=>{
  const row={id:id(2),wallMm:.1,beforeMm:[1,1.1],afterMm:[1.2,1.3]}
  const report={operation:'reinforce',targetDiameterMm:1.3,measurements:[row,{...row,id:id(3)}]}
  assert.deepEqual(m.validateMeasurements(report,nativePlan),{count:2,min:1.2,max:1.3})
@@ -145,17 +145,32 @@ test('ifs-advanced:save writes atomically and preserves existing file on cancel'
      app:{on:()=>{}},
      entry:frame.url,
      getWindow:()=>({isDestroyed:()=>false,webContents:sender}),
-     dialog:{showSaveDialog:async()=>dialogBehavior==='cancel'?{canceled:true}:{canceled:false,filePath:target}},
+     dialog:{showSaveDialog:async()=>dialogBehavior==='cancel'?{canceled:true}:{canceled:false,filePath:dialogBehavior==='save'?target:dialogBehavior}},
      qualifiedWindowsRunner:{available:()=>true,choose:async()=>true,inspect:async()=>{throw Error('unused')},convert:async()=>{throw Error('unused')}}
    })
    const ev={sender,senderFrame:frame}
-   const cancelled=await handles['ifs-advanced:save'](ev,new Uint8Array([1,2,3]),'out.3mf')
-   assert.deepEqual(cancelled,{saved:false})
-   assert.equal(await fs.readFile(target,'utf8'),'PREVIOUS_VALID')
+   const {zipSync,strToU8}=require('fflate')
+   const buf=zipSync({
+     '[Content_Types].xml':strToU8('type'),
+     '_rels/.rels':strToU8('relations'),
+     '3D/3dmodel.model':strToU8('geometry'),
+     'Metadata/model_settings.config':strToU8('Miniature Authored supports'),
+     'Metadata/project_settings.config':strToU8(JSON.stringify({printer_settings_id:'Bambu Lab A1 0.2 nozzle',print_settings_id:'0.06mm High Quality @BBL A1 0.2 nozzle',layer_height:'0.06',nozzle_diameter:['0.2'],enable_support:'0'}))
+   },{level:0})
+   await assert.rejects(handles['ifs-advanced:save'](ev,new Uint8Array([1,2,3]),'out.3mf'),/No valid 3MF/)
+   assert.deepEqual(await handles['ifs-advanced:save'](ev,buf,'out.3mf'),{saved:false})
    dialogBehavior='save'
-   const saved=await handles['ifs-advanced:save'](ev,new Uint8Array([9,8,7]),'out.3mf')
-   assert.deepEqual(saved,{saved:true,filePath:target})
-   assert.deepEqual(await fs.readFile(target),Buffer.from([9,8,7]))
+   await assert.rejects(handles['ifs-advanced:save'](ev,buf,'out.3mf'),/already exists/)
+   assert.equal(await fs.readFile(target,'utf8'),'PREVIOUS_VALID')
+   const wrong=path.join(dir,'original.stl')
+   await fs.writeFile(wrong,'ORIGINAL')
+   dialogBehavior=wrong
+   await assert.rejects(handles['ifs-advanced:save'](ev,buf,'out.3mf'),/ending in .3mf/)
+   assert.equal(await fs.readFile(wrong,'utf8'),'ORIGINAL')
+   const fresh=path.join(dir,'fresh.3mf')
+   dialogBehavior=fresh
+   assert.deepEqual(await handles['ifs-advanced:save'](ev,buf,'out.3mf'),{saved:true,filePath:fresh})
+   assert.deepEqual(await fs.readFile(fresh),Buffer.from(buf))
  }finally{await fs.rm(dir,{recursive:true,force:true})}
 })
 

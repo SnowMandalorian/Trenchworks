@@ -7,6 +7,7 @@ const { createHash } = require('node:crypto')
 const { execFile, spawn } = require('node:child_process')
 
 const JOB_TIMEOUT_MS = 180_000
+const ADVANCED_SHA="38fe1528957f273bb86a6da70bbd440aa7ee8f4558b4b31276bf8acfb00624b3"
 
 function sha256(bytes) {
   return createHash('sha256').update(bytes).digest('hex')
@@ -52,6 +53,8 @@ async function listZipEntries(zipPath) {
 }
 
 async function extractAddonFromZip(zipPath, destAddonsDir) {
+  const st = await fsp.stat(zipPath)
+  if(st.size!==158631||sha256(await fsp.readFile(zipPath))!==ADVANCED_SHA) throw new Error("Expected the authorized Advanced 1.6.1 ZIP. Nothing changed.")
   const entries = await listZipEntries(zipPath)
   const marker = entries.find((e) => /(?:^|\/)scripting\.py$/i.test(e))
   if (!marker) {
@@ -71,9 +74,9 @@ async function extractAddonFromZip(zipPath, destAddonsDir) {
       [
         '-NoProfile',
         '-Command',
-        `Expand-Archive -LiteralPath '${zipPath.replace(/'/g, "''")}' -DestinationPath '${tmpExtract.replace(/'/g, "''")}' -Force`,
+        `$ErrorActionPreference='Stop'; Add-Type -AssemblyName System.IO.Compression.FileSystem; [IO.Compression.ZipFile]::ExtractToDirectory('${zipPath.replace(/'/g, "''")}', '${tmpExtract.replace(/'/g, "''")}')`,
       ],
-      { timeout: 60_000 },
+      { timeout: 60_000, windowsHide: true },
       (err) => (err ? reject(err) : resolve())
     )
   })
@@ -217,7 +220,7 @@ function createBlenderResinRunner({ app, dialog, getWindow }) {
       await fsp.writeFile(configPath, JSON.stringify(configObj || {}), 'utf8')
 
       if (provider.kind === 'zip') {
-        onStage?.('Preparing isolated Resin2FDM Advanced environment…')
+        onStage?.('Preparing isolated Resin2FDM Advanced environment.')
         await extractAddonFromZip(provider.path, addonsDir)
       } else {
         await fsp.mkdir(addonsDir, { recursive: true })
@@ -295,9 +298,13 @@ function createBlenderResinRunner({ app, dialog, getWindow }) {
         child.on('error', (err) => done(err))
         child.on('close', (code) => {
           if (code === 0) return done()
-          const msg = (stderr || stdoutTail || `Blender exited with code ${code}`).trim()
-          const lines = msg.split(/\r?\n/).filter(Boolean)
-          done(new Error(lines[lines.length - 1] || `Blender failed (exit ${code})`))
+          const codeName=stdoutTail.match(/\[IFS_ERROR\] ([a-z-]+)/)?.[1]
+          const reason={
+            'fused-input':'This STL has no separate support parts. Choose an already-supported STL with separate parts.',
+            classification:'The miniature and support selections could not be confirmed. Reopen the preview and check both colors.',
+            'preserve-miniature':'Repair would change the miniature. No conversion was saved.',
+          }[codeName]
+          done(new Error(reason||'Blender could not complete conversion. Check the original STL and verify the Blender and Advanced versions. Nothing was saved.'))
         })
       })
 
@@ -311,6 +318,8 @@ function createBlenderResinRunner({ app, dialog, getWindow }) {
         fsp.readFile(path.join(outDir, 'receipt.json'), 'utf8'),
       ])
       const receipt = JSON.parse(receiptRaw)
+      if (signal?.aborted) throw new Error("Cancelled.")
+      if (receipt.miniatureSHA256!==sha256(miniBytes)||receipt.supportsSHA256!==sha256(supBytes)) throw new Error("Converted STL checksum mismatch. Nothing was saved.")
       if (receipt.sourceSHA256 !== actualHash) {
         throw new Error('Converted output source checksum mismatch.')
       }

@@ -72,7 +72,7 @@ export function mountAdvancedResin(p:Props){
  let draft:Draft={keep:new Set(),target:1.3,flagged:false}
  const history:Draft[]=[]
  const roles=new Map<string,WrapRole>()
- let officialBytes:Uint8Array|undefined, officialInfo:InspectOfficialResult|undefined, officialToggled=false
+ let officialBytes:Uint8Array|undefined, officialInfo:InspectOfficialResult|undefined
  const officialMini=new Set<number>()
  const officialPartById=new Map<string,OfficialPart>()
  const ready=()=>!!(source&&dialog.open&&source.key===p.current()?.key&&source.hash===p.current()?.hash&&p.available())
@@ -83,7 +83,7 @@ export function mountAdvancedResin(p:Props){
    task?.abort()
    if(enabled)void bridge?.cancel().catch(()=>{})
    mesh?.dispose();mesh=undefined;review=result=picked=undefined;officialBytes=officialInfo=undefined
-   officialToggled=false;officialMini.clear();officialPartById.clear();roles.clear();history.length=0
+   officialMini.clear();officialPartById.clear();roles.clear();history.length=0
    d('parts').replaceChildren();focus=isolate.checked=false;d<HTMLDetailsElement>('list').open=false
  }
  function sync(){
@@ -105,9 +105,9 @@ export function mountAdvancedResin(p:Props){
      d('advanced').hidden=false
      for(const id of ['focus','undo','reset','wrong'])button(id).hidden=true
      target.hidden=d('mm').hidden=true
-     d('count').textContent=officialMini.size+' miniature part'+(officialMini.size===1?'':'s')+' (gold) · '+
+     d('count').textContent=officialMini.size+' miniature part'+(officialMini.size===1?'':'s')+' (gold) � '+
        officialInfo.supportParts+' support parts (blue). Tap a part to swap if needed.'
-     button('run').disabled=!!task||!!result||officialMini.size<1
+     button('run').disabled=!!task||!!result||officialMini.size<1||officialMini.size>=officialInfo.partCount
      button('run').textContent='Convert & Save 3MF'
      isolate.disabled=!!task||!!result
      return
@@ -142,15 +142,15 @@ export function mountAdvancedResin(p:Props){
    if(officialInfo){
      mesh.highlight(roles,new Set(),picked,!!picked&&isolate.checked)
      const op=picked?officialPartById.get(picked):undefined
-     d('picked').textContent=op?(op.name+' · '+(roles.get(op.id)==='sculpt'?'Miniature (gold)':'Supports (blue)')+
-       (op.locked?' · bulk support cluster':'')):'Tap a part in 3D or the list to verify miniature vs supports.'
+     d('picked').textContent=op?(op.name+' � '+(roles.get(op.id)==='sculpt'?'Miniature (gold)':'Supports (blue)')+
+       (op.locked?' � bulk support cluster':'')):'Tap a part in 3D or the list to verify miniature vs supports.'
      return
    }
    mesh.highlight(roles,draft.keep,picked,!!picked&&isolate.checked,focus?new Set(review!.proposal.selected):undefined)
    const n=review!.parts.findIndex(q=>q.id===picked)
-   const desc=n<0?'Tap a shaft or inspect the parts list.':('Part '+(n+1)+' · '+(
-     roles.get(picked!)==='sculpt'?'Miniature · locked':draft.keep.has(picked!)?'Protected by you':
-     review!.proposal.selected.includes(picked!)?'Shaft · eligible for thickening':'Support or base · locked'))
+   const desc=n<0?'Tap a shaft or inspect the parts list.':('Part '+(n+1)+' � '+(
+     roles.get(picked!)==='sculpt'?'Miniature � locked':draft.keep.has(picked!)?'Protected by you':
+     review!.proposal.selected.includes(picked!)?'Shaft � eligible for thickening':'Support or base � locked'))
    d('picked').textContent=desc
  }
  function remember(next:Draft){
@@ -169,7 +169,6 @@ export function mountAdvancedResin(p:Props){
      picked=id
      const op=officialPartById.get(id)
      if(toggle&&op&&!op.locked&&op.partIndex>=0){
-       officialToggled=true
        if(officialMini.has(op.partIndex)){officialMini.delete(op.partIndex);roles.set(id,'editable')}
        else{officialMini.add(op.partIndex);roles.set(id,'sculpt')}
        sync()
@@ -185,7 +184,7 @@ export function mountAdvancedResin(p:Props){
    }else paint()
  }
  function loadOfficial(info:InspectOfficialResult, bytes:Uint8Array){
-   officialInfo=info;officialBytes=bytes;officialToggled=false
+   officialInfo=info;officialBytes=bytes
    officialMini.clear();officialPartById.clear();roles.clear()
    const rows=document.createDocumentFragment()
    for(const part of info.parts){
@@ -193,7 +192,7 @@ export function mountAdvancedResin(p:Props){
      if(part.role==='miniature'&&part.partIndex>=0){officialMini.add(part.partIndex);roles.set(part.id,'sculpt')}
      else roles.set(part.id,'editable')
      const row=document.createElement('button');row.type='button'
-     row.textContent=part.name+' · '+(part.role==='miniature'?'Miniature':'Supports')+' · '+part.faces.toLocaleString()+' faces'
+     row.textContent=part.name+' � '+(part.role==='miniature'?'Miniature':'Supports')+' � '+part.faces.toLocaleString()+' faces'
      row.onclick=()=>tap(part.id,!part.locked)
      rows.append(row)
    }
@@ -217,7 +216,7 @@ export function mountAdvancedResin(p:Props){
    for(const [i,part] of r.parts.entries()){
      const row=document.createElement('button');row.type='button'
      const can=r.proposal.selected.includes(part.id)
-     row.textContent='Part '+(i+1)+' · '+(roles.get(part.id)==='sculpt'?'Miniature':can?'Shaft':'Support / base')+' · '+part.faces.toLocaleString()+' faces'
+     row.textContent='Part '+(i+1)+' � '+(roles.get(part.id)==='sculpt'?'Miniature':can?'Shaft':'Support / base')+' � '+part.faces.toLocaleString()+' faces'
      row.onclick=()=>{focus=false;sync();tap(part.id,false)};rows.append(row)
      if(can){
        const toggle=document.createElement('button');toggle.textContent='Protect / restore shaft '+(i+1)
@@ -243,7 +242,7 @@ export function mountAdvancedResin(p:Props){
  button('open').onclick=()=>{
    if(button('open').disabled)return
    source=p.current();if(!source)return
-   d('source').textContent=source.name+' · Original STL orientation and size, not the Table pose.'
+   d('source').textContent=source.name+' � Original STL orientation and size, not the Table pose.'
    dialog.showModal()
    void action(async ctl=>{
      if(bridge?.inspectOfficial&&bridge?.convert){
@@ -252,13 +251,13 @@ export function mountAdvancedResin(p:Props){
          return
        }
        if(!verified){
-         status('Checking Blender and Resin2FDM Advanced…')
+         status('Checking Blender and Resin2FDM Advanced.')
          const ok=await bridge.choose()
          if(!valid(ctl))return
          if(!ok){status('Licensed Resin2FDM Advanced 1.6.1 not found or cancelled. Nothing changed.',true);return}
          verified=true
        }
-       status('Reading original STL…')
+       status('Reading original STL.')
        const hash=source!.hash,blob=await p.read(hash)
        if(!valid(ctl))return
        if(!blob||blob.size>100_000_084)throw Error('Use a complete binary STL with at most 2,000,000 triangles.')
@@ -267,8 +266,9 @@ export function mountAdvancedResin(p:Props){
        const unsub=bridge.onStage?.(msg=>{if(valid(ctl))status(msg)})
        let info:InspectOfficialResult
        try{
-         status('Inspecting parts with Resin2FDM…')
+         status('Inspecting parts with Resin2FDM.')
          info=await bridge.inspectOfficial(original,hash,{autoSelectSensitivity:50})
+         if(info.sourceSHA256!==hash)throw Error('Inspection did not match the original STL.')
        }finally{unsub?.()}
        if(!valid(ctl))return
        loadOfficial(info,original)
@@ -281,7 +281,7 @@ export function mountAdvancedResin(p:Props){
        if(!ok){status('Setup cancelled. Nothing changed.');return}
        verified=true
      }
-     status('Checking the original and identifying the miniature, supports and base…')
+     status('Checking the original and identifying the miniature, supports and base.')
      const hash=source!.hash,blob=await p.read(hash)
      if(!valid(ctl))return
      if(!blob||blob.size>17_500_084)throw Error('Use a complete binary STL with at most 350,000 triangles.')
@@ -313,23 +313,23 @@ export function mountAdvancedResin(p:Props){
    if(officialInfo&&officialBytes&&bridge?.convert){
      const supRaw=d<HTMLInputElement>('opt-support').value.trim()
      const tipsRaw=d<HTMLInputElement>('opt-tips').value.trim()
-     const sensRaw=d<HTMLInputElement>('opt-sens').valueAsNumber
+     const sensRaw=50
      const opts:Record<string,unknown>={
        supportThickness:supRaw===''?null:Number(supRaw),
        tipsThickness:tipsRaw===''?null:Number(tipsRaw),
        autoSelectSensitivity:Number.isFinite(sensRaw)?sensRaw:50,
        runTipDetection:true,
-       runMeshRepair:d<HTMLInputElement>('opt-repair').checked,
+       runMeshRepair:false,
      }
-     if(officialToggled)opts.selectedMiniatureIndices=[...officialMini]
+     opts.selectedMiniatureIndices=[...officialMini]
      const unsub=bridge.onStage?.(msg=>{if(valid(ctl))status(msg)})
      let conv:ConvertResult
      try{
-       status('Running official Resin2FDM conversion in background Blender…')
+       status('Running official Resin2FDM conversion in background Blender.')
        conv=await bridge.convert(officialBytes,officialInfo.sourceSHA256,opts)
      }finally{unsub?.()}
      if(!valid(ctl))return
-     status('Packaging Bambu Studio A1 0.2 mm 3MF…')
+     status('Packaging Bambu Studio A1 0.2 mm 3MF.')
      const out:Result={
        miniature:conv.miniature,supports:conv.supports,
        summary:{count:conv.summary.partCount,min:0,max:0},
@@ -337,7 +337,7 @@ export function mountAdvancedResin(p:Props){
      const name=fileName(),project=await pack(out,name,source!.key,false,ctl.signal)
      if(!valid(ctl))return
      if(bridge.save){
-       status('Choose where to save the Bambu A1 0.2 mm 3MF…')
+       status('Choose where to save the Bambu A1 0.2 mm 3MF.')
        const bytes=new Uint8Array(await project.arrayBuffer())
        if(!valid(ctl))return
        const saved=await bridge.save(bytes,name+'.3mf')
@@ -360,10 +360,10 @@ export function mountAdvancedResin(p:Props){
    const plan={...proposal,targetDiameterMm:draft.target,selected:proposal.selected.filter(id=>!draft.keep.has(id)),
      supports:proposal.supports.filter(id=>!draft.keep.has(id)),protected:[...proposal.protected,...draft.keep]}
    if(!plan.selected.length)return
-   status('Thickening the selected shafts and verifying the miniature, clearances and final diameters…')
+   status('Thickening the selected shafts and verifying the miniature, clearances and final diameters.')
    const out=await bridge!.reinforce(token,plan)
    if(!valid(ctl))return
-   status('Checking A1 fit and preparing the two-part project…')
+   status('Checking A1 fit and preparing the two-part project.')
    const name=fileName(),project=await pack(out,name,source!.key,false,ctl.signal)
    if(!valid(ctl))return
    const parts=[resultPart('model',out.miniature),resultPart('supports',out.supports)]
@@ -373,7 +373,7 @@ export function mountAdvancedResin(p:Props){
      throw Error('The checked preview could not be drawn. No files were saved.')
    }
    const {count,min,max}=out.summary
-   d('measures').textContent=count+' edited shaft'+(count===1?'':'s')+' · measured '+min.toFixed(3)+'–'+max.toFixed(3)+' mm. No new supports generated.'
+   d('measures').textContent=count+' edited shaft'+(count===1?'':'s')+' � measured '+min.toFixed(3)+'-'+max.toFixed(3)+' mm. No new supports generated.'
    status('A1 project prepared. Check the sliced layers before printing.')
    if(valid(ctl))p.download(project,name+'.3mf')
  })
@@ -386,7 +386,7 @@ export function mountAdvancedResin(p:Props){
  button('a1').onclick=()=>{if(result&&ready()&&!task)p.download(result.project,fileName()+'.3mf')}
  button('pair').onclick=()=>void action(async ctl=>{
    if(!result)return
-   status('Packing the aligned STLs…')
+   status('Packing the aligned STLs.')
    const name=fileName(),file=await pack(result.out,name,source!.key,true,ctl.signal)
    if(!valid(ctl))return
    p.download(file,name+'-aligned.zip');status('Import both STLs together. Do not arrange them separately.')

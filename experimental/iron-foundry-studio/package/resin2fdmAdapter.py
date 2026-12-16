@@ -117,7 +117,7 @@ def export_objects_stl(objs, dest: Path) -> int:
 
 
 def enable_official_addon():
-    stage("Loading official Resin2FDM Advanced addon…")
+    stage("Loading official Resin2FDM Advanced addon.")
     mod = addon_utils.enable("Resin2FDM", default_set=False, persistent=False)
     if mod is None:
         raise RuntimeError("Could not enable Resin2FDM Advanced in isolated Blender.")
@@ -131,13 +131,13 @@ def enable_official_addon():
 def run_inspect(source_path: Path, out_dir: Path, sensitivity: float):
     from Resin2FDM import scripting
 
-    stage("Preparing scene and importing STL…")
+    stage("Preparing scene and importing STL.")
     if not scripting.prepare_scene():
         raise RuntimeError("Resin2FDM failed to prepare scene.")
     if not scripting.import_model(str(source_path)):
         raise RuntimeError("Resin2FDM failed to import STL.")
 
-    stage("Splitting loose parts…")
+    stage("Splitting loose parts.")
     if not scripting.split_model():
         raise RuntimeError("Resin2FDM failed to split loose parts.")
 
@@ -148,13 +148,11 @@ def run_inspect(source_path: Path, out_dir: Path, sensitivity: float):
             "Make resin model printable requires a pre-supported miniature with separate support parts."
         )
 
-    stage("Auto-detecting miniature vs supports…")
+    stage("Auto-detecting miniature vs supports.")
     if not scripting.select_miniature_parts(sensitivity=sensitivity):
         bpy.ops.object.select_all(action="DESELECT")
-        parts[0].select_set(True)
     selected_set = {ob.name for ob in bpy.context.selected_objects}
-    if not selected_set:
-        selected_set = {parts[0].name}
+
 
     total_faces = sum(len(ob.data.polygons) for ob in parts)
     stride = max(1, math.ceil(total_faces / 90_000))
@@ -226,13 +224,13 @@ def run_convert(source_path: Path, out_dir: Path, cfg: dict):
     run_mesh_repair = bool(cfg.get("runMeshRepair", False))
     selected_indices = cfg.get("selectedMiniatureIndices", None)
 
-    stage("Preparing scene and importing STL…")
+    stage("Preparing scene and importing STL.")
     if not scripting.prepare_scene():
         raise RuntimeError("Resin2FDM failed to prepare scene.")
     if not scripting.import_model(str(source_path)):
         raise RuntimeError("Resin2FDM failed to import STL.")
 
-    stage("Splitting loose parts…")
+    stage("Splitting loose parts.")
     if not scripting.split_model():
         raise RuntimeError("Resin2FDM failed to split loose parts.")
 
@@ -244,32 +242,25 @@ def run_convert(source_path: Path, out_dir: Path, cfg: dict):
         )
 
     # Record miniature part names before tip detection alters support objects
-    custom_mini_names = None
-    if isinstance(selected_indices, list) and len(selected_indices) > 0:
-        custom_mini_names = {parts[i].name for i in selected_indices if 0 <= i < len(parts)}
-        if not custom_mini_names:
-            raise RuntimeError("No valid miniature parts were selected.")
+    if (not isinstance(selected_indices, list) or not selected_indices or
+            any(type(i) is not int or i < 0 or i >= len(parts) for i in selected_indices) or
+            len(set(selected_indices)) != len(selected_indices) or len(selected_indices) >= len(parts)):
+        raise RuntimeError("Confirm distinct miniature and support parts before conversion.")
+    custom_mini_names = {parts[i].name for i in selected_indices}
 
     if run_tip_detection:
-        stage("Detecting and assigning support tips…")
+        stage("Detecting and assigning support tips.")
         scripting.detect_and_assign_tips()
 
-    stage("Assigning miniature and supports…")
-    if custom_mini_names is not None:
-        bpy.ops.object.select_all(action="DESELECT")
-        matched = 0
-        for ob in bpy.context.scene.objects:
-            if ob.type == "MESH" and ob.name in custom_mini_names:
-                ob.select_set(True)
-                matched += 1
-        if matched == 0:
-            raise RuntimeError("Selected miniature parts could not be matched after splitting.")
-    else:
-        if not scripting.select_miniature_parts(sensitivity=sensitivity):
-            bpy.ops.object.select_all(action="DESELECT")
-            parts[0].select_set(True)
-        if not bpy.context.selected_objects:
-            parts[0].select_set(True)
+    stage("Assigning miniature and supports.")
+    bpy.ops.object.select_all(action="DESELECT")
+    matched = set()
+    for ob in bpy.context.scene.objects:
+        if ob.type == "MESH" and ob.name in custom_mini_names:
+            ob.select_set(True)
+            matched.add(ob.name)
+    if matched != custom_mini_names:
+        raise RuntimeError("The confirmed miniature parts did not match. Nothing was saved.")
 
     if not scripting.assign_miniature():
         raise RuntimeError("Resin2FDM failed to assign MINIATURE and SUPPORTS.")
@@ -280,11 +271,11 @@ def run_convert(source_path: Path, out_dir: Path, cfg: dict):
         raise RuntimeError("No SUPPORTS or BASE objects remain after assigning miniature.")
 
     if run_mesh_repair:
-        stage("Repairing miniature mesh (manifold)…")
+        stage("Repairing miniature mesh (manifold).")
         scripting.make_manifold(skip_support_repair=True)
 
     if "SUPPORTS" in bpy.context.scene.objects:
-        stage("Thickening support beams…")
+        stage("Thickening support beams.")
         scripting.thicken_supports(support_thickness)
         scripting.apply_thickness()
 
@@ -292,11 +283,11 @@ def run_convert(source_path: Path, out_dir: Path, cfg: dict):
     if run_tip_detection and "SUPPORT_TIPS" in bpy.context.scene.objects:
         tips_obj = bpy.context.scene.objects["SUPPORT_TIPS"]
         tips_count = len(tips_obj.data.polygons)
-        stage("Thickening support tips…")
+        stage("Thickening support tips.")
         scripting.thicken_tips(tips_thickness)
         scripting.apply_tips_thickness()
 
-    stage("Exporting aligned miniature and supports…")
+    stage("Exporting aligned miniature and supports.")
     mini_obj = bpy.context.scene.objects.get("MINIATURE")
     sup_objs = [
         bpy.context.scene.objects[n]
@@ -347,4 +338,14 @@ def main():
 
 
 if __name__ == "__main__":
-    main()
+    try:
+        main()
+    except RuntimeError as exc:
+        message = str(exc)
+        if message.startswith("This STL has only 1 loose part"):
+            print("[IFS_ERROR] fused-input", flush=True)
+        elif message.startswith(("Confirm distinct miniature", "The confirmed miniature parts")):
+            print("[IFS_ERROR] classification", flush=True)
+        elif message.startswith("Repair would change"):
+            print("[IFS_ERROR] preserve-miniature", flush=True)
+        raise
