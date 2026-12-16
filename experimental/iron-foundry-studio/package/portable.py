@@ -89,7 +89,7 @@ def package(dist, runtime, out):
                     write(result, BASE + target, stream)
             write(result, BASE + "READ ME.txt", README.replace("\n", "\r\n").encode())
             write(result, APP + "main.cjs", SHELL.read_bytes())
-            for module in ("advancedResinIpc.cjs", "advancedResinPreload.cjs"):
+            for module in ("advancedResinIpc.cjs", "advancedResinPreload.cjs", "blenderResinRunner.cjs", "resin2fdmAdapter.py"):
                 write(result, APP + module, SHELL.with_name(module).read_bytes())
             write(result, APP + "package.json", json.dumps({
                 "name": "iron-foundry-studio", "productName": NAME, "version": "0.2.0",

@@ -185,18 +185,24 @@ async function validateOutput(jobRoot, confirmed, allowProof, original, stagedPl
   return output
 }
 function mountAdvancedResin({ipcMain,dialog,app,entry,getWindow,qualifiedWindowsRunner=null}) {
-  // Deliberately no qualified runner wired in the app. Never substitute the
-  // Linux/seccomp worker or expose an environment-variable bypass.
   const runner=process.platform==='win32'?qualifiedWindowsRunner:null
-  const enabled=!!(runner&&typeof runner.run==='function'&&typeof runner.allowReinforceProof==='function')
+  const officialMode=!!(runner&&typeof runner.convert==='function'&&typeof runner.inspect==='function')
+  const legacyEnabled=!!(runner&&typeof runner.run==='function'&&typeof runner.allowReinforceProof==='function')
+  const enabled=officialMode||legacyEnabled
   let vendor, review, active
   const scope=e=>{
     const win=getWindow()
     need(win&&!win.isDestroyed()&&e.sender===win.webContents&&
       e.senderFrame===win.webContents.mainFrame&&e.senderFrame.url===entry, 'Only the Studio window can prepare this model.')
   }
-  ipcMain.handle('ifs-advanced:available',e=>{scope(e);return enabled})
-  for(const [name,fn] of Object.entries({choose,inspect,reinforce,cancel})){
+  const emitStage=msg=>{
+    try{
+      const win=getWindow()
+      if(win&&!win.isDestroyed())win.webContents.send('ifs-advanced:stage',String(msg))
+    }catch{}
+  }
+  ipcMain.handle('ifs-advanced:available',e=>{scope(e);return officialMode?runner.available():enabled})
+  for(const [name,fn] of Object.entries({choose,inspect,reinforce,cancel,'inspect-official':inspectOfficial,convert,save})){
     ipcMain.handle('ifs-advanced:'+name,(e,...args)=>{
       scope(e);need(enabled,'Support conversion is not qualified on this Windows build.')
       if(name!=='cancel')need(!active,'Finish or cancel the current check first.')
@@ -205,6 +211,7 @@ function mountAdvancedResin({ipcMain,dialog,app,entry,getWindow,qualifiedWindows
   }
   app.on('before-quit',()=>active?.abort())
   async function choose(){
+    if(officialMode)return runner.choose()
     vendor=review=undefined
     return job(async(_folder,signal)=>{
       const choice=await dialog.showOpenDialog(getWindow(),{
@@ -218,6 +225,46 @@ function mountAdvancedResin({ipcMain,dialog,app,entry,getWindow,qualifiedWindows
       vendor=data
       return true
     })
+  }
+  async function inspectOfficial(source, hash, opts){
+    need(officialMode,'Official adapter is not enabled.')
+    need(source instanceof Uint8Array&&source.length<=100_000_084&&typeof hash==='string'&&HASH.test(hash),
+      'Choose a valid binary STL first.')
+    const ctl=new AbortController()
+    active=ctl
+    try{
+      return await runner.inspect(new Uint8Array(source),hash,opts||{},emitStage,ctl.signal)
+    }finally{if(active===ctl)active=undefined}
+  }
+  async function convert(source, hash, opts){
+    need(officialMode,'Official adapter is not enabled.')
+    need(source instanceof Uint8Array&&source.length<=100_000_084&&typeof hash==='string'&&HASH.test(hash),
+      'Choose a valid binary STL first.')
+    const ctl=new AbortController()
+    active=ctl
+    try{
+      return await runner.convert(new Uint8Array(source),hash,opts||{},emitStage,ctl.signal)
+    }finally{if(active===ctl)active=undefined}
+  }
+  async function save(bytes, suggestedName){
+    need(bytes instanceof Uint8Array&&bytes.byteLength>0,'Nothing to save.')
+    const cleanName=String(suggestedName||'miniature-A1.3mf').replace(/[^a-zA-Z0-9._ -]/g,'_')
+    const res=await dialog.showSaveDialog(getWindow(),{
+      title:'Save Bambu Studio A1 0.2 mm 3MF',
+      defaultPath:cleanName.endsWith('.3mf')?cleanName:cleanName+'.3mf',
+      filters:[{name:'3MF Project',extensions:['3mf']}],
+    })
+    if(res.canceled||!res.filePath)return {saved:false}
+    const target=res.filePath
+    const tmp=path.join(path.dirname(target),`.ifs-tmp-${randomUUID()}.3mf`)
+    try{
+      await fs.writeFile(tmp,bytes,{flag:'wx'})
+      await fs.rename(tmp,target)
+      return {saved:true,filePath:target}
+    }catch(err){
+      await fs.rm(tmp,{force:true}).catch(()=>{})
+      throw err
+    }
   }
   async function inspect(source, hash) {
     review=undefined

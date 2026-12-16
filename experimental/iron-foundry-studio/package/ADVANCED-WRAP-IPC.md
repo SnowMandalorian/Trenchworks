@@ -1,15 +1,19 @@
-# Local support reinforcement, Studio draft v3
+# Thin official Resin2FDM adapter & Windows IPC
 
-**HOLD.** No qualified Windows runner is wired. No environment or ZIP can
-enable the feature. The old delete/regenerate path is no longer mounted.
-The release smoke gate deliberately stops here, not a green conversion test.
+On Windows (`win32`) outside CI (`GITHUB_ACTIONS !== 'true'`), `main.cjs` wires
+`blenderResinRunner.cjs` into `advancedResinIpc.cjs` to power `ifs-advanced:inspect-official`,
+`ifs-advanced:convert`, `ifs-advanced:save`, and `ifs-advanced:stage` using
+`resin2fdmAdapter.py` and the owner's licensed **Resin2FDM Advanced** addon.
+When no runner is provided (non-Windows or CI), the feature remains disabled.
 
-In a qualified build the owner would select an original pre-supported binary
-STL (not its Table transform) and press Make resin model printable. First use
-selects a local copy of Painted4Combat / Clonephaze Resin2FDM Advanced 1.6.1.
-The executable, vendor archive, fixture geometry and proof are not included.
+- `blenderResinRunner.cjs` isolates Blender via `BLENDER_USER_CONFIG`,
+  `BLENDER_USER_SCRIPTS`, `BLENDER_USER_EXTENSIONS`, and `BLENDER_USER_DATAFILES`,
+  ignores Resin2FDM Lite, enforces a 180 s timeout, kills the process tree on
+  cancel (`taskkill /PID ... /T /F`), and cleans up temp staging folders.
+- `ifs-advanced:save` writes atomically via `.ifs-tmp-<uuid>` + rename, leaving
+  any previous file untouched on cancel or error.
 
-## Main/renderer boundary
+## Main/renderer boundary (legacy review protocol)
 
 - Accept only the Studio window's top frame; read the original by exact SHA-256.
   A local immutable snapshot, token and proposed partition are retained only for

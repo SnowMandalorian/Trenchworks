@@ -6,4 +6,13 @@ contextBridge.exposeInMainWorld('ifsAdvancedResin',Object.freeze({
   inspect:(source,hash)=>ipcRenderer.invoke('ifs-advanced:inspect',source,hash),
   reinforce:(token,plan)=>ipcRenderer.invoke('ifs-advanced:reinforce',token,plan),
   cancel:()=>ipcRenderer.invoke('ifs-advanced:cancel'),
+  inspectOfficial:(source,hash,opts)=>ipcRenderer.invoke('ifs-advanced:inspect-official',source,hash,opts),
+  convert:(source,hash,opts)=>ipcRenderer.invoke('ifs-advanced:convert',source,hash,opts),
+  save:(bytes,suggestedName)=>ipcRenderer.invoke('ifs-advanced:save',bytes,suggestedName),
+  onStage:(cb)=>{
+    if(typeof cb!=='function')return ()=>{}
+    const handler=(_e,msg)=>cb(msg)
+    ipcRenderer.on('ifs-advanced:stage',handler)
+    return ()=>ipcRenderer.removeListener('ifs-advanced:stage',handler)
+  },
 }))

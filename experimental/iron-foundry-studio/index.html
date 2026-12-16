@@ -72,13 +72,19 @@
 <details id="adv-list"><summary>Inspect individual parts</summary>
 <label class="check"><input type="checkbox" id="adv-isolate"> Isolate selected part</label>
 <div id="adv-parts"></div></details>
+<details id="adv-advanced" hidden><summary>Advanced settings</summary>
+<label class="check">Support thickness add-on (mm, blank = official default) <input type="number" id="adv-opt-support" min="0" max="3" step="0.05" placeholder="default"></label>
+<label class="check">Tip thickness add-on (mm, blank = official default) <input type="number" id="adv-opt-tips" min="0" max="2" step="0.05" placeholder="default"></label>
+<label class="check">Auto-select sensitivity <input type="number" id="adv-opt-sens" min="0" max="100" step="5" value="50"></label>
+<label class="check"><input type="checkbox" id="adv-opt-repair"> Repair miniature mesh (manifold)</label>
+</details>
 </div>
 <div id="adv-preview" hidden>
 <h3>Checked copy</h3><p id="adv-measures"></p>
 <button id="adv-compare">Show original</button><button id="adv-revert">Undo conversion</button>
 <button id="adv-a1" class="gold">Save A1 3MF again</button><button id="adv-pair">Save aligned STL pair</button>
 </div>
-<small id="adv-profile">One assembly, two editable parts. A1 · 0.4 mm nozzle · Generic PLA · Textured PEI. First layer 0.20 mm, then 0.12 mm for both parts. Support walls: 2 loops at 50 mm/s. Auto-support off. Unsliced; check layers and floating regions in Bambu Studio.</small>
+<small id="adv-profile">One assembly, two editable parts. A1 · 0.2 mm nozzle · 0.06 mm High Quality · Generic PLA · Textured PEI. Support walls: 2 loops at 50 mm/s. Auto-support off. Unsliced; inspect sliced layers in Bambu Studio.</small>
 </div>
 </div>
 </section>

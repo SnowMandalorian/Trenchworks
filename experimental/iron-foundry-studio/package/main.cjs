@@ -39,7 +39,9 @@ async function serve(request) {
 }
 
 app.setName(name)
-const profile = path.join(app.getPath('appData'), 'IronFoundryStudio-Standalone-v1')
+const userDataArg = process.argv.find(a => a.startsWith('--user-data-dir='))
+const customProfile = userDataArg ? path.resolve(userDataArg.slice('--user-data-dir='.length)) : null
+const profile = customProfile || path.join(app.getPath('appData'), 'IronFoundryStudio-Standalone-v1')
 fs.mkdirSync(profile, { recursive: true })
 app.setPath('userData', profile)
 app.setPath('sessionData', profile)
@@ -50,7 +52,12 @@ protocol.registerSchemesAsPrivileged([{
 }])
 
 let studio
-require('./advancedResinIpc.cjs').mountAdvancedResin({ipcMain,dialog,app,entry,getWindow:()=>studio})
+const qualifiedWindowsRunner = process.platform === 'win32' && process.env.GITHUB_ACTIONS !== 'true'
+  ? require('./blenderResinRunner.cjs').createBlenderResinRunner({ app, dialog, getWindow: () => studio })
+  : null
+require('./advancedResinIpc.cjs').mountAdvancedResin({
+  ipcMain, dialog, app, entry, getWindow: () => studio, qualifiedWindowsRunner,
+})
 async function open() {
   const ses = session.defaultSession
   ses.setPermissionRequestHandler((_wc, _p, respond) => respond(false))
