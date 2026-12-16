@@ -1,7 +1,7 @@
 name: Iron Foundry Windows ordinary QA (no artifact, not release)
 on:
   push:
-    branches: ['eva/ifs-windows-qa-1215']
+    branches: ['eva/ifs-official-windows-qa-1216']
 permissions:
   contents: read
 jobs:
