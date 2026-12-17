@@ -17,6 +17,14 @@ def run(url, chromium, out):
                              (face//600)*.26+y*.025,z*.15)
     source = bytes(source)
     digest = hashlib.sha256(source).hexdigest()
+    # Hash decoded RGBA, not just the renderer's data-view label. The same
+    # saved pose must produce the same shaded sample after a cold restart.
+    pixel_signature = """async canvas => {
+        const c = canvas.getContext('2d');
+        const rgba = c.getImageData(0, 0, canvas.width, canvas.height).data;
+        const digest = new Uint8Array(await crypto.subtle.digest('SHA-256',rgba));
+        return {digest: Array.from(digest), colors: new Set(new Uint32Array(rgba.buffer)).size};
+    }"""
     with sync_playwright() as pw:
         browser = pw.chromium.launch(executable_path=chromium, headless=True,
             args=['--no-sandbox','--enable-unsafe-swiftshader','--use-angle=swiftshader'])
@@ -71,6 +79,9 @@ def run(url, chromium, out):
         projects()
         version('Assembly B')
         expect(page.locator('.ps-card canvas[data-view=sample]')).to_have_count(3)
+        hot_card=page.locator('.ps-card').filter(has_text='Version 2').locator('canvas[data-view=sample]')
+        hot_pixels=hot_card.evaluate(pixel_signature)
+        assert hot_pixels["colors"] > 1, hot_pixels
         page.screenshot(path=str(out/'layouts.png'))
         button('New table…').click()
         button('Start empty').click()
@@ -78,6 +89,14 @@ def run(url, chromium, out):
         saved()
         page.reload()
         expect(page.locator('#projects')).to_be_visible()
+        page.evaluate("""() => {
+            const read = Blob.prototype.arrayBuffer
+            window.reads=[]
+            Blob.prototype.arrayBuffer = function () {
+                window.reads.push(this.size)
+                return read.call(this)
+            }
+        }""")
         projects()
         expect(page.locator('.ps-card')).to_have_count(4)
         expect(page.locator('.ps-card').first).to_contain_text('Automatic backup')
@@ -88,16 +107,11 @@ def run(url, chromium, out):
         search.fill("ASSEMBLY a")
         expect(page.locator('.ps-card')).to_have_count(2)
         page.locator('.ps-card').first.click()
-        expect(page.locator('.ps-detail canvas[data-view=sample]')).to_be_visible()
+        cold_preview=page.locator('.ps-detail canvas[data-view=sample]')
+        expect(cold_preview).to_be_visible()
+        assert cold_preview.evaluate(pixel_signature) == hot_pixels
+        assert page.evaluate("window.reads") == [], "Project previews must not read original STL bytes"
         page.screenshot(path=str(out/'review.png'))
-        page.evaluate("""() => {
-            const read = Blob.prototype.arrayBuffer
-            window.reads=[]
-            Blob.prototype.arrayBuffer = function () {
-                window.reads.push(this.size)
-                return read.call(this)
-            }
-        }""")
         button('Open this layout').click()
         assert_placement()
         assert page.evaluate("window.reads") == [1048576, len(source)-1048576]
@@ -163,6 +177,7 @@ def run(url, chromium, out):
         assert not errors, errors
         print(json.dumps(dict(sourceBytes=len(source),sha256=digest,projects=4,assertions=[
             "same-name versions, backup before blank, review/back, reload",
+            "identical warm/cold shaded pixels, zero original reads while previewing",
             "search by original or layout, placement/rotation/mirror/scale restored",
             "one original, two instances, two bounded reads, undo/redo",
             "fallback plan without thumbnail worker, failed backup blocks switch",

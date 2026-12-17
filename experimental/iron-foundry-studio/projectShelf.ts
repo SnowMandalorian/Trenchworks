@@ -5,7 +5,7 @@ import { layoutKey, type LocalProject, type SavedScene, type ShelfAsset, type op
 import {width, height} from './shelfRaster'
 import './projectShelf.css'
 
-type Store = Pick<Awaited<ReturnType<typeof openStore>>, 'saveProject'|'readProject'|'listProjects'|'getSourceBlob'>
+type Store = Pick<Awaited<ReturnType<typeof openStore>>, 'saveProject'|'readProject'|'listProjects'|'getSourceBlob'|'getPreview'>
 type Host = {
   store: Store
   assets: ReadonlyMap<string, ShelfAsset>
@@ -87,17 +87,20 @@ function plan(pieces: Pieces, assets: Host['assets']) {
 // One progressive render at a time, only while Projects is open. Use the
 // Shelf’s display-only worker and an independent buffer; never transfer a
 // shared sample, allocate per-instance geometry or read the original STLs.
-function sceneSample(pieces: Pieces, assets: Host['assets']) {
+function sceneSample(pieces: Pieces, assets: Host['assets'], previews: ReadonlyMap<string,Float32Array>) {
   const limit = 120_000
   if (!pieces.length || pieces.length>limit) return
-  const items = pieces.map(piece=>({piece, asset:referenceAsset(piece.hash)??assets.get(piece.hash)}))
-  if (items.some(item=>!item.asset?.preview.length)) return
-  const total=items.reduce((n,item)=>n+item.asset!.preview.length/9,0)
+  const items = pieces.map(piece=>{
+    const asset=referenceAsset(piece.hash)??assets.get(piece.hash)
+    return {piece,asset,preview:previews.get(piece.hash)??asset?.preview}
+  })
+  if (items.some(item=>!item.asset || !item.preview?.length)) return
+  const total=items.reduce((n,item)=>n+item.preview!.length/9,0)
   const preview=new Float32Array(9*Math.min(total,limit))
   const min=[Infinity,Infinity,Infinity], max=[-Infinity,-Infinity,-Infinity]
   let offset=0
-  for (const {piece:p,asset} of items) {
-    const {bounds,preview:sample}=asset!
+  for (const {piece:p,asset,preview:renderSample} of items) {
+    const {bounds}=asset!, sample=renderSample!
     const angle=p.rotation*(Math.PI/180), c=Math.cos(angle), s=Math.sin(angle)
     const sx=p.mirror?-p.scale:p.scale
     for(const u of [bounds.min[0],bounds.max[0]]) for (const v of [bounds.min[1],bounds.max[1]]) {
@@ -124,10 +127,29 @@ function sceneSample(pieces: Pieces, assets: Host['assets']) {
   return {bounds:{min,max},preview:preview.subarray(0,offset)}
 }
 
-function layoutImages(assets: Host['assets']) {
+function layoutImages(assets: Host['assets'],getPreview: Store['getPreview']) {
   const queue=new Map<HTMLCanvasElement,LocalProject>()
   const cache=new Map<string,ImageData>()
   let worker: Worker | undefined, frame=0, timer=0
+  let loading=false,generation=0
+  const coldBudget=16*1024*1024
+  async function coldSamples(row: LocalProject,current: ()=>boolean) {
+    const previews=new Map<string,Float32Array>()
+    let bytes=0
+    for(const hash of new Set(row.pieces.map(piece=>piece.hash))) {
+      if(!current())return
+      const asset=referenceAsset(hash)??assets.get(hash)
+      if(!asset)return
+      if(asset.preview.length)continue
+      if(!asset.previewPending)return
+      // Read the persisted display sample, never the original geometry.
+      const preview=await getPreview(hash)
+      bytes+=preview.byteLength
+      if(!current() || !preview.length || bytes>coldBudget)return
+      previews.set(hash,preview)
+    }
+    return previews
+  }
   function paint(canvas: HTMLCanvasElement,image: ImageData) {
     const c=canvas.getContext('2d')
     if(!c) return
@@ -136,9 +158,9 @@ function layoutImages(assets: Host['assets']) {
     canvas.setAttribute('aria-label','Shaded sample of placed models, not the print mesh')
   }
   function schedule() {
-    if(!frame && !timer && queue.size) frame=requestAnimationFrame(next)
+    if(!frame && !timer && !loading && queue.size) frame=requestAnimationFrame(()=>void next())
   }
-  function next() {
+  async function next() {
     frame=0
     for(const [canvas,row] of queue) {
       queue.delete(canvas)
@@ -151,9 +173,18 @@ function layoutImages(assets: Host['assets']) {
         worker?.terminate();worker=undefined
         schedule()
       }
+      const run=generation
+      loading=true
+      const current=()=>run===generation && canvas.isConnected
+      let data: ReturnType<typeof sceneSample>
       try {
-        const data=sceneSample(row.pieces,assets)
-        if(!data) continue
+        const previews=await coldSamples(row,current)
+        if(previews && current()) data=sceneSample(row.pieces,assets,previews)
+      } catch { /* A missing or invalid display sample keeps the footprint plan. */ }
+      if(run!==generation)return
+      loading=false
+      if(!data || !current())continue
+      try {
         worker ??= new Worker(new URL('./shelf.worker.ts',import.meta.url), {type:'module'})
         worker.onerror=worker.onmessageerror=fail
         worker.onmessage=e=>{
@@ -180,6 +211,7 @@ function layoutImages(assets: Host['assets']) {
       return canvas
     },
     dispose(){
+      generation++;loading=false
       cancelAnimationFrame(frame);frame=0
       clearTimeout(timer);timer=0
       worker?.terminate();worker=undefined
@@ -230,7 +262,7 @@ export function mountProjects(host: Host) {
   const body = element('div',undefined,'ps-body')
   dialog.append(heading, subtitle, body, notice)
 
-  const images=layoutImages(host.assets)
+  const images=layoutImages(host.assets,hash=>host.store.getPreview(hash))
   let projects: LocalProject[] = []
   let unreadable = 0
   let active: AbortController | undefined
