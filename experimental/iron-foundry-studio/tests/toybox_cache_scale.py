@@ -29,9 +29,9 @@ with ThreadingHTTPServer(('127.0.0.1', 0), functools.partial(
     errors = []
     page.on('pageerror', lambda error: errors.append(str(error)))
     page.add_init_script('''const [items, bytes]=%s; const grant={id:'scale-fixture',label:'Scale fixture'};
-      window.items=items; window.reads=0;
-      window.ifsSourceFolders={list:async()=>[grant],choose:async()=>grant,
-        scan:async()=>({items:structuredClone(items),complete:true,skipped:0}),
+      window.items=items; window.reads=0; window.revoked=false; window.scanHold=null; window.scanEntered=false;
+      window.ifsSourceFolders={list:async()=>window.revoked?[]:[grant],choose:async()=>grant,
+        scan:async()=>{if(window.scanHold){window.scanEntered=true;await window.scanHold;}return {items:structuredClone(items),complete:true,skipped:0}},
         read:async(g,id,offset,n)=>{window.reads++;return Uint8Array.from(bytes.slice(offset,offset+n))},
         forget:async()=>{throw Error('unexpected forget')}};
     ''' % json.dumps([rows, fixture]))
@@ -100,6 +100,21 @@ with ThreadingHTTPServer(('127.0.0.1', 0), functools.partial(
     page.reload()
     pane = open_pane()
     hit_ms = check_sample(27, True)
+    # A blocked cache scan models revocation between initial authorization and use.
+    page.evaluate("""() => {window.scanHold=new Promise(resolve=>window.releaseScan=resolve)}""")
+    choose(27)
+    page.wait_for_function('window.scanEntered')
+    # A duplicate request while the first is in flight must remain disabled.
+    current = pane.locator('.toy-collection-results li').filter(has_text='Scale 027.stl')
+    expect(current.get_by_role('button', name='Sample locally')).to_be_disabled()
+    page.evaluate("""() => {window.revoked=true;window.releaseScan();window.scanHold=null}""")
+    expect(pane).to_contain_text('Folder access changed. Refresh folders.')
+    expect(pane.get_by_label('Local model sample')).to_have_count(0)
+    assert page.evaluate('reads') == 0
+    page.reload()
+    pane = open_pane()
+    second_hit_ms = check_sample(27, True)
+    assert rows[0]['id'] not in [key for key, _ in cache('inspect')]
     # Keep the rendered row stale deliberately; the cache lookup must revalidate via scan.
     page.evaluate('window.items[27].mtimeMs += 1')
     choose(27)
@@ -121,5 +136,6 @@ with ThreadingHTTPServer(('127.0.0.1', 0), functools.partial(
         cachedBytes=sum(size for _,size in entries), firstOpenMs=initial_ms,
         medianFillMs=sorted(fill_ms)[len(fill_ms)//2], coldHitMs=hit_ms,
         coldHitSourceReads=0, staleRevision='refused before refresh',
-        corruption='fresh read', clear='empty', browser=browser.version)))
+        corruption='fresh read', clear='empty', secondColdHitMs=second_hit_ms,
+        midScanRevocation='refused', duplicateWhilePending='disabled', browser=browser.version)))
     browser.close()

@@ -63,5 +63,40 @@ with tempfile.TemporaryDirectory() as scratch:
                 if(window.sourceReads!==0)throw Error('original Blob read unexpectedly');
                 return 'PASS cold reload + zero original reads; grant/revision/recipe isolation; capped eviction; digest corruption miss; clear';
             }""")
+            await_pressure = """async () => {
+                const {createPersistentSampleCache:f}=await import('/toyboxPersistentSampleCache.js');
+                const c=f({name:'pressure',maxEntries:3,maxBytes:48});
+                const other=f({name:'pressure',maxEntries:3,maxBytes:48});
+                const k={grant:'grant',id:'same',size:684,mtimeMs:4,recipe:'v1'};
+                const p={width:2,height:2,bytes:new Uint8Array(16).fill(42)};
+                const writes=await Promise.all([c.put(k,p),other.put(k,p)]);
+                if(writes.some(x=>!x))throw Error('duplicate fills failed');
+                const rows=async()=>{
+                  const db=await new Promise((resolve,reject)=>{
+                    const q=indexedDB.open('pressure');q.onsuccess=()=>resolve(q.result);q.onerror=()=>reject(q.error);
+                  });
+                  try{return await new Promise((resolve,reject)=>{
+                    const q=db.transaction('samples').objectStore('samples').getAll();
+                    q.onsuccess=()=>resolve(q.result);q.onerror=()=>reject(q.error);
+                  })}finally{db.close()}
+                };
+                if((await rows()).length!==1)throw Error('duplicate key took multiple slots');
+                await Promise.all(Array.from({length:12},(_,i)=>(i%2?c:other).put({...k,id:'p'+i},p)))
+                  .then(v=>{if(v.some(x=>!x))throw Error('pressure write failed')});
+                const after=await rows();
+                if(after.length!==3||after.reduce((n,r)=>n+r.bytes.length,0)!==48)throw Error('pressure limits exceeded');
+                return after.map(row=>JSON.parse(row.key)[1]);
+            }"""
+            survivors = page.evaluate(await_pressure)
+            for _ in range(2):
+                page.reload()
+                page.evaluate("""async ids => {
+                    const {createPersistentSampleCache:f}=await import('/toyboxPersistentSampleCache.js');
+                    const c=f({name:'pressure',maxEntries:3,maxBytes:48});
+                    const k={grant:'grant',size:684,mtimeMs:4,recipe:'v1'};
+                    for(const id of ids) if((await c.get({...k,id}))?.bytes[0]!==42)throw Error('survivor missing');
+                    if(window.sourceReads!==0)throw Error('original Blob read unexpectedly');
+                }""", survivors)
+            print('PASS concurrent duplicate and pressure writes across cache instances; two cold reloads')
             browser.close()
             print(result)

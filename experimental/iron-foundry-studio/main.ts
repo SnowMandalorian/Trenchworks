@@ -122,6 +122,7 @@ const collection=mountCollection({
  place:hash=>void add(hash),
  loadCatalog:async()=>storage?.loadDiscoveryCatalog(),
  onCatalogChanged:()=>renderShelf(),
+ onSessionCategoriesChanged:()=>renderShelf(),
  saveCatalog:async csv=>{if(!storage)throw Error('Local storage is unavailable.');await storage.saveDiscoveryCatalog(csv);},
 });
 btn('browse-collection').onclick=()=>collection.open();
@@ -315,7 +316,7 @@ function renderShelf(){
  warning.textContent=missing ? (missing===1?'One preview is':missing+' previews are')+
    ' unavailable. The saved layouts still include these pieces. Use Rebuild preview to check the local STL and restore its display.' : '';
  drawShelf({
-   assets,favorites:scene.favoriteHashes,projectHashes,tableHashes:new Set(ordinaryPieces().map(p=>p.hash)),canMutate:()=>loaded&&!active&&!applying&&!warming,
+   assets:collection.displayAssets(),favorites:scene.favoriteHashes,projectHashes,tableHashes:new Set(ordinaryPieces().map(p=>p.hash)),canMutate:()=>loaded&&!active&&!applying&&!warming,
    canRebuild:()=>loaded&&!active&&!applying&&!importAbort,
    rebuild:hash=>void rebuildPreview(hash),
    catalogMatch:hash=>{const a=assets.get(hash);return a?collection.lookup(hash,a.byteLength):undefined},

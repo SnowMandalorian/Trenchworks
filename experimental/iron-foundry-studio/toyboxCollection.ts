@@ -26,6 +26,7 @@ type Props={
   loadCatalog:()=>Promise<string|undefined>
   saveCatalog:(csv:string)=>Promise<void>
   onCatalogChanged?:()=>void
+  onSessionCategoriesChanged?:()=>void
 }
 const normalize=(s:string)=>s.normalize('NFD').toLowerCase().replace(/\p{M}/gu,'').replace(/[^\p{L}\p{N}]+/gu,' ').trim()
 const suggestKey=(name:string,size:number)=>name.toLowerCase()+'\n'+size
@@ -41,9 +42,29 @@ export function mountCollection(p:Props){
   let inspectLocal=false, sampling:InventoryCandidate|undefined
   const reviewLimit=12
   type Decision='confirmed'|'rejected'
-  type Review={key:string;name:string;hash:string;suggestion:ReturnType<typeof classifyAsset>;decision?:Decision;previous?:Decision;canUndo?:boolean}
+  type Review={key:string;name:string;hash:string;suggestion:ReturnType<typeof classifyAsset>;decision?:Decision;previous?:Decision;canUndo?:boolean;audit?:string[]}
+  type Override={key:string; asset:ShelfAsset; meta:ShelfAsset['toybox']; category:string; view:ShelfAsset}
+  const sessionCategories=new Map<string,Override>()
+  function appliedFor(hash:string){
+    const active=sessionCategories.get(hash), asset=p.assets().get(hash)
+    return active&&active.asset===asset&&active.meta===asset.toybox?active:undefined
+  }
+  function displayAssets():ReadonlyMap<string,ShelfAsset>{
+    const base=p.assets()
+    if(!sessionCategories.size)return base
+    const view=new Map(base)
+    for(const hash of sessionCategories.keys()){
+      const active=appliedFor(hash)
+      if(active)view.set(hash,active.view)
+      else sessionCategories.delete(hash)
+    }
+    return view
+  }
+  function clearCategories(){
+    if(sessionCategories.size){sessionCategories.clear();p.onSessionCategoriesChanged?.()}
+  }
   const localReviews=new Map<string,Review>()
-  function clearLocalReview(){localReviews.clear();sampleOutput.replaceChildren();renderReviewQueue()}
+  function clearLocalReview(){localReviews.clear();sampleOutput.replaceChildren();clearCategories();renderReviewQueue()}
   const categorizer=bridge&&createLocalCategorizer(bridge,{isCurrent:row=>
     inspectLocal&&sampling===row&&!unready.has(row.grant)&&
     !!discovered.get(row.grant)?.some(item=>item.id===row.id&&item.size===row.size)})
@@ -120,7 +141,7 @@ export function mountCollection(p:Props){
   document.body.append(d)
 
   function rows():Row[]{
-    const existing=p.assets(), items:Row[]=[]
+    const existing=displayAssets(), items:Row[]=[]
     const identity=sourceIdentity(existing.values())
     const live=new Set(grants.filter(g=>!unready.has(g.id)).flatMap(g=>(discovered.get(g.id)??[]).map(r=>r.id)))
     const hints=new Map<string,SourceCatalogRow|null>()
@@ -251,27 +272,54 @@ export function mountCollection(p:Props){
       }else{
         review.append(element('strong','Local suggestion: '+suggestion.category),
           element('p','Filename rule ('+suggestion.reason+'). Not a visual classification. Confirm or reject for this session only; neither changes your Shelf.'))
+        const active=appliedFor(item.hash)
         const record=(decision:Decision)=>{
-          if(item.decision===decision)return
+          if(appliedFor(item.hash)?.key===item.key||item.decision===decision)return
           item.previous=item.decision
           item.canUndo=true
           item.decision=decision
           renderReviewQueue()
         }
         const undo=button('Undo review',()=>{
+          if(appliedFor(item.hash)?.key===item.key)return
           item.decision=item.previous
           item.previous=undefined
           item.canUndo=false
           renderReviewQueue()
         })
-        undo.disabled=!item.canUndo
-        review.append(button('Confirm suggestion',()=>record('confirmed')),button('Reject suggestion',()=>record('rejected')),undo)
-        if(item.decision)review.append(element('p','Suggestion '+item.decision+' for this session. Shelf unchanged.'))
+        undo.disabled=!item.canUndo||active?.key===item.key
+        const confirm=button('Confirm suggestion',()=>record('confirmed')), reject=button('Reject suggestion',()=>record('rejected'))
+        confirm.disabled=reject.disabled=active?.key===item.key
+        review.append(confirm,reject,undo)
+        if(item.decision)review.append(element('p','Suggestion '+item.decision+' for this session. '+(active?.key===item.key?'Temporary category applied.':'Shelf unchanged.')))
+        const target=p.assets().get(item.hash)
+        if(target&&item.decision==='confirmed'&&!active){
+          const match=catalog?.lookup(target.hash,target.byteLength)
+          const observedMeta=target.toybox
+          const from=classifyAsset(match&&!target.catalog?{...target,catalog:match.catalog}:target).category
+          review.append(element('p','This Shelf item only: '+from+' → '+suggestion.category+'. Resets when you leave Discover, opt out, or reload.'),
+            button('Apply temporary category',()=>{
+              if(!inspectLocal||localReviews.get(item.key)!==item||item.decision!=='confirmed'||
+                p.assets().get(item.hash)!==target||target.toybox!==observedMeta||appliedFor(item.hash))return
+              const meta=target.toybox
+              sessionCategories.set(item.hash,{key:item.key,asset:target,meta,category:suggestion.category,
+                view:{...target,toybox:{...meta,category:suggestion.category}}})
+              item.audit=[...(item.audit??[]).slice(-15),'Confirmed filename rule ('+suggestion.reason+'); applied '+from+' → '+suggestion.category+'.']
+              renderReviewQueue();p.onSessionCategoriesChanged?.()
+            }))
+        }
+        if(active?.key===item.key)review.append(button('Undo applied category',()=>{
+          if(!inspectLocal||appliedFor(item.hash)!==active)return
+          sessionCategories.delete(item.hash)
+          item.audit=[...(item.audit??[]).slice(-15),'Undid applied category; prior category restored.']
+          renderReviewQueue();p.onSessionCategoriesChanged?.()
+        }))
+        if(item.audit?.length)review.append(element('p','Session audit: '+item.audit.join(' ')))
       }
       items.append(review)
     }
     reviewQueue.append(element('h2','Session review queue'),summary,button('Clear session reviews',()=>{
-      localReviews.clear();renderReviewQueue()
+      localReviews.clear();clearCategories();renderReviewQueue()
     }),items)
   }
   function addLocalSuggestion(name:string,hash:string,key:string){
@@ -379,7 +427,7 @@ export function mountCollection(p:Props){
     if(!d.open)d.showModal()
     render();query.focus();void action(refresh)
   }
-  return {open,init,render,
+  return {open,init,render,displayAssets,
     latestSource:(key:string)=>sourceIdentity(p.assets().values()).latest.get(key),
     sourceChanged:(hash:string)=>{const row=p.assets().get(hash);return !!row&&sourceIdentity(p.assets().values()).changed(row)},
     lookup:(hash:string,length:number)=>catalog?.lookup(hash,length)}
