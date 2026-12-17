@@ -321,6 +321,21 @@ def run(exe):
                 # Reopen from cold, not a browser reload. Only our own brand-new
                 # test profile is ever eligible for either launch.
                 portfile.unlink(missing_ok=True)
+                # Install-side smoke test: prepare one explicit grant for our
+                # disposable fixture, using the packaged grant implementation.
+                # This tests native IPC in the cold app, not the Explorer picker.
+                discovery_module = exe.parent / 'resources' / 'app' / 'toyboxSources.cjs'
+                if win and discovery_module.is_file():
+                    source_root = root / 'toybox-fixtures'
+                    source_root.mkdir()
+                    source_file = source_root / 'Toybox trench corner.stl'
+                    source_bytes = box(14, 9)
+                    source_file.write_bytes(source_bytes)
+                    subprocess.run([
+                        'node', '-e',
+                        "const [module,profile,root]=process.argv.slice(1);require(module).createSourceFolders(profile).add(root).catch(e=>{console.error(e);process.exitCode=1})",
+                        str(discovery_module), str(profile), str(source_root),
+                    ], check=True, timeout=15)
                 proc = subprocess.Popen(args, env=env, stdout=log, stderr=log)
                 reopened = pw.chromium.connect_over_cdp(
                     f'http://127.0.0.1:{until(port, "Studio relaunch")}',
@@ -342,6 +357,19 @@ def run(exe):
                 expect(page.locator('#shelf-count')).to_have_text('5 / 5')
                 expect(page.locator('#pieces button')).to_have_count(3)
                 expect(page.locator('#adv-open')).to_be_disabled()
+                if win and discovery_module.is_file():
+                    page.locator('#browse-collection').click()
+                    catalog = page.get_by_role('dialog', name='Discover models')
+                    entry = catalog.get_by_role('listitem').filter(has_text=source_file.name)
+                    expect(entry).to_contain_text('Local')
+                    entry.get_by_role('button', name='Import', exact=True).click()
+                    expect(entry).to_contain_text('Shelf', timeout=20000)
+                    expect(catalog.get_by_text('Import finished.', exact=False)).to_be_visible()
+                    if source_file.read_bytes() != source_bytes:
+                        raise RuntimeError('Watched source was modified.')
+                    catalog.get_by_role('button', name='Close', exact=True).click()
+                    expect(page.locator('#shelf-count')).to_have_text('6 / 6')
+                    print('PASS packaged folder IPC, authorized local discovery, verified import and unchanged source', flush=True)
                 if errors:
                     raise RuntimeError(f'Renderer errors after relaunch: {errors}')
                 page.close()

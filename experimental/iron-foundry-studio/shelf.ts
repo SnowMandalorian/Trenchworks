@@ -8,6 +8,7 @@ type Props = {
   tableHashes?: ReadonlySet<string>
   edit: Edit
   favoriteMany:(hashes:string[],mark:boolean)=>void
+  catalogMatch?: (hash:string)=>SourceCatalogMatch|undefined
   getPreview: (hash:string) => Promise<Float32Array>
   assets: ReadonlyMap<string, ShelfAsset>
   favorites: readonly string[]
@@ -89,6 +90,8 @@ async function next() {
 
 import {element, inspect, dimensions, type Edit} from './shelfInspector'
 import {classifyAsset, relatedAssets, TOYBOX_CATEGORIES} from './toyboxIntelligence'
+import {deriveBuildTraits,parseBuildQuery,matchesBuildQuery} from './toyboxSemantic'
+import type {SourceCatalogMatch} from './toyboxSourceCatalog'
 
 let latest:Props
 let incoming:string[]=[]
@@ -110,19 +113,25 @@ function button(name:string, run:()=>void, label=name) {
   b.onclick=e=>{e.stopPropagation();run()}
   return b
 }
-const cached=new WeakMap<ShelfAsset,{meta:ShelfAsset['toybox'];value:ReturnType<typeof classifyAsset>}>()
+const cached=new WeakMap<ShelfAsset,{meta:ShelfAsset['toybox'];catalogKey:string;value:ReturnType<typeof classifyAsset>}>()
 function info(a:ShelfAsset) {
-  const entry=cached.get(a)
-  if(entry&&entry.meta===a.toybox)return entry.value
-  const value=classifyAsset(a)
-  cached.set(a,{meta:a.toybox,value})
+  const entry=cached.get(a), linked=latest.catalogMatch?.(a.hash)
+  const catalogKey=linked?JSON.stringify(linked):''
+  if(entry&&entry.meta===a.toybox&&entry.catalogKey===catalogKey)return entry.value
+  const value=classifyAsset(withCatalog(a))
+  cached.set(a,{meta:a.toybox,catalogKey,value})
   return value
 }
 const largest=(a:ShelfAsset)=>Math.max(...dimensions(a))
 const byName=new Intl.Collator(undefined,{numeric:true,sensitivity:'base'})
 const recent=(a:ShelfAsset)=>a.toybox?.importedAt??0
 const used=(a:ShelfAsset)=>a.toybox?.lastUsedAt??0
-const display=(a:ShelfAsset)=>a.catalog?.title||a.name
+const display=(a:ShelfAsset)=>a.catalog?.title||latest.catalogMatch?.(a.hash)?.catalog.title||a.name
+function withCatalog(a:ShelfAsset):ShelfAsset {
+  const b=latest.catalogMatch?.(a.hash)
+  if(!b)return a
+  return {...a,creator:a.creator||b.creator,sourceUrl:a.sourceUrl||b.sourceUrl,catalog:a.catalog||b.catalog}
+}
 type Related='similar'|'similarSize'|'sameSet'|'possibleDuplicate'
 let refresh:(()=>void)|undefined
 export function drawShelf(props:Props) {
@@ -194,15 +203,18 @@ function mount(){
   function filtered(){
     const now=Date.now()
     const collection=recentCollections.value
+    const intent=parseBuildQuery(search.value)
     const all=Array.from(latest.assets.values()).reverse()
     if(focusBatch)return all.filter(a=>batch.has(a.hash))
     const list=all.filter(a=>{
       if(only.checked&&!favorites.has(a.hash))return false
-      if(relation&&(a.hash===relation.asset.hash||!relatedAssets(relation.asset,a)[relation.kind]))return false
+      if(relation&&(a.hash===relation.asset.hash||!relatedAssets(withCatalog(relation.asset),withCatalog(a))[relation.kind]))return false
       if(category.value&&info(a).category!==category.value)return false
       if(search.value||shape.value){
         const data=info(a)
-        if(!matches(a,search.value,shape.value,[data.category,...data.tags].join(' ')))return false
+        const model=withCatalog(a)
+        if((intent.a1||intent.roles.length)&&!matchesBuildQuery(deriveBuildTraits(model),intent))return false
+        if(!matches(model,intent.text,shape.value,[data.category,...data.tags].join(' ')))return false
       }
       switch(collection){
         case 'new': return now-recent(a)<30*86400000
@@ -267,7 +279,7 @@ function mount(){
     if(a.previewPending&&!a.preview.length) {
       try {item={...a,preview:await latest.getPreview(a.hash)}} catch { /* permit metadata editing */ }
     }
-    inspect(node,item,latest.edit,latest.canMutate,()=>{
+    inspect(node,withCatalog(item),latest.edit,latest.canMutate,()=>{
       modal=false
       render(root.scrollTop)
       cards.get(rows.findIndex(x=>x.hash===a.hash))?.focus({preventScroll:true})
@@ -291,7 +303,7 @@ function mount(){
     })
     relate('similar','Find similar shapes')
     relate('similarSize','Comparable dimensions')
-    relate('sameSet','Same apparent set')
+    relate('sameSet','Likely same set · not verified to mate')
     relate('possibleDuplicate','Possible duplicates')
     option('Close',()=>node.focus())
     d.onclick=e=>{if(e.target===d)d.close()}
@@ -325,7 +337,7 @@ function mount(){
     if(display(a)!==a.name)desc.append(element('span',a.name,'sr'))
     if(a.creator)desc.append(element('small',a.creator,'byline'))
     else desc.append(element('small',meta.category))
-    desc.append(element('small',dimensions(a).map(x=>+x.toFixed(1)).join(' × ')+' mm'))
+    desc.append(element('small','Overall '+dimensions(a).map(x=>+x.toFixed(1)).join(' × ')+' mm'))
     const acts=element('div','','toy-actions')
     const toggle=button(fav?'Remove favorite':'Favorite model',()=>{if(latest.canMutate())latest.toggle(a.hash)},fav?'★':'☆')
     toggle.disabled=!latest.canMutate()
@@ -429,7 +441,7 @@ function mount(){
     if(focusBatch)banner.append(element('span','Latest batch'),button('Back',()=>{focusBatch=false;render(backScroll)}))
     else {
       if(batch.size)banner.append(element('span',batch.size+' in batch'),button('Show batch',()=>{backScroll=root.scrollTop;focusBatch=true;render(0)}),button('Dismiss batch',()=>{batch.clear();render(root.scrollTop)},'×'))
-      if(relation)banner.append(button('Clear related filter',()=>{relation=undefined;render(0)},'Related to '+display(relation.asset)+' ×'))
+      if(relation)banner.append(button('Clear related filter',()=>{relation=undefined;render(0)},(relation.kind==='sameSet'?'Likely same set · not verified to mate · ':'Related to ')+display(relation.asset)+' ×'))
     }
     hint.textContent=focusBatch?'Filters paused for this batch':recentCollections.value==='a1'?'As oriented · size only, not a print check':recentCollections.value==='new'||recentCollections.value==='unused'?'Imported in the last 30 days':''
     hint.hidden=!hint.textContent

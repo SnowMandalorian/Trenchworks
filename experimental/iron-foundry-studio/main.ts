@@ -12,6 +12,8 @@ import './style.css';
 import './tray.css';
 import './studioChrome.css';
 import {bindImports, importBatch} from './toyboxImport'
+import {mountCollection} from './toyboxCollection'
+import type {SourceCatalogMatch} from './toyboxSourceCatalog'
 import {revealImports} from './shelf'
 import './toyboxImport.css'
 import {inspectAsset,type AssetData} from './assets';
@@ -113,6 +115,16 @@ const resizePanel=bindResize((id,change)=>pose(id,change),canChange,()=>{
 });
 const table=(()=>{try{return createTable(by('table'),pick,(id,p,fit,settle)=>fit?applyFit(fit):settle?dropMove(id,p):pose(id,{position:p}),()=>{if(align.current())align.cancel();return canChange()},(id,pos)=>align.drag(id,pos),()=>loaded&&!active&&!applying&&!warming&&!align.current(),(id,scale,position)=>pose(id,{scale,position}));}catch{by('table').textContent='3D view unavailable. Enable hardware acceleration or use a compatible graphics driver. Placement controls still work.';return {showFit:(_?:PlacementPreview)=>{},cancelDrag:()=>{},render:()=>{},dropPosition:()=>undefined,flipView:()=>{},fit:()=>{},guide:()=>{},dispose:()=>{}};}})();
 const refs=mountReferenceTray({host:by('table'),add:hash=>void add(hash),refresh:()=>{if(!refs.visible&&selectedPiece()&&isReference(selectedPiece()!.hash))selected=null;render()},lock:(id,locked)=>pose(id,{locked})});
+const collection=mountCollection({
+ assets:()=>assets, importFile:async(file,relativePath,entryId,sourceKey)=>{
+   if(!await runImport([file],undefined,{relativePath,entryId,sourceKey}))throw Error(by('status').textContent||'The model could not be imported.')
+ },
+ place:hash=>void add(hash),
+ loadCatalog:async()=>storage?.loadDiscoveryCatalog(),
+ onCatalogChanged:()=>renderShelf(),
+ saveCatalog:async csv=>{if(!storage)throw Error('Local storage is unavailable.');await storage.saveDiscoveryCatalog(csv);},
+});
+btn('browse-collection').onclick=()=>collection.open();
 function applyFit(f:PlacementPreview){
  if(!canChange())return
  pose(f.pose.id,f.pose)
@@ -295,6 +307,7 @@ function thumbnail(a:Pick<AssetData,'preview'|'bounds'>,canvas:HTMLCanvasElement
  for(const j of tris){const p=project(j),q=project(j+3),r=project(j+6),side=(q[0]-p[0])*(r[1]-p[1])-(q[1]-p[1])*(r[0]-p[0]);cx.fillStyle=side>0?'#cfb895':'#998467';cx.beginPath();cx.moveTo(p[0],p[1]);cx.lineTo(q[0],q[1]);cx.lineTo(r[0],r[1]);cx.closePath();cx.fill();cx.stroke();}
 }
 function renderShelf(){
+ collection.render();
  const missing=[...assets.values()].filter(a=>!a.preview.length&&!a.previewPending).length;
  const warning=by('preview-warning');
  warning.hidden=missing===0;
@@ -304,6 +317,7 @@ function renderShelf(){
    assets,favorites:scene.favoriteHashes,projectHashes,tableHashes:new Set(ordinaryPieces().map(p=>p.hash)),canMutate:()=>loaded&&!active&&!applying&&!warming,
    canRebuild:()=>loaded&&!active&&!applying&&!importAbort,
    rebuild:hash=>void rebuildPreview(hash),
+   catalogMatch:hash=>{const a=assets.get(hash);return a?collection.lookup(hash,a.byteLength):undefined},
    getPreview:async hash=>{
      const s=storage;if(!s)throw Error('The Shelf is still opening.');
      const a=assets.get(hash);return a?.preview.length?a.preview:s.getPreview(hash);
@@ -344,6 +358,10 @@ function modes(){
 function render(){
  advancedResin.sync();
  const piece=selectedPiece(),a=currentAsset();by('selection').textContent=piece?.label??a?.name??'Select a piece on the table.';
+ const sourceWarning=by('source-revision-warning');
+ const changed=Boolean(piece&&collection.sourceChanged?.(piece.hash));
+ sourceWarning.hidden=!changed;
+ sourceWarning.textContent=changed?'Source changed since saved; layout uses pinned copy.':'';
  const locked=Boolean(active||warming);
  const reference=Boolean(piece&&isReference(piece.hash));
  refs.render(piece,loaded&&!locked&&!applying&&!importAbort);
@@ -633,7 +651,8 @@ async function rebuildPreview(hash:string){
    render();renderShelf();
  }
 }
-bindImports(field('stl'),document.querySelector<HTMLElement>('.shelf')!,by('table'),async(roots,drop)=>{
+async function runImport(roots:Parameters<typeof importBatch>[0],drop?:DragEvent,
+ source?:{relativePath:string;entryId?:string;sourceKey?:string}){
  if(importAbort){status('Another import is running. Drop these files again when it finishes.',true);return}
  if(!canChange()||!storage)return
  const store=storage,controller=new AbortController(),signal=controller.signal
@@ -662,10 +681,17 @@ bindImports(field('stl'),document.querySelector<HTMLElement>('.shelf')!,by('tabl
       signal.throwIfAborted()
       if(part&&a.hash!==part.hash)throw Error('The collection checksum did not match.')
       const old=assets.get(a.hash)
+      const verified:SourceCatalogMatch|undefined=collection.lookup(a.hash,a.bytes.byteLength)
+      const tags=part??verified
+      const newSource=source?.entryId?[source.entryId]:undefined
+      const prior=source?.sourceKey?collection.latestSource(source.sourceKey):undefined
+      const verifiedSources=source?.sourceKey&&source.entryId?
+        [{key:source.sourceKey,version:source.entryId,path:source.relativePath,
+          checkedAt:Math.max(Date.now(),(prior?.checkedAt??0)+1)}]:undefined
       const warm=!!drop&&accepted.size<8
       if(!old){
-        const entry={...a,creator:part?.creator,sourceUrl:part?.sourceUrl,catalog:part?.catalog,
-          toybox:{importedAt:Date.now(),sourcePath}}
+        const entry={...a,creator:tags?.creator,sourceUrl:tags?.sourceUrl,catalog:tags?.catalog,
+          toybox:{importedAt:Date.now(),sourcePath:source?.relativePath??sourcePath,sourceEntryIds:newSource,verifiedSources}}
         await store.putAsset(entry)
         const row=shelf(entry)
         assets.set(a.hash,warm?row:{...row,previewPending:true,preview:new Float32Array(0)})
@@ -676,8 +702,8 @@ bindImports(field('stl'),document.querySelector<HTMLElement>('.shelf')!,by('tabl
           const updated=await store.refreshPreview(a)
           if(updated){row=updated;refreshed++}
         }
-        if(part)row=(await store.enrichShelf(a.hash,part))??row
-        const toybox=await store.updateToybox(a.hash,{incrementDuplicate:true})
+        if(tags)row=(await store.enrichShelf(a.hash,tags))??row
+        const toybox=await store.updateToybox(a.hash,{incrementDuplicate:true,...(verifiedSources?{verifiedSources}:{}),sourceEntryIds:newSource??old.toybox?.sourceEntryIds})
         if(old.previewPending&&!warm)row={...row,previewPending:true,preview:old.preview}
         if(old.previewPending&&warm)row={...row,previewPending:false,preview:a.preview}
         assets.set(a.hash,{...row,toybox})
@@ -701,8 +727,10 @@ bindImports(field('stl'),document.querySelector<HTMLElement>('.shelf')!,by('tabl
    duplicates?'Already on the Shelf.':''
  if(failed){status(firstError+' '+(failed>1?'('+failed+' issues) ':'')+summary+' The table is unchanged.',true);return}
  status(summary+(imported&&duplicates?' '+duplicates+' duplicate'+(duplicates===1?'':'s')+' skipped.':''))
- if(drop&&accepted.size)placeImported([...accepted],drop)
-})
+ if(drop&&accepted.size)void placeImported([...accepted],drop)
+ return accepted.size>0
+}
+bindImports(field('stl'),document.querySelector<HTMLElement>('.shelf')!,by('table'),async(roots,drop)=>{await runImport(roots,drop)})
 btn('cancel-import').onclick=()=>importAbort?.abort()
 by('table').ondragover=e=>e.preventDefault()
 by('table').ondrop=e=>{
@@ -774,9 +802,9 @@ openStore().then(async s=>{
  await Promise.all((['cancel','refusal'] as const).map(async kind=>{
    try{const text=await s.getNote(kind);if(text)showNote(kind,text);}catch{historyWarning();}
  }));
- if(old)scene=old;history=createHistory(scene);loaded=true;field('stl').disabled=false;by('save').textContent='Local workspace';renderShelf();render();if(old?.pieces.length)table.fit();void openTray();
+ if(old)scene=old;history=createHistory(scene);loaded=true;void collection.init();field('stl').disabled=false;by('save').textContent='Local workspace';renderShelf();render();if(old?.pieces.length)table.fit();void openTray();
  void refreshProjectHashes();
- mountProjects({store:s,assets,scene:()=>scene,revision:()=>revision,onSave:()=>void refreshProjectHashes(),
+ mountProjects({store:s,assets,scene:()=>scene,revision:()=>revision,onSave:()=>void refreshProjectHashes(),sourceChanged:hash=>collection.sourceChanged?.(hash)??false,
   ready:()=>loaded&&!active&&!applying&&!importAbort&&!savingCopy&&!denseBusy&&!result&&!pendingSaves&&!warming,
   activate:async next=>{
    if(!canChange())return false;

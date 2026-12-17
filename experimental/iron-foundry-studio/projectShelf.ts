@@ -12,6 +12,7 @@ type Host = {
   scene: () => SavedScene
   revision: () => number
   onSave?: () => void
+  sourceChanged?: (hash:string)=>boolean
   ready: () => boolean
   activate: (next: SavedScene) => boolean | Promise<boolean>
   status: (text: string, error?: boolean) => void
@@ -417,6 +418,8 @@ export function mountProjects(host: Host) {
         const item=element('li',piece.label??asset?.name??'Missing original')
         const xyz=piece.position.map(x=>Number(x.toFixed(2))).join(', ')
         item.append(element('small',xyz+' mm · '+Number(piece.rotation.toFixed(2))+'° · '+piece.scale+'×'+(piece.mirror?' · mirrored':'')))
+        if(host.sourceChanged?.(piece.hash))item.append(element('small',
+          'Source changed since saved; layout uses pinned copy.','ps-source-warning'))
         names.append(item)
       }
       detail.append(images.render(row),names)

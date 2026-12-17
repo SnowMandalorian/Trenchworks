@@ -78,3 +78,47 @@ on the A1 0.2 mm profile using privately authorized fixtures, check the embedded
 disposable system and check profile preservation. Record setup hash and evidence.
 No public installer, private vendor upload, real source models, or intermediates.
 Do not label the candidate qualified on a browser-only or ordinary synthetic run.
+
+## Local-first collection: Blue / Red decision
+
+**Build one on-device discovery view, not another import queue or duplicate
+library.** Include models already on the Shelf, metadata from explicitly chosen
+local Windows folders, and optional Battlefield Foundry catalog rows. Use
+Available first by default; direct local paths do not need catalog metadata to
+show up. Name, recency, file size, category, and measured model size can be
+sorted across the whole view. Sources are a secondary detail.
+
+* **Blue:** A single read-only folder adapter can cover native Windows folders
+  and folders already made local by Google Drive for desktop. A metadata
+  catalog brings artist, design-family and source descriptions across before
+  the geometry is available. Verified SHA-256 plus byte length can enrich an
+  actual model; the same filename and size only suggests a possible match.
+* **Red:** Bulk copying costs disk space and hydrates online-only placeholders
+  without notice. A stale path can target changed bytes, recursive traversal
+  can wander into junctions, and visual similarity or an outer bounding box
+  cannot establish a mating seam or a doorway clearance. An offline source
+  must not erase a saved layout or silently become “empty and current.”
+* **Winning slice:** Explicit native directory grants; stat-only, bounded
+  scans on launch/refresh and every five minutes while the app is visible.
+  Read on explicit Import through a bounded version-checked interface. Keep
+  an immutable verified Shelf copy once imported; never overwrite bytes used
+  by an existing scene. For Google Drive, use locally available/mirrored
+  folders and opt in to loading the catalog CSV once. Cloud-only or archived
+  catalog entries appear as metadata until their STL is available. No
+  bundled OAuth, automatic unzip, raw STL uploads or persistent cloud polling.
+  `Catalog only` is deliberately distinct from `Local` and is not discarded.
+* Smart build-role and variant tags record whether the clue was the user's tag,
+  catalog, or filename. The A1 query filters **measured nominal bounds only**;
+  files not yet read are unknown. Actual connector fit and clearance still
+  require a geometry/placement check. See [semantic rules](toybox-semantic.md).
+  Existing mesh operations, authored supports and print validation are unchanged.
+
+For native acceptance: use the private test profile, explicitly allow one
+synthetic local folder, verify nested discovery with zero mesh reads, import one
+entry, and test omission from discovery by exact verified entry ID.
+Reload, edit/replace the original test file, rescan, and confirm the new entry
+is separate from the previous immutable Shelf copy. Forget only the grant, not
+the files. Repeat with an offline folder; never hydrate or remove anything to
+force a passing result. Try a denied path and a junction on Windows. The Node
+bridge and mock-renderer suites cover policy and logic, not native picker or
+Explorer round trips.

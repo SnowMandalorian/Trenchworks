@@ -74,10 +74,10 @@ export function fitPanel(host: {
     const gap = f.gap > 0.001 ? ' · gap ' + f.gap.toFixed(3) + ' mm' : ''
     const mismatch = f.widthDelta > 0.05 ? ' · widths differ by ' + f.widthDelta.toFixed(2) + ' mm' : ''
     const label =
-      'Fit ' + (index + 1) + ' of ' + candidates.length + ' · floors at ' + f.center[2].toFixed(2) + ' mm'
+      'Edge alignment preview ' + (index + 1) + ' of ' + candidates.length + ' · floors at ' + f.center[2].toFixed(2) + ' mm'
     message(label + gap + lift + mismatch, !!gap || !!lift || !!mismatch)
     info.textContent =
-      label + ' · ' + move + ' · turn ' + f.turn.toFixed(1) + '°' + gap + lift + mismatch + '. Preview only.'
+      label + ' · ' + move + ' · turn ' + f.turn.toFixed(1) + '°' + gap + lift + mismatch + '. Use Check contact to verify this placement.'
   }
   function fits(p: Piece, targets: Piece[]) {
     const a = data.get(p.hash)

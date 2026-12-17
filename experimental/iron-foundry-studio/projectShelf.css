@@ -24,3 +24,5 @@
 #project-shelf ul{margin:0;padding-left:20px;max-height:160px;overflow:auto;overflow-wrap:anywhere}
 #project-shelf li::marker{color:var(--gold)}
 @media(max-width:640px){#project-shelf .ps-grid{grid-template-columns:repeat(2,minmax(0,1fr))}#project-shelf .ps-line,#project-shelf .ps-save{flex-wrap:wrap}#project-shelf .ps-save .ps-label{width:100%}#project-shelf .ps-detail{grid-template-columns:1fr}}
+
+.ps-source-warning { color:#f2c680; }

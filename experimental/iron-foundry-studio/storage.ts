@@ -158,6 +158,7 @@ function oldTags(hash: string): ToyboxMeta {
   return {}
 }
 
+import {mergeVerifiedSources} from './toyboxSourceIdentity'
 function metadata(value: ToyboxMeta): ToyboxMeta {
   const meta: ToyboxMeta = {}
   for (const key of ['lastUsedAt','importedAt'] as const) {
@@ -166,6 +167,10 @@ function metadata(value: ToyboxMeta): ToyboxMeta {
   }
   const copies = value.duplicateCount
   if (copies !== undefined && Number.isSafeInteger(copies) && copies >= 0) meta.duplicateCount = copies
+  if (Array.isArray(value.sourceEntryIds)) meta.sourceEntryIds=[...new Set(value.sourceEntryIds.filter(v=>sourceHash(v)))].slice(-64)
+  if (Array.isArray(value.verifiedSources)) meta.verifiedSources=mergeVerifiedSources([],value.verifiedSources.flatMap(r=>
+    r && sourceHash(r.key) && sourceHash(r.version) && Number.isSafeInteger(r.checkedAt) && r.checkedAt>0 &&
+      typeof r.path==='string' && r.path.trim() ? [{key:r.key,version:r.version,path:r.path.slice(0,4096),checkedAt:r.checkedAt}] : []))
   if (typeof value.sourcePath === 'string') meta.sourcePath = value.sourcePath.trim().slice(0,4096)
   if (typeof value.category === 'string' && value.category.trim()) meta.category = value.category.trim().slice(0,160)
   if (Array.isArray(value.tags)) {
@@ -292,6 +297,14 @@ export async function openStore() {
 
   return {
     close: () => db.close(),
+    async loadDiscoveryCatalog():Promise<string|undefined>{
+      const csv=await transaction(db,['revisions'],'readonly',tx=>request(tx.objectStore('revisions').get('toybox:discovery-catalog:1')))
+      return typeof csv==='string'&&csv.length<=4*1024*1024?csv:undefined
+    },
+    async saveDiscoveryCatalog(csv:string){
+      if(typeof csv!=='string'||csv.length>4*1024*1024)throw Error('Catalog too large.')
+      await transaction(db,['revisions'],'readwrite',tx=>request(tx.objectStore('revisions').put(csv,'toybox:discovery-catalog:1')))
+    },
     async saveProject(name: string, scene: SavedScene, rescue = false): Promise<LocalProject> {
       // Freeze only the table. Favorites belong to the local library, not a project.
       const row = readProject({id:crypto.randomUUID(), name:name.trim(), created:Date.now(),
@@ -465,6 +478,8 @@ export async function openStore() {
         const next = metadata({...old,...changes})
         if (old.importedAt) next.importedAt = old.importedAt
         if (old.lastUsedAt) next.lastUsedAt = Math.max(old.lastUsedAt,next.lastUsedAt ?? 0)
+        if (changes.verifiedSources) next.verifiedSources=mergeVerifiedSources(old.verifiedSources??[],next.verifiedSources??[])
+        if (changes.sourceEntryIds) next.sourceEntryIds=[...new Set([...(old.sourceEntryIds??[]),...(next.sourceEntryIds??[])])].slice(-64)
         if (changes.incrementDuplicate) next.duplicateCount = (old.duplicateCount ?? 0) + 1
         await request(revisions.put({...index,toybox:next},key))
         return next

@@ -139,9 +139,16 @@ export function relatedAssets(a:Input,b:Input) {
   const exactDuplicate=/^[a-f0-9]{64}$/.test(a.hash) && a.hash===b.hash
   const possibleDuplicate=!exactDuplicate && dimensions && a.triangles===b.triangles &&
     ordered.every((v,i)=>Math.abs(v-other[i])<.001)
-  const dir=folders(a).join('/').toLowerCase()
+  // Only an absolute evidence path has a unique parent. A selected folder
+  // label may collide with another grant and never proves a common family.
+  const fullFolder=(model:Input)=>{
+    const candidate=model.toybox?.sourcePath?.replace(/\\/g,'/')??''
+    if (!/^[a-z]:\//i.test(candidate)&&!candidate.startsWith('/'))return ''
+    return candidate.slice(0,candidate.lastIndexOf('/')).toLowerCase()
+  }
+  const dir=fullFolder(a)
   const sameSet=!!(a.catalog?.collections.some(s=>s && b.catalog?.collections.includes(s)) ||
-    (dir && dir===folders(b).join('/').toLowerCase() &&
+    (dir && dir===fullFolder(b) &&
       !/^(?:stls?|models?|downloads|desktop|files|supported|unsupported)$/.test(dir.split('/').at(-1)!)))
   const similar=dimensions && da.every((v,i)=>Math.abs(v/Math.max(...da)-db[i]/Math.max(...db))<.16)
     && visuallyRelated(sketch(a),sketch(b))

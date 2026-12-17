@@ -42,6 +42,8 @@ test('similar size, possible and exact duplicates, set hints and sketches remain
   const a={...asset('a'),toybox:{sourcePath:'C:\\TrenchWorks\\a.stl'}}
   const b={...asset('b',[40,120,120]),hash:'b'.repeat(64),toybox:{sourcePath:'C:\\TrenchWorks\\b.stl'}}
   const r=relatedAssets(a,b)
+  assert(!relatedAssets(a,{...b,toybox:{sourcePath:'D:\\TrenchWorks\\b.stl'}}).sameSet)
+  assert(!relatedAssets({...a,toybox:{sourcePath:'TrenchWorks/a.stl'}},{...b,toybox:{sourcePath:'TrenchWorks/b.stl'}}).sameSet)
   assert(r.sameSet && r.possibleDuplicate && r.similarSize && !r.exactDuplicate && !r.similar)
   assert(relatedAssets(a,a).exactDuplicate && !relatedAssets(a,a).possibleDuplicate)
   assert(!relatedAssets(a,{...b,triangles:50}).possibleDuplicate)

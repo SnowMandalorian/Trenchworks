@@ -88,7 +88,7 @@ def package(dist, runtime, out):
                     write(result, BASE + target, stream)
             write(result, BASE + "READ ME.txt", README.replace("\n", "\r\n").encode())
             write(result, APP + "main.cjs", SHELL.read_bytes())
-            for module in ("advancedResinIpc.cjs", "advancedResinPreload.cjs", "blenderResinRunner.cjs", "resin2fdmAdapter.py"):
+            for module in ("advancedResinIpc.cjs", "advancedResinPreload.cjs", "toyboxSources.cjs", "blenderResinRunner.cjs", "resin2fdmAdapter.py"):
                 write(result, APP + module, SHELL.with_name(module).read_bytes())
             vendor_zip = SHELL.with_name("vendor") / "Resin2FDM-Advanced-v1.6.1.zip"
             if vendor_zip.is_file():

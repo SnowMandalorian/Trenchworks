@@ -25,3 +25,11 @@ contextBridge.exposeInMainWorld('ifsLocalFile', Object.freeze({
     catch { return '' }
   },
 }))
+
+contextBridge.exposeInMainWorld('ifsSourceFolders',Object.freeze({
+  choose:()=>ipcRenderer.invoke('ifs-source:choose'),
+  list:()=>ipcRenderer.invoke('ifs-source:list'),
+  scan:id=>ipcRenderer.invoke('ifs-source:scan',id),
+  read:(grant,model,offset,length)=>ipcRenderer.invoke('ifs-source:read',grant,model,offset,length),
+  forget:id=>ipcRenderer.invoke('ifs-source:forget',id),
+}))

@@ -3,6 +3,8 @@ import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js'
 import type { ShelfAsset } from './storage'
 import { TOYBOX_CATEGORIES, classifyAsset } from './toyboxIntelligence'
 import { shapeOf } from './shelfFilter'
+import {overallMeasurement, clearOpening, checkOpening} from './toyboxMeasurements'
+import {deriveBuildTraits} from './toyboxSemantic'
 
 export function element<K extends keyof HTMLElementTagNameMap>(name: K, text = '', className = '') {
   const node = document.createElement(name)
@@ -81,13 +83,26 @@ export function inspect(article:HTMLElement, a:ShelfAsset, edit:Edit, canMutate:
   const row = (name:string,value?:string) => {
     if(value) facts.append(element('dt',name),element('dd',value))
   }
-  row('Original XYZ',dimensions(a).map(x=>x.toFixed(2)).join(' × ')+' mm · '+shapeOf(a.bounds))
+  const overall=overallMeasurement(a.bounds)
+  row('Overall footprint',overall?overall.footprint+' (X × Y)':'Not measured')
+  row('Overall height',overall?overall.height+' (Z)':'Not measured')
+  row('Clear opening',clearOpening)
+  row('Check clearance',checkOpening)
+  row('Shape',shapeOf(a.bounds))
   row('Mesh',a.triangles.toLocaleString()+' triangles · '+(a.byteLength/1048576).toFixed(2)+' MiB')
   row('Source',a.toybox?.sourcePath || a.name)
   row('Artist',a.creator)
   row('Origin',a.sourceUrl)
   row('Category',info.category+' · '+(info.manual?'Edited':(info.uncertain?'Uncertain · ':'')+Math.round(info.confidence*100)+'% confidence'))
   row('Evidence',info.reason)
+  const traits=deriveBuildTraits(a)
+  const evidence=(values:typeof traits.variants|typeof traits.roles)=>values.map(x=>
+    x.id+' ('+(x.source==='user'?'your tag':x.source==='catalog'?'catalog':'inferred from name')+')').join(' · ')
+  row('Build roles',evidence(traits.roles))
+  row('Variant hints',evidence(traits.variants))
+  row('A1 bounds',traits.compatibility.a1Bounds==='within'?'Within nominal A1 bounds; slicing not verified.':
+    traits.compatibility.a1Bounds==='outside'?'Exceeds nominal A1 bounds in the original orientation.':'Unverified.')
+  row('Mating edges','Not verified · use Table → Check contact.')
   row('Tags',info.tags.join(' · '))
   row('Review',info.review.join(' · '))
   const form=element('form')

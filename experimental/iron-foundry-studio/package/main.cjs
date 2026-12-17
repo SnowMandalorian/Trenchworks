@@ -58,6 +58,7 @@ const qualifiedWindowsRunner = process.platform === 'win32' && process.env.GITHU
 require('./advancedResinIpc.cjs').mountAdvancedResin({
   ipcMain, dialog, app, entry, getWindow: () => studio, qualifiedWindowsRunner,
 })
+require("./toyboxSources.cjs").mountSourceFolders({ipcMain,dialog,app,entry,getWindow:()=>studio})
 async function open() {
   const ses = session.defaultSession
   ses.setPermissionRequestHandler((_wc, _p, respond) => respond(false))

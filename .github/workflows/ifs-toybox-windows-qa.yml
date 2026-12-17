@@ -84,6 +84,8 @@ jobs:
         run: |
           python -m unittest discover -s package
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          node --test package/test_toybox_sources.cjs
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
           node --test package/test_advanced_resin_ipc.cjs
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
           curl.exe --retry 2 -fLsS https://github.com/electron/electron/releases/download/v45.7.0/electron-v45.7.0-win32-x64.zip -o "$env:RUNNER_TEMP/runtime.zip"

@@ -1,0 +1,12 @@
+.toy-collection{width:min(780px,94vw);max-height:90vh;border:1px solid #93734e;border-radius:12px;background:#25211c;color:var(--ink);padding:20px;overflow-wrap:anywhere}
+.toy-collection::backdrop{background:#110e0abd}
+.toy-collection header,.toy-collection footer,.toy-collection-tools{display:flex;align-items:center;gap:8px;justify-content:space-between}
+.toy-collection header{padding:0 0 7px;margin-bottom:10px;background:none}
+.toy-collection-tools{justify-content:flex-start;flex-wrap:wrap;margin:7px 0}
+.toy-collection-tools select{width:auto}
+.toy-collection-tools input[type=search]{flex:1 1 250px;margin:0}
+.toy-collection-results{list-style:none;padding:0;margin:8px 0;max-height:49vh;overflow:auto;scrollbar-gutter:stable}
+.toy-collection li{padding:5px}
+.toy-collection-results li{display:flex;justify-content:space-between;align-items:center;gap:10px;margin:3px 0;padding:9px;border:1px solid var(--line);border-radius:5px;background:#302a22}
+.toy-collection-results small{display:block;color:var(--muted)}
+.toy-collection .toy-collection-status{color:var(--gold)}
