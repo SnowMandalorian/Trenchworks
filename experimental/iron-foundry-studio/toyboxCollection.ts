@@ -35,6 +35,7 @@ export function mountCollection(p:Props){
   const discovered=new Map<string,Local[]>()
   const unready=new Set<string>()
   let page=0, started=false
+  let catalogTask=Promise.resolve()
   const d=element('dialog','','toy-collection')
   d.setAttribute('aria-label','Discover models')
   d.onkeydown=e=>e.stopPropagation()
@@ -52,14 +53,21 @@ export function mountCollection(p:Props){
   if(!bridge)add.title=update.title='Available in the Windows app.'
   const upload=element('input')
   upload.type='file';upload.accept='.csv,text/csv';upload.hidden=true
-  upload.onchange=()=>void action(async()=>{
+  // File parsing can finish out of order. Publish and persist in selection order.
+  function enqueueCatalog(run:()=>Promise<void>){
+    catalogTask=catalogTask.catch(()=>{}).then(()=>action(run))
+  }
+  upload.onchange=()=>{
     const f=upload.files?.[0];upload.value=''
     if(!f)return
-    if(f.size>SOURCE_CATALOG_MAX_CHARS)throw Error('Choose a catalog CSV under 4 MiB.')
-    const csv=await f.text(), parsed=parseSourceCatalog(csv)
-    await p.saveCatalog(csv);catalog=parsed;page=0;p.onCatalogChanged?.()
-    status.textContent=parsed.accepted+' catalog entries · '+(parsed.skipped+parsed.conflicts)+' skipped or conflicting'
-  })
+    if(f.size>SOURCE_CATALOG_MAX_CHARS){status.textContent='Choose a catalog CSV under 4 MiB.';return}
+    status.textContent='Catalog update queued…'
+    enqueueCatalog(async()=>{
+      const csv=await f.text(), parsed=parseSourceCatalog(csv)
+      await p.saveCatalog(csv);catalog=parsed;page=0;p.onCatalogChanged?.()
+      status.textContent=parsed.accepted+' catalog entries · '+(parsed.skipped+parsed.conflicts)+' skipped or conflicting'
+    })
+  }
   controls.append(add,update,button('Load catalog CSV',()=>upload.click()),upload)
   const sources=element('details')
   sources.append(element('summary','Manage folder access'))
@@ -209,7 +217,7 @@ export function mountCollection(p:Props){
   function init(){
     if(started)return
     started=true
-    void action(async()=>{
+    enqueueCatalog(async()=>{
       const csv=await p.loadCatalog()
       if(csv){catalog=parseSourceCatalog(csv);p.onCatalogChanged?.()}
     })
