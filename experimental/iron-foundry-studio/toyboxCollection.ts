@@ -94,14 +94,14 @@ export function mountCollection(p:Props){
       const annotated=match&&!a.catalog?{...a,catalog:match.catalog,creator:a.creator??match.creator}:a
       const c=classifyAsset(annotated), traits=deriveBuildTraits(annotated), title=annotated.catalog?.title||a.name
       const aliases=(a.toybox?.verifiedSources??[]).map(r=>r.path+
-        (live.has(r.version)?' (verified)':' (last verified)'))
+        (live.has(r.version)?' (seen in latest scan; saved copy verified)':' (saved copy verified; current source unknown)'))
       const changed=identity.changed(a)
       const stale=changed&&!!catalog?.lookup(a.hash,a.byteLength)
       const dimensions=overallMeasurement(a.bounds)
       const terms=[...traits.roles,...traits.variants].map(t=>t.id+' '+t.phrase)
       items.push({title,traits,category:c.category,extent:traits.compatibility.dimensionsMm?Math.max(...traits.compatibility.dimensionsMm):undefined,search:[title,a.name,annotated.creator,c.category,...c.tags,...terms,...aliases,a.toybox?.sourcePath].join(' '),
         source:'Shelf · '+c.category+' · '+(dimensions?'Overall footprint '+dimensions.footprint+' · '+dimensions.height+' tall':'Overall size unknown')+(annotated.creator?' · '+annotated.creator:'')+(aliases.length?' · '+aliases.join(' · '):'')+
-          (changed?' · Source changed since saved — layout uses pinned copy':'')+(stale?' · Drive catalog stale for changed source':''),
+          (changed?' · Source changed since saved — layout uses pinned copy':'')+(stale?' · Catalog matches the saved copy, not the newer imported revision.':''),
 
         when:a.toybox?.importedAt??0,bytes:a.byteLength,hash:a.hash})
     }
@@ -111,7 +111,7 @@ export function mountCollection(p:Props){
       const csv=hints.get(suggestKey(local.name,local.size))??undefined
       const traits=deriveBuildTraits({name:local.relativePath,bounds:{min:[0,0,0],max:[0,0,0]},catalog:csv?.catalog})
       items.push({title:local.name,traits,category:csv?.catalog.category,search:[local.name,local.relativePath,csv?.catalog.title,csv?.creator,csv?.catalog.category].join(' '),
-        source:'Local · '+grant.label+'/'+local.relativePath+(csv?' · Possible catalog match (unverified)':''),
+        source:'Local · '+grant.label+'/'+local.relativePath+(csv?' · Possible catalog match (unverified)':'')+(csv?.catalog.category?' · Suggested category: '+csv.catalog.category:''),
         when:local.mtimeMs,bytes:local.size,local,grant,csv})
     }
     for(const csv of catalog?.rows??[]){
@@ -146,7 +146,7 @@ export function mountCollection(p:Props){
       const li=element('li'), info=element('div')
       info.append(element('strong',r.title),element('small',r.source+' · '+(r.bytes/1048576).toFixed(2)+' MiB'))
       if(/trench|door|entrance|portal|opening/i.test(r.search))info.append(element('small','Clear opening: '+clearOpening))
-      const roles=r.traits.roles.map(role=>role.id+' ('+(role.source==='filename'?'name hint':role.source)+')')
+      const roles=r.traits.roles.map(role=>role.id+' ('+(role.source==='filename'?'name hint':role.source==='catalog'&&r.local&&r.csv?'unverified catalog suggestion':role.source)+')')
       if(roles.length)info.append(element('small',roles.join(' · ')))
       li.append(info)
       if(r.hash)li.append(button('Place',()=>{d.close();p.place(r.hash!)}))

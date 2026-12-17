@@ -90,10 +90,10 @@ export function inspect(article:HTMLElement, a:ShelfAsset, edit:Edit, canMutate:
   row('Check clearance',checkOpening)
   row('Shape',shapeOf(a.bounds))
   row('Mesh',a.triangles.toLocaleString()+' triangles · '+(a.byteLength/1048576).toFixed(2)+' MiB')
-  row('Source',a.toybox?.sourcePath || a.name)
+  row(a.toybox?.sourcePath?'Imported from':'Imported filename',a.toybox?.sourcePath || a.name)
   row('Artist',a.creator)
   row('Origin',a.sourceUrl)
-  row('Category',info.category+' · '+(info.manual?'Edited':(info.uncertain?'Uncertain · ':'')+Math.round(info.confidence*100)+'% confidence'))
+  row('Category',info.category+' · '+(info.manual?'Edited':info.uncertain?'Uncertain':'Automatic suggestion'))
   row('Evidence',info.reason)
   const traits=deriveBuildTraits(a)
   const evidence=(values:typeof traits.variants|typeof traits.roles)=>values.map(x=>
