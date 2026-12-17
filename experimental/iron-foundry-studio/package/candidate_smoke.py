@@ -330,7 +330,16 @@ def run(exe):
                 page.on('pageerror', lambda e: errors.append(str(e)))
                 page.wait_for_url('ifs://studio/index.html')
                 expect(page.locator('#stl')).to_be_enabled(timeout=20000)
-                expect(page.locator('.asset')).to_have_count(5)
+                # A virtualized Shelf only mounts the visible cards, even for
+                # five models on a small runner display. Verify the full
+                # collection, then find both persisted imported sources by name.
+                expect(page.locator('#shelf-count')).to_have_text('5 / 5')
+                for name in (a.name, b.name):
+                    page.locator('#search').fill(name)
+                    expect(page.locator('#shelf-count')).to_have_text('1 / 5')
+                    expect(page.locator('.asset')).to_contain_text(name)
+                page.locator('#search').fill('')
+                expect(page.locator('#shelf-count')).to_have_text('5 / 5')
                 expect(page.locator('#pieces button')).to_have_count(3)
                 expect(page.locator('#adv-open')).to_be_disabled()
                 if errors:
