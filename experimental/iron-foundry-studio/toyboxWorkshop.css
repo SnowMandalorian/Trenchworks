@@ -1,0 +1,6 @@
+.toybox-presentation main { grid-template-columns:minmax(0,1fr); }
+.toybox-presentation main > .shelf,.toybox-presentation main > .tray,
+.toybox-presentation .tablefoot,.toybox-presentation #pieces,
+.toybox-presentation .workbar button:not(#leave-presentation) { display:none; }
+.toybox-presentation .work { grid-column:1 / -1; }
+.toybox-presentation #table { min-height: 75vh; }

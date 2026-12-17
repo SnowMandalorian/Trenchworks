@@ -3,6 +3,8 @@ import { readFileSync, existsSync } from 'node:fs'
 import { createRequire, stripTypeScriptTypes } from 'node:module'
 const { chromium } = createRequire(import.meta.url)('playwright')
 const code = stripTypeScriptTypes(readFileSync(process.argv[2] ?? 'storage.ts', 'utf8'))
+const toyboxSketch = stripTypeScriptTypes(readFileSync(new URL('../toyboxSketch.ts',import.meta.url),'utf8'))
+const referenceData = stripTypeScriptTypes(readFileSync(new URL('../referenceData.ts',import.meta.url),'utf8'))
 const executablePath = process.env.CHROMIUM_PATH ||
   (existsSync('/usr/bin/chromium') ? '/usr/bin/chromium' : undefined)
 const browser = await chromium.launch({executablePath})
@@ -10,6 +12,8 @@ try {
   const page = await browser.newPage()
   await page.route('**/*', route => route.fulfill(route.request().url().endsWith('storage.js')
     ? {contentType: 'application/javascript', body: code}
+    : route.request().url().endsWith('/toyboxSketch') ? {contentType:'application/javascript',body:toyboxSketch}
+    : route.request().url().endsWith('/referenceData') ? {contentType:'application/javascript',body:referenceData}
     : {contentType: 'text/html', body: '<!doctype html><title>Project tests</title>'}))
   await page.goto('https://project-test.invalid/')
   await page.evaluate(async () => {
@@ -100,7 +104,17 @@ try {
     const active = await reopened.loadScene()
     assert(active.pieces[0].label==='Upper deck' && active.pieces[0].position[1]===.1 &&
       active.favoriteHashes[0]===hash,'active table, labels and favorites preserved')
+    const guide = {hash:'reference:guard', id:'r', locked:true, position:[4,10,20],rotation:90,scale:1,mirror:false}
+    const mixed = {...active,pieces:[...active.pieces,guide]}
+    const savedMixed = await reopened.saveProject('With figures',mixed)
+    await reopened.saveScene(mixed)
     reopened.close()
+    const db2 = await openStore()
+    const project = await db2.readProject(savedMixed.id)
+    assert(project.pieces[1].locked && project.pieces[1].hash===guide.hash,'locked reference survives project save')
+    assert((await db2.loadScene()).pieces[1].position[2]===20,'reference autosave')
+    assert((await db2.getShelf()).length===1 && await db2.getSourceBlob(guide.hash)===null,'no printable source')
+    db2.close()
   })
   console.log('PASS: project versions, names, isolated corrupt row, labels/undo, metadata-only save, preview-only dense refresh, original SHA-256')
 } finally {

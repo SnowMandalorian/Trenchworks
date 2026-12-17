@@ -1,0 +1,25 @@
+#table .reference-tray {
+  position:absolute; bottom:10px; left:10px; z-index:4;
+  display:flex; flex-direction:column; align-items:flex-start; gap:6px;
+  max-width:calc(100% - 20px);max-height:calc(100% - 20px);
+  color:#e5ede9; font-size:12px; text-align:left;
+}
+.reference-tray [hidden] {display:none!important}
+.reference-tray>div:not(.reference-bar),.reference-tray>.reference-bar {
+  background:#191e1cee;border:1px solid #526961; border-radius:9px; box-shadow:0 4px 16px #0005;
+}
+.reference-tray>div:not(.reference-bar) {width:min(345px,100%); padding:10px; overflow:auto}
+.reference-tray p {margin:0 0 6px;color:#b9e4d7}
+.reference-tray .reference-bar {display:flex;align-items:center;gap:6px;padding:3px}
+.reference-tray button {padding:5px 9px; font:inherit; color:#dcf0e8; background:#283832; border:1px solid #43574e; border-radius:6px}
+.reference-tray button:hover,.reference-tray button[aria-expanded=true],.reference-tray button[aria-pressed=true] {background:#30594d;border-color:#98d8c1}
+.reference-tray .reference-grid {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px;max-height:min(31vh,260px);overflow-y:auto;margin:6px 0;scrollbar-color:#708e81 #191e1c}
+.reference-tray .reference-grid button {display:grid;justify-items:center;align-content:center;cursor:grab;padding:5px 1px;line-height:1.35}
+#table .reference-tray canvas {position:static;display:block;width:80px;height:45px;pointer-events:none}
+.reference-tray .reference-grid small {font-size:10px;color:#adcabe}
+.reference-tray .reference-notes {font-size:11px;line-height:1.35;min-height:6.75em;color:#c3d4cc}
+.reference-tray .reference-info {font-size:11px;line-height:1.3;max-width:170px}
+
+#table .reference-tray {pointer-events:none}
+#table .reference-tray>div {pointer-events:auto}
+#table .reference-tray.reference-dragging>div {opacity:0;pointer-events:none}

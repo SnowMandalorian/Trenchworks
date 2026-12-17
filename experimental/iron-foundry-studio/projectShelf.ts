@@ -1,3 +1,4 @@
+import {referenceAsset,isReference} from './references'
 import { sha256 } from '@noble/hashes/sha256'
 import { bytesToHex } from '@noble/hashes/utils'
 import { layoutKey, type LocalProject, type SavedScene, type ShelfAsset, type openStore } from './storage'
@@ -10,8 +11,9 @@ type Host = {
   assets: ReadonlyMap<string, ShelfAsset>
   scene: () => SavedScene
   revision: () => number
+  onSave?: () => void
   ready: () => boolean
-  activate: (next: SavedScene) => void
+  activate: (next: SavedScene) => boolean | Promise<boolean>
   status: (text: string, error?: boolean) => void
 }
 type Pieces = SavedScene['pieces']
@@ -53,7 +55,7 @@ function plan(pieces: Pieces, assets: Host['assets']) {
   c.stroke()
   let minX=Infinity, minY=Infinity, maxX=-Infinity, maxY=-Infinity
   const outlines = pieces.flatMap(p => {
-    const box = assets.get(p.hash)?.bounds
+    const box = (referenceAsset(p.hash)??assets.get(p.hash))?.bounds
     if (!box) return []
     const a = p.rotation * (Math.PI / 180)
     const cos = Math.cos(a), sin = Math.sin(a)
@@ -87,7 +89,7 @@ function plan(pieces: Pieces, assets: Host['assets']) {
 function sceneSample(pieces: Pieces, assets: Host['assets']) {
   const limit = 120_000
   if (!pieces.length || pieces.length>limit) return
-  const items = pieces.map(piece=>({piece, asset:assets.get(piece.hash)}))
+  const items = pieces.map(piece=>({piece, asset:referenceAsset(piece.hash)??assets.get(piece.hash)}))
   if (items.some(item=>!item.asset?.preview.length)) return
   const total=items.reduce((n,item)=>n+item.asset!.preview.length/9,0)
   const preview=new Float32Array(9*Math.min(total,limit))
@@ -188,7 +190,7 @@ function layoutImages(assets: Host['assets']) {
 // Never open using a preview in lieu of a missing or altered original. Check
 // one unique original at a time with bounded reads, not a whole-scene buffer.
 async function checkOriginals(host: Host, pieces: Pieces, signal: AbortSignal, progress: (text: string)=>void) {
-  const hashes = [...new Set(pieces.map(p => p.hash))]
+  const hashes = [...new Set(pieces.map(p => p.hash).filter(hash=>!isReference(hash)))]
   for (const [i,hash] of hashes.entries()) {
     signal.throwIfAborted()
     const entry = host.assets.get(hash)
@@ -276,6 +278,7 @@ export function mountProjects(host: Host) {
       const run = generation
       try {
         const row=await host.store.saveProject(input.value,host.scene())
+        host.onSave?.()
         if (run!==generation) return
         lastName=row.name
         projects.unshift(row)
@@ -317,7 +320,7 @@ export function mountProjects(host: Host) {
       const query=search.value.trim().toLocaleLowerCase()
       const filtered=query ? projects.filter(row=>row.name.toLocaleLowerCase().includes(query) ||
         row.pieces.some(p=>(p.label??'').toLocaleLowerCase().includes(query) ||
-          (host.assets.get(p.hash)?.name??'').toLocaleLowerCase().includes(query))) : projects
+          ((referenceAsset(p.hash)??host.assets.get(p.hash))?.name??'').toLocaleLowerCase().includes(query))) : projects
       list.replaceChildren()
       footer.replaceChildren()
       if(!filtered.length) {
@@ -387,6 +390,7 @@ export function mountProjects(host: Host) {
           reason='Couldn’t save a backup of the current table. Check the original files and available storage.'
           say('Saving a backup of your current table…')
           await host.store.saveProject('Before '+(row?'opening a layout':'starting fresh'),current,true)
+          host.onSave?.()
         }
         ensureCurrent()
         next={version:1,pieces:target,favoriteHashes:[...current.favoriteHashes]}
@@ -396,9 +400,9 @@ export function mountProjects(host: Host) {
       } finally {
         if(run===generation) {active=undefined;working(false)}
       }
+      if (!await host.activate(next)) {say('The table is busy. Nothing was replaced.',true);return}
       lastName=row?.name??''
       dismiss()
-      host.activate(next)
       host.status((row?'Opened “'+row.name+'”.':'Started an empty table.')+
         (checkpoint?' Previous table saved in Projects.':''))
     },'gold')
@@ -409,7 +413,7 @@ export function mountProjects(host: Host) {
       const detail=element('div',undefined,'ps-detail')
       const names=element('ul')
       for(const piece of row.pieces) {
-        const asset=host.assets.get(piece.hash)
+        const asset=referenceAsset(piece.hash)??host.assets.get(piece.hash)
         const item=element('li',piece.label??asset?.name??'Missing original')
         const xyz=piece.position.map(x=>Number(x.toFixed(2))).join(', ')
         item.append(element('small',xyz+' mm · '+Number(piece.rotation.toFixed(2))+'° · '+piece.scale+'×'+(piece.mirror?' · mirrored':'')))

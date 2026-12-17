@@ -1,0 +1,98 @@
+name: Toybox Windows ordinary QA (synthetic, no release)
+on:
+  push:
+    branches: ['eva/ifs-operation-toybox-1217']
+permissions:
+  contents: read
+jobs:
+  ordinary:
+    if: github.repository == 'SnowMandalorian/Trenchworks' && !github.event.deleted
+    runs-on: windows-2025
+    timeout-minutes: 25
+    env:
+      PYTHONUTF8: '1'
+    steps:
+      - name: Fetch public source without the licensed provider's blob
+        shell: pwsh
+        run: |
+          git init .
+          git remote add origin https://github.com/SnowMandalorian/Trenchworks.git
+          git -c protocol.version=2 fetch --depth=1 --filter=blob:none origin $env:GITHUB_SHA
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          git sparse-checkout init --no-cone
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          @('/*', '!/experimental/iron-foundry-studio/package/vendor/') | Set-Content -Encoding ascii .git/info/sparse-checkout
+          git checkout --detach FETCH_HEAD
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          if ((git rev-parse HEAD) -ne $env:GITHUB_SHA) { throw 'Unexpected source revision' }
+          if (Test-Path experimental/iron-foundry-studio/package/vendor) { throw 'This runner cannot build or hold the licensed provider' }
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24.24.0'
+      - uses: pnpm/action-setup@v4
+        with:
+          version: '11.25.0'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Identify source, tools and installed Inno Setup 6.7.x
+        shell: pwsh
+        run: |
+          Write-Host "Commit $env:GITHUB_SHA, image $env:ImageVersion"
+          git rev-parse HEAD:experimental/iron-foundry-studio
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          node --version
+          pnpm --version
+          python -V
+          $inno = Join-Path ${env:ProgramFiles(x86)} 'Inno Setup 6'
+          $iscc = Join-Path $inno 'ISCC.exe'
+          if (!(Test-Path -LiteralPath $iscc -PathType Leaf)) { throw 'Missing Inno Setup 6.7.x' }
+          # The hosted Inno binaries have no meaningful PE FileVersion.
+          $PSNativeCommandUseErrorActionPreference = $false
+          $version = (& $iscc --version 2>&1 | Out-String)
+          if ($version -notmatch '(?<![\d.])6\.7\.\d+(?![\d.])') {
+            $version += (& $iscc '/?' 2>&1 | Out-String)
+          }
+          if ($version -notmatch '(?<![\d.])6\.7\.\d+(?![\d.])') {
+            $receipt = (& choco list innosetup --exact --limit-output 2>&1 | Out-String)
+            if ($receipt -notmatch '(?im)^innosetup\|6\.7\.\d+\s*$') {
+              Write-Host $version
+              throw "Cannot verify installed Inno Setup 6.7.x. Local package receipt: $receipt"
+            }
+            Write-Host "Verified original runner Inno package: $receipt"
+          } else {
+            Write-Host "Verified compiler banner version: $($Matches[0])"
+          }
+          $global:LASTEXITCODE = 0
+          $inno | Out-File -FilePath $env:GITHUB_PATH -Append -Encoding utf8
+      - name: Locked dependencies and Studio build
+        shell: pwsh
+        run: |
+          pnpm install --frozen-lockfile --ignore-scripts --ignore-pnpmfile
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          python -m pip install playwright==1.62.0
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          node --import tsx --test experimental/iron-foundry-studio/tests/*.test.ts
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          pnpm exec tsc -p experimental/iron-foundry-studio/tsconfig.json --noEmit
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          pnpm exec vite build --config experimental/iron-foundry-studio/vite.studio.config.ts
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+      - name: Verify runtime and assemble unsigned disposable setup
+        working-directory: experimental/iron-foundry-studio
+        shell: pwsh
+        run: |
+          python -m unittest discover -s package
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          node --test package/test_advanced_resin_ipc.cjs
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          curl.exe --retry 2 -fLsS https://github.com/electron/electron/releases/download/v45.7.0/electron-v45.7.0-win32-x64.zip -o "$env:RUNNER_TEMP/runtime.zip"
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          python -u package/installer/build.py "$env:RUNNER_TEMP/runtime.zip" "$env:RUNNER_TEMP/ifs"
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          Write-Host "Payload SHA256 $((Get-FileHash "$env:RUNNER_TEMP/ifs/payload.zip" -Algorithm SHA256).Hash)"
+      - name: Synthetic installed EXE and uninstall only (not release)
+        working-directory: experimental/iron-foundry-studio
+        env:
+          IFS_RUNNER_ENVIRONMENT: ${{ runner.environment }}
+        run: python -u package/installer/qualify.py "$env:RUNNER_TEMP/ifs" --ordinary-only

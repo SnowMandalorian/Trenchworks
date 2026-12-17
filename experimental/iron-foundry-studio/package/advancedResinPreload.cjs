@@ -16,3 +16,12 @@ contextBridge.exposeInMainWorld('ifsAdvancedResin',Object.freeze({
     return ()=>ipcRenderer.removeListener('ifs-advanced:stage',handler)
   },
 }))
+
+// Metadata only: Chromium grants the File. No renderer-supplied path IPC.
+const { webUtils } = require('electron')
+contextBridge.exposeInMainWorld('ifsLocalFile', Object.freeze({
+  pathFor(file) {
+    try { return webUtils.getPathForFile(file) }
+    catch { return '' }
+  },
+}))

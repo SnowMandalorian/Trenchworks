@@ -11,13 +11,19 @@ import {drawShelf} from './shelf';
 import './style.css';
 import './tray.css';
 import './studioChrome.css';
-import {catalogParts,type CatalogPart} from './catalog';
+import {bindImports, importBatch} from './toyboxImport'
+import {revealImports} from './shelf'
+import './toyboxImport.css'
 import {inspectAsset,type AssetData} from './assets';
 import {openStore,createHistory,type SavedScene,type ShelfAsset,type DenseRecord,type CheckNote} from './storage';
 import {createTable} from './table';
+import {isReference,referenceAsset} from './references';
+import {mountReferenceTray,referenceDrop as getReferenceDrop} from './referenceTray';
+import './toyboxWorkshop.css';
 import {checkDrop, dropPlan} from './quickDrop';
 import {mountSceneList} from './scene-list';
 import {mountProjects} from './projectShelf';
+import {buildVisualSketch} from './toyboxSketch';
 import {runGeometry,STUDIO_SOLID_FACES} from './geometry';
 import "./ferrari-workbench.css";
 
@@ -51,6 +57,35 @@ function clearRepair(){
 const refusal="Too big for me to check safely — I won't join these two yet. Nothing has changed, and both originals are untouched.";
 let storage:Awaited<ReturnType<typeof openStore>>|undefined;
 let loaded=false;
+let warming=false;
+let projectHashes=new Set<string>();
+async function refreshProjectHashes(){
+ if(!storage)return;
+ try{const {projects}=await storage.listProjects();projectHashes=new Set(projects.flatMap(p=>p.pieces.map(x=>x.hash)));renderShelf();}
+ catch{/* A broken saved-layout index must not block the Shelf. */}
+}
+const ordinaryPieces=()=>scene.pieces.filter(p=>!isReference(p.hash));
+async function heatPreview(hash:string) {
+ const a=assets.get(hash);
+ if(!a?.previewPending||!storage)return;
+ try{a.preview=await storage.getPreview(hash);}
+ catch{a.preview=new Float32Array(0);}
+ delete a.previewPending;
+}
+async function warmScene(next:SavedScene) {
+ for(const hash of new Set(next.pieces.map(p=>p.hash)))await heatPreview(hash);
+}
+function coolShelf() {
+ const placedHashes=new Set(ordinaryPieces().map(p=>p.hash));
+ for(const a of assets.values())if(!placedHashes.has(a.hash)&&a.preview.length) {
+  a.preview=new Float32Array(0); a.previewPending=true;
+ }
+}
+function markUsed(hash:string) {
+ const s=storage,a=assets.get(hash);if(!s||!a)return;
+ const stamp=Date.now();a.toybox={...a.toybox,lastUsedAt:stamp};renderShelf();
+ void s.updateToybox(hash,{lastUsedAt:stamp}).catch(()=>status('Placed on Table, but the recent-use marker could not be saved.',true));
+}
 const status=(s:string,error=false)=>{by('status').textContent=s;by('status').dataset.error=String(error);};
 function canChange(){
  if(active){
@@ -58,7 +93,7 @@ function canChange(){
    status('Finish or cancel the check first — nothing has changed.');
    return false;
  }
- return loaded&&!applying;
+ return loaded&&!applying&&!warming;
 }
 const selectedPiece=()=>scene.pieces.find(p=>p.id===selected);
 const currentAsset=()=>{const p=selectedPiece();return p&&assets.get(p.hash);};
@@ -76,7 +111,8 @@ const resizePanel=bindResize((id,change)=>pose(id,change),canChange,()=>{
  if(align.current())align.cancel();
  if(result||repairPair.length){invalidate();by('result').hidden=true;by('result-image').hidden=true;btn('cancel').hidden=true;}
 });
-const table=(()=>{try{return createTable(by('table'),pick,(id,p,fit,settle)=>fit?applyFit(fit):settle?dropMove(id,p):pose(id,{position:p}),()=>{if(align.current())align.cancel();return canChange()},(id,pos)=>align.drag(id,pos),()=>loaded&&!active&&!applying&&!align.current(),(id,scale,position)=>pose(id,{scale,position}));}catch{by('table').textContent='3D view unavailable. Enable hardware acceleration or use a compatible graphics driver. Placement controls still work.';return {showFit:(_?:PlacementPreview)=>{},cancelDrag:()=>{},render:()=>{},dropPosition:()=>undefined,flipView:()=>{},fit:()=>{},guide:()=>{},dispose:()=>{}};}})();
+const table=(()=>{try{return createTable(by('table'),pick,(id,p,fit,settle)=>fit?applyFit(fit):settle?dropMove(id,p):pose(id,{position:p}),()=>{if(align.current())align.cancel();return canChange()},(id,pos)=>align.drag(id,pos),()=>loaded&&!active&&!applying&&!warming&&!align.current(),(id,scale,position)=>pose(id,{scale,position}));}catch{by('table').textContent='3D view unavailable. Enable hardware acceleration or use a compatible graphics driver. Placement controls still work.';return {showFit:(_?:PlacementPreview)=>{},cancelDrag:()=>{},render:()=>{},dropPosition:()=>undefined,flipView:()=>{},fit:()=>{},guide:()=>{},dispose:()=>{}};}})();
+const refs=mountReferenceTray({host:by('table'),add:hash=>void add(hash),refresh:()=>{if(!refs.visible&&selectedPiece()&&isReference(selectedPiece()!.hash))selected=null;render()},lock:(id,locked)=>pose(id,{locked})});
 function applyFit(f:PlacementPreview){
  if(!canChange())return
  pose(f.pose.id,f.pose)
@@ -87,18 +123,20 @@ function applyFit(f:PlacementPreview){
 }
 function view(f?:PlacementPreview){
  table.render(scene.pieces.flatMap(p=>{
-   const data=assets.get(p.hash)
-   return data?.preview.length?[{...(f?.pose.id===p.id?f.pose:p),positions:data.preview, minZ:data.bounds.min[2]}]:[]
+   const reference=isReference(p.hash);
+   if(reference&&!refs.visible)return [];
+   const data=reference?referenceAsset(p.hash):assets.get(p.hash);
+   return data?.preview.length?[{...(f?.pose.id===p.id?f.pose:p),positions:data.preview,minZ:data.bounds.min[2],reference,footprint:reference&&refs.footprints}]:[]
  }),selected)
  table.showFit(f)
 }
 const align=fitPanel({
- pieces:()=>scene.pieces,selected:selectedPiece,available:canChange,
+ pieces:ordinaryPieces,selected:()=>{const p=selectedPiece();return p&&!isReference(p.hash)?p:undefined},available:canChange,
  name:p=>(scene.pieces.indexOf(p)+1)+'. '+(p.label??assets.get(p.hash)?.name??'Piece'),
  read:async hash=>(await storage?.getSourceBlob(hash))??undefined,
  preview:f=>{view(f);if(f)table.fit()},apply:applyFit,
  group:q=>{
-   const p=selectedPiece();if(!p)return
+   const p=selectedPiece();if(!p||isReference(p.hash)||(q&&isReference(q.hash)))return
    const group=q?crypto.randomUUID():undefined
    setScene({...scene,pieces:scene.pieces.map(r=>members(p,r)||(q&&members(q,r))?{...r,group}:r)})
    status(group?'Grouped for moving, turning and copying. Each original stays separate.':'Ungrouped. Each piece can move on its own.')
@@ -139,20 +177,25 @@ function setScene(next:SavedScene,makeHistory=true){
  if(!scene.pieces.some(p=>p.id===selected))selected=null;
  queueSave();render();
 }
-function pose(id:string,change:Partial<Piece>){if(!canChange())return;const p=scene.pieces.find(p=>p.id===id);if(!p)return;const next={...p,...change};if(!next.position.every(Number.isFinite)||!Number.isFinite(next.rotation)||!Number.isFinite(next.scale)||next.scale<0.01||next.scale>100){invalidate();render();status('Use finite coordinates and a scale from 0.01× to 100×. The last valid placement was restored.',true);return;}
+function pose(id:string,change:Partial<Piece>){if(!canChange())return;const p=scene.pieces.find(p=>p.id===id);if(!p)return;
+ const reference=isReference(p.hash);
+ if(reference&&((p.locked&&change.locked===undefined)||change.scale!==undefined||change.group!==undefined||change.mirror!==undefined)){
+  render();status(p.locked?'Unlock the reference before moving it.':'Scale references stay at their documented size.');return;
+ }
+ const next={...p,...change};if(!next.position.every(Number.isFinite)||!Number.isFinite(next.rotation)||!Number.isFinite(next.scale)||next.scale<0.01||next.scale>100){invalidate();render();status('Use finite coordinates and a scale from 0.01× to 100×. The last valid placement was restored.',true);return;}
  if(p.group&&(change.mirror!==undefined||change.scale!==undefined)){render();status('Ungroup before resizing or mirroring one piece.');return;}
  const pieces=rigid(scene.pieces,p,next)
  if(pieces.some(q=>!q.position.every(Number.isFinite)||!Number.isFinite(q.rotation))){render();status('Choose smaller coordinates.');return}
  setScene({...scene,pieces});
  if(!change.label)status('Placement updated. Undo to move back.')
 }
-function shelf({bytes,...rest}:AssetData):ShelfAsset{return {...rest,byteLength:bytes.byteLength};}
+function shelf({bytes,...rest}:AssetData):ShelfAsset{return {...rest,byteLength:bytes.byteLength,visualSketch:buildVisualSketch(rest.preview,rest.bounds)};}
 function placed(asset:Pick<AssetData,'hash'>,position:Piece['position']=[0,0,0]):Piece{
  return {id:crypto.randomUUID(),hash:asset.hash,position,rotation:0,scale:1,mirror:false};
 }
 function dropMove(id:string,position:Piece['position']){
  const p=scene.pieces.find(q=>q.id===id)
- if(p&&!p.group)void settlePiece({...p,position},false)
+ if(p&&!p.group){if(isReference(p.hash))pose(id,{position});else void settlePiece({...p,position},false);}
 }
 async function settlePiece(p:Piece,adding:boolean){
  if(!canChange())return
@@ -160,7 +203,7 @@ async function settlePiece(p:Piece,adding:boolean){
  const controller=new AbortController()
  const escape=(e:KeyboardEvent)=>{if(e.key==='Escape'&&active===controller)controller.abort()}
  try{
-   const plan=dropPlan(p,scene.pieces,assets)
+   const plan=dropPlan(p,ordinaryPieces(),assets)
    let landing={z:plan.z,onTable:true,face:true}
    if(plan.nearby.length){
      invalidate()
@@ -178,7 +221,7 @@ async function settlePiece(p:Piece,adding:boolean){
    if(adding){
      selected=p.id
      setScene({...scene,pieces:[...scene.pieces,{...p,position}]})
-     if(scene.pieces.length===1)table.fit()
+     if(scene.pieces.length===1)table.fit();markUsed(p.hash);
    }else pose(p.id,{position})
    const note=landing.onTable?'Placed on the table.':landing.face?'Placed at first surface contact. Pieces stay separate.':'First contact only. Check balance and gaps.'
    status(note+' Undo to move back.')
@@ -194,13 +237,48 @@ async function settlePiece(p:Piece,adding:boolean){
    window.removeEventListener('keydown',escape)
  }
 }
-function add(hash:string,drop?:DragEvent){
- const a=assets.get(hash);if(!canChange()||!a?.preview.length)return;
+async function add(hash:string,drop?:DragEvent,batchOffset=0){
+ const ref=referenceAsset(hash),a=ref??assets.get(hash);
+ if(!canChange()||!a)return;
  const where=drop?table.dropPosition(drop,a.bounds):undefined;
  if(drop&&!where){status('Couldn’t find a surface at that angle. Try from above, or use Place on Table.');return;}
- const p=placed(a,where??[scene.pieces.length*12-a.bounds.min[0],-a.bounds.min[1],-a.bounds.min[2]]);
- if(drop&&!drop.altKey){void settlePiece(p,true);return}
- selected=p.id;setScene({...scene,pieces:[...scene.pieces,p]});if(scene.pieces.length===1)table.fit();
+ if(a.previewPending)await heatPreview(hash);
+ if(!canChange()||!a.preview.length){
+  if(canChange()&&!a.preview.length){status('This display preview is unavailable. Rebuild it from the Shelf.',true);renderShelf();}
+  return;
+ }
+ if(where&&batchOffset)where[0]+=batchOffset;
+ // Tray clicks line up guides in free space, so larger vehicles never
+ // hide the previous reference. Dragging still uses the cursor's surface.
+ const right=ref&&!where?scene.pieces.reduce((edge,q)=>{
+  const b=(referenceAsset(q.hash)??assets.get(q.hash))?.bounds;if(!b)return edge;
+  const rad=q.rotation*Math.PI/180,c=Math.cos(rad),sin=Math.sin(rad);
+  return Math.max(edge,...[b.min[0],b.max[0]].flatMap(x=>[b.min[1],b.max[1]].map(y=>
+    q.position[0]+q.scale*((q.mirror?-x:x)*c-y*sin))));
+ },-8)+8:scene.pieces.length*12;
+ const p=placed(a,where??[right-a.bounds.min[0],-a.bounds.min[1],-a.bounds.min[2]]);
+ if(ref)p.label=ref.name;
+ if(drop&&!drop.altKey&&!ref){await settlePiece(p,true);return}
+ selected=p.id;setScene({...scene,pieces:[...scene.pieces,p]});if(scene.pieces.length===1||(ref&&!drop))table.fit();
+ if(!ref)markUsed(hash);
+}
+function referenceDrop(event:DragEvent){
+ const hash=getReferenceDrop(event);
+ if(!hash)return false;
+ void add(hash,event);
+ return true;
+}
+async function placeImported(hashes:string[],event:DragEvent){
+ let offset=0;
+ const before=scene.pieces.length;
+ for(const hash of hashes.slice(0,8)){
+  await add(hash,event,offset);
+  const box=assets.get(hash)?.bounds;if(box)offset+=box.max[0]-box.min[0]+4;
+ }
+ coolShelf();renderShelf();
+ const placed=scene.pieces.length-before;
+ if(hashes.length>1)status(placed+' placed on Table. '+hashes.length+' available on Shelf.'+
+   (hashes.length>8?' Table drops place up to eight models at a time.':''));
 }
 function button(text:string,fn:()=>void){const b=document.createElement('button');b.textContent=text;b.onclick=fn;return b;}
 function thumbnail(a:Pick<AssetData,'preview'|'bounds'>,canvas:HTMLCanvasElement){
@@ -217,15 +295,29 @@ function thumbnail(a:Pick<AssetData,'preview'|'bounds'>,canvas:HTMLCanvasElement
  for(const j of tris){const p=project(j),q=project(j+3),r=project(j+6),side=(q[0]-p[0])*(r[1]-p[1])-(q[1]-p[1])*(r[0]-p[0]);cx.fillStyle=side>0?'#cfb895':'#998467';cx.beginPath();cx.moveTo(p[0],p[1]);cx.lineTo(q[0],q[1]);cx.lineTo(r[0],r[1]);cx.closePath();cx.fill();cx.stroke();}
 }
 function renderShelf(){
- const missing=[...assets.values()].filter(a=>!a.preview.length).length;
+ const missing=[...assets.values()].filter(a=>!a.preview.length&&!a.previewPending).length;
  const warning=by('preview-warning');
  warning.hidden=missing===0;
  warning.textContent=missing ? (missing===1?'One preview is':missing+' previews are')+
    ' unavailable. The saved layouts still include these pieces. Use Rebuild preview to check the local STL and restore its display.' : '';
  drawShelf({
-   assets,favorites:scene.favoriteHashes,canMutate:()=>loaded&&!active&&!applying,
+   assets,favorites:scene.favoriteHashes,projectHashes,tableHashes:new Set(ordinaryPieces().map(p=>p.hash)),canMutate:()=>loaded&&!active&&!applying&&!warming,
    canRebuild:()=>loaded&&!active&&!applying&&!importAbort,
    rebuild:hash=>void rebuildPreview(hash),
+   getPreview:async hash=>{
+     const s=storage;if(!s)throw Error('The Shelf is still opening.');
+     const a=assets.get(hash);return a?.preview.length?a.preview:s.getPreview(hash);
+   },
+   edit:async(hash,patch)=>{
+     const s=storage,a=assets.get(hash);if(!s||!a||!canChange())throw Error('The Shelf is busy.');
+     a.toybox=await s.updateToybox(hash,patch);renderShelf();
+   },
+   favoriteMany:(hashes,mark)=>{
+     if(!canChange())return;
+     const fav=new Set(scene.favoriteHashes);
+     for(const hash of hashes)if(assets.has(hash)){if(mark)fav.add(hash);else fav.delete(hash);}
+     setScene({...scene,favoriteHashes:[...fav]});renderShelf();
+   },
    place:add,toggle:hash=>{
      const fav=scene.favoriteHashes.includes(hash);
      setScene({...scene,favoriteHashes:fav?scene.favoriteHashes.filter(x=>x!==hash):[...scene.favoriteHashes,hash]});
@@ -252,16 +344,18 @@ function modes(){
 function render(){
  advancedResin.sync();
  const piece=selectedPiece(),a=currentAsset();by('selection').textContent=piece?.label??a?.name??'Select a piece on the table.';
- const locked=Boolean(active);
- seating.render(piece, scene.pieces, assets, locked || !loaded || applying || !!importAbort);
- by<HTMLFieldSetElement>('pose').disabled=!piece||locked;
+ const locked=Boolean(active||warming);
+ const reference=Boolean(piece&&isReference(piece.hash));
+ refs.render(piece,loaded&&!locked&&!applying&&!importAbort);
+ seating.render(reference?undefined:piece, ordinaryPieces(), assets, locked || !loaded || applying || !!importAbort);
+ by<HTMLFieldSetElement>('pose').disabled=!piece||locked||Boolean(piece?.locked);
  field('stl').disabled=!loaded||locked||!!importAbort;
  document.querySelector('label[for="stl"]')!.setAttribute('aria-disabled',String(field('stl').disabled));
  by('table-guidance').dataset.locked=String(locked);
  by('table-guidance').textContent=locked?'Checking · Table locked · Drag empty space to orbit · Scroll to zoom':'Drop a piece onto a surface · Alt-drag to keep height · Drag empty space to orbit';
- by<HTMLFieldSetElement>('tools').disabled=!piece||locked||Boolean(importAbort)||!!piece.group;
- btn('mirror').disabled=field('scale').disabled=!!piece?.group;
- btn('remove').disabled=!!piece?.group;
+ by<HTMLFieldSetElement>('tools').disabled=!piece||locked||Boolean(importAbort)||!!piece.group||reference;
+ btn('mirror').disabled=field('scale').disabled=!!piece?.group||reference;
+ btn('remove').disabled=!!piece?.group||!!piece?.locked;
  align.render(locked||!loaded||applying)
  btn('undo').disabled=locked||!history.canUndo;btn('redo').disabled=locked||!history.canRedo;
  btn('preview').disabled=false;
@@ -269,7 +363,7 @@ function render(){
  resizePanel.render(piece,a,Boolean(a&&a.triangles>STUDIO_SOLID_FACES));
  btn('mirror').setAttribute('aria-pressed',String(Boolean(piece?.mirror)));
  const old=select('other').value;
- select('other').replaceChildren(...scene.pieces.flatMap((p,i)=>p.id===selected?[]:[new Option((i+1)+'. '+(p.label??assets.get(p.hash)?.name??'Piece'),p.id)]));
+ select('other').replaceChildren(...scene.pieces.flatMap((p,i)=>p.id===selected||isReference(p.hash)?[]:[new Option((i+1)+'. '+(p.label??assets.get(p.hash)?.name??'Piece'),p.id)]));
  if(Array.from(select('other').options).some(o=>o.value===old))select('other').value=old;
  pieceList.render(scene.pieces,assets,selected,locked||!loaded);
  by('count').textContent=scene.pieces.length+' '+(scene.pieces.length===1?'piece':'pieces');
@@ -377,6 +471,7 @@ async function preview(){
  clearRepair();
  const kind=select('kind').value as Kind;
  const p2=scene.pieces.find(p=>p.id===select('other').value);
+ if(isReference(piece.hash)||(kind==='join'&&p2&&isReference(p2.hash))){status('Scale references are not printable terrain and cannot be edited or joined.',true);return;}
  if(kind==='join'&&!p2){status('Place a second piece on the table, then choose it to join. Your model is unchanged.',true);return;}
  if(piece.group||(kind==='join'&&p2?.group)){status('Ungroup before editing a member. Nothing changed.');return}
  align.cancel()
@@ -538,45 +633,84 @@ async function rebuildPreview(hash:string){
    render();renderShelf();
  }
 }
-field('stl').onchange=async()=>{
- const files=Array.from(field('stl').files??[]);field('stl').value='';
- if(!files.length)return;
- if(importAbort){status('Another import is running. Choose these files again when it finishes.',true);return;}
- if(!canChange()||!storage)return;
- const controller=new AbortController();importAbort=controller;render();by('progress').hidden=false;btn('cancel-import').hidden=false;
- let imported=0,refreshed=0;
- try{for(const selectedFile of files){
-   if(controller.signal.aborted)break;
-   const inputs: (CatalogPart | {file:File;hash?:undefined;creator?:undefined;sourceUrl?:undefined})[]=selectedFile.name.toLowerCase().endsWith('.iron.bin')?await catalogParts(selectedFile):[{file:selectedFile}];
-   for(const input of inputs){
-     if(controller.signal.aborted)break;
-     const file=input.file;
-     status('Reading '+file.name+'…');
-     const a=await inspectAsset(file,p=>{by<HTMLProgressElement>('progress').value=p;},controller.signal);
-     if(controller.signal.aborted)break;
-     if(input.hash&&a.hash!==input.hash)throw Error('The collection checksum did not match for '+file.name+'.');
-     if(!assets.has(a.hash)){
-       const annotated={...a,creator:input.creator,sourceUrl:input.sourceUrl,catalog:'catalog' in input?input.catalog:undefined};
-       await storage.putAsset(annotated);assets.set(a.hash,shelf(annotated));imported++;
-     }else{
-       if(a.triangles>120_000){
-         const updated=await storage.refreshPreview(a);
-         if(updated){assets.set(a.hash,updated);refreshed++;}
-       }
-       if(input.hash){
-         const updated=await storage.enrichShelf(a.hash,input);
-         if(updated)assets.set(a.hash,updated);
-       }
-     }
-   }
+bindImports(field('stl'),document.querySelector<HTMLElement>('.shelf')!,by('table'),async(roots,drop)=>{
+ if(importAbort){status('Another import is running. Drop these files again when it finishes.',true);return}
+ if(!canChange()||!storage)return
+ const store=storage,controller=new AbortController(),signal=controller.signal
+ const progress=by<HTMLProgressElement>('progress'),cancel=btn('cancel-import')
+ const accepted=new Set<string>()
+ let imported=0,refreshed=0,duplicates=0,failed=0,firstError=''
+ const issue=(path:string,error:unknown)=>{
+   failed++
+   if(!firstError)firstError=path+': '+(error instanceof Error?error.message:'Could not read this model.')
  }
- status(controller.signal.aborted?'Import cancelled. Models already saved remain on the Shelf. Your table is unchanged.':imported?imported+' new model'+(imported===1?'':'s')+' on the Shelf.':refreshed?'Updated '+refreshed+' display preview'+(refreshed===1?'':'s')+'. Your originals and placements are unchanged.':'Already on the Shelf.');
- }catch(e){if(controller.signal.aborted)status('Import cancelled. Models already saved remain on the Shelf. Your table is unchanged.');else status((e instanceof Error?e.message:'Could not read the STL.')+' The table is unchanged.',true);}
- finally{importAbort=undefined;render();by('progress').hidden=true;btn('cancel-import').hidden=true;renderShelf();}
-};
-btn('cancel-import').onclick=()=>importAbort?.abort();
-field('search').oninput=renderShelf;field('favorites').onchange=renderShelf;
-by('table').ondragover=e=>e.preventDefault();by('table').ondrop=e=>{e.preventDefault();const hash=e.dataTransfer?.getData('application/x-ifs-asset');if(hash)add(hash,e);};
+ importAbort=controller
+ render()
+ progress.hidden=false
+ progress.removeAttribute('value')
+ progress.setAttribute('aria-label','Overall import progress')
+ cancel.hidden=false
+ try{
+   const count=await importBatch(roots,signal,n=>status('Scanning folders… '+n+' models found.'),issue,
+    async({file,sourcePath,part},index,total)=>{
+      const reading=(p:number)=>{
+        progress.value=(index+p)/total
+        status((index+1)+' / '+total+' · '+file.name+' · '+Math.round(p*100)+'%')
+      }
+      reading(0)
+      const a=await inspectAsset(file,reading,signal)
+      signal.throwIfAborted()
+      if(part&&a.hash!==part.hash)throw Error('The collection checksum did not match.')
+      const old=assets.get(a.hash)
+      const warm=!!drop&&accepted.size<8
+      if(!old){
+        const entry={...a,creator:part?.creator,sourceUrl:part?.sourceUrl,catalog:part?.catalog,
+          toybox:{importedAt:Date.now(),sourcePath}}
+        await store.putAsset(entry)
+        const row=shelf(entry)
+        assets.set(a.hash,warm?row:{...row,previewPending:true,preview:new Float32Array(0)})
+        imported++
+      }else{
+        let row=old
+        if(a.triangles>120_000){
+          const updated=await store.refreshPreview(a)
+          if(updated){row=updated;refreshed++}
+        }
+        if(part)row=(await store.enrichShelf(a.hash,part))??row
+        const toybox=await store.updateToybox(a.hash,{incrementDuplicate:true})
+        if(old.previewPending&&!warm)row={...row,previewPending:true,preview:old.preview}
+        if(old.previewPending&&warm)row={...row,previewPending:false,preview:a.preview}
+        assets.set(a.hash,{...row,toybox})
+        duplicates++
+      }
+      accepted.add(a.hash)
+    })
+   if(!count&&!failed)issue('Nothing imported',Error('No STL files found.'))
+ }catch(e){if(!signal.aborted)issue('Import stopped',e)}
+ finally{
+   importAbort=undefined
+   progress.hidden=true
+   cancel.hidden=true
+   if(accepted.size)revealImports([...accepted])
+   render()
+   renderShelf()
+ }
+ if(signal.aborted){status('Import cancelled. Models already saved remain on the Shelf. Your table is unchanged.');return}
+ const summary=imported?imported+' new model'+(imported===1?'':'s')+' on the Shelf.':
+   refreshed?'Updated '+refreshed+' display preview'+(refreshed===1?'':'s')+'.':
+   duplicates?'Already on the Shelf.':''
+ if(failed){status(firstError+' '+(failed>1?'('+failed+' issues) ':'')+summary+' The table is unchanged.',true);return}
+ status(summary+(imported&&duplicates?' '+duplicates+' duplicate'+(duplicates===1?'':'s')+' skipped.':''))
+ if(drop&&accepted.size)placeImported([...accepted],drop)
+})
+btn('cancel-import').onclick=()=>importAbort?.abort()
+by('table').ondragover=e=>e.preventDefault()
+by('table').ondrop=e=>{
+ e.preventDefault()
+ if(e.dataTransfer?.types.includes('Files')||importAbort||referenceDrop(e))return
+ const hash=e.dataTransfer?.getData('application/x-ifs-asset')
+ if(hash)add(hash,e)
+}
 xyz.forEach((v,i)=>{field(v).onchange=()=>{const p=selectedPiece();if(!p)return;const pos=[...p.position] as Piece['position'];pos[i]=field(v).valueAsNumber;pose(p.id,{position:pos});};});
 for(const id of [...xyz,'angle','scale'])field(id).oninput=()=>{if(!canChange())return;if(result){invalidate();by('result').hidden=true;by('result-image').hidden=true;btn('cancel').hidden=true;by<HTMLFieldSetElement>('tools').disabled=false;}btn('preview').disabled=resizePanel.pending()||!['x','y','z','angle','scale'].every(k=>Number.isFinite(field(k).valueAsNumber))||field('scale').valueAsNumber<0.01||field('scale').valueAsNumber>100;};
 for(const [id,key] of [['angle','rotation'],['scale','scale']] as const)field(id).onchange=()=>{const p=selectedPiece();if(p)pose(p.id,{[key]:field(id).valueAsNumber});};
@@ -584,10 +718,26 @@ btn('turn').onclick=()=>{const p=selectedPiece();if(p)pose(p.id,{rotation:(p.rot
 btn('mirror').onclick=()=>{const p=selectedPiece();if(p)pose(p.id,{mirror:!p.mirror});};
 btn('snap').onclick=()=>{const p=selectedPiece();if(p)pose(p.id,{position:[Math.round(p.position[0]/10)*10,Math.round(p.position[1]/10)*10,p.position[2]]});};
 btn('duplicate').onclick=()=>{if(!canChange())return;const p=selectedPiece();if(p){const copies=duplicate(scene.pieces,p);selected=copies[0].id;setScene({...scene,pieces:[...scene.pieces,...copies]});}};
-btn('remove').onclick=()=>{if(selected)setScene({...scene,pieces:scene.pieces.filter(p=>p.id!==selected)});};
-btn('undo').onclick=()=>{if(!canChange())return;const prev=history.undo();if(prev){setScene(prev,false);renderShelf();status('Undone.');}};
-btn('redo').onclick=()=>{if(!canChange())return;const next=history.redo();if(next){setScene(next,false);renderShelf();status('Redone.');}};
+btn('remove').onclick=()=>{if(selected&&!selectedPiece()?.locked)setScene({...scene,pieces:scene.pieces.filter(p=>p.id!==selected)});};
+async function showHistory(direction:'undo'|'redo'){
+ if(!canChange()||importAbort)return;
+ const next=history[direction]();if(!next)return;
+ warming=true;render();
+ try{await warmScene(next);setScene(next,false);coolShelf();}
+ finally{warming=false;render();renderShelf();}
+ status(direction==='undo'?'Undone.':'Redone.');
+}
+btn('undo').onclick=()=>void showHistory('undo');
+btn('redo').onclick=()=>void showHistory('redo');
 btn('fit').onclick=()=>table.fit();
+function presentation(on:boolean){
+ document.body.classList.toggle('toybox-presentation',on);
+ btn('present').hidden=on;btn('leave-presentation').hidden=!on;
+ btn(on?'leave-presentation':'present').focus();
+}
+btn('present').onclick=()=>presentation(true);
+btn('leave-presentation').onclick=()=>presentation(false);
+window.addEventListener('keydown',e=>{if(e.key==='Escape'&&document.body.classList.contains('toybox-presentation'))presentation(false);});
 btn('flip-view').onclick=()=>table.flipView();
 select('kind').onchange=()=>{if(canChange()){invalidate();render();}};
 field('show-guide').onchange=()=>modes();
@@ -619,12 +769,19 @@ window.addEventListener('beforeunload',e=>{if(pendingSaves||committedGeneration!
 field('stl').disabled=true;renderShelf();render();
 openStore().then(async s=>{
  storage=s;
- const [old,items]=await Promise.all([s.loadScene(),s.getShelf()]);for(const a of items)assets.set(a.hash,a);
+ const old=await s.loadScene();
+ const items=await s.getShelfIndex(new Set(old?.pieces.map(p=>p.hash)));for(const a of items)assets.set(a.hash,a);
  await Promise.all((['cancel','refusal'] as const).map(async kind=>{
    try{const text=await s.getNote(kind);if(text)showNote(kind,text);}catch{historyWarning();}
  }));
  if(old)scene=old;history=createHistory(scene);loaded=true;field('stl').disabled=false;by('save').textContent='Local workspace';renderShelf();render();if(old?.pieces.length)table.fit();void openTray();
- mountProjects({store:s,assets,scene:()=>scene,revision:()=>revision,
-  ready:()=>loaded&&!active&&!applying&&!importAbort&&!savingCopy&&!denseBusy&&!result&&!pendingSaves,
-  activate:next=>{table.cancelDrag();selected=null;setScene(next);renderShelf();table.fit();},status});
+ void refreshProjectHashes();
+ mountProjects({store:s,assets,scene:()=>scene,revision:()=>revision,onSave:()=>void refreshProjectHashes(),
+  ready:()=>loaded&&!active&&!applying&&!importAbort&&!savingCopy&&!denseBusy&&!result&&!pendingSaves&&!warming,
+  activate:async next=>{
+   if(!canChange())return false;
+   warming=true;table.cancelDrag();render();
+   try{await warmScene(next);selected=null;setScene(next);coolShelf();table.fit();return true;}
+   finally{warming=false;renderShelf();render();}
+  },status});
 }).catch(e=>{console.warn('Workspace unavailable',e);by('save').textContent='Local storage unavailable';status('Cannot open the local workspace. This preview will not edit or save until local storage works.',true);});

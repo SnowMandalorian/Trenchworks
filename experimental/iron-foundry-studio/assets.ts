@@ -1,4 +1,6 @@
+import type { ToyboxMeta } from './toyboxStorage'
 export type AssetData = {
+  toybox?: ToyboxMeta
   name: string
   catalog?: { title?: string; category?: string; tags: string[]; collections: string[] }
   creator?:string

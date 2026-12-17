@@ -1,3 +1,6 @@
+import {isReference} from './referenceData'
+import {buildVisualSketch} from './toyboxSketch'
+import type { ToyboxMeta } from './toyboxStorage'
 import type { AssetData } from './assets'
 import type { WorkingCopy, DenseAction } from './denseRun'
 
@@ -23,6 +26,7 @@ export type SavedScene = {
   version: 1
   pieces: {
     id: string
+    locked?: boolean
     hash: string
     label?: string
     group?: string
@@ -54,7 +58,10 @@ function snapshot(scene: SavedScene, known?: Set<IDBValidKey>): SavedScene {
   return {
     version: 1,
     pieces: Array.from(scene.pieces, p => {
-      if (!p || typeof p.id !== 'string' || !p.id || ids.has(p.id) || !validHash(p.hash) ||
+      const reference = isReference(p?.hash)
+      if (!p || typeof p.id !== 'string' || !p.id || ids.has(p.id) ||
+          (reference ? (p.group !== undefined || p.scale !== 1 || p.mirror ||
+            (p.locked !== undefined && typeof p.locked !== 'boolean')) : !validHash(p.hash)) ||
           (p.label !== undefined && !safeName(p.label)) || (p.group!==undefined&&!safeName(p.group)) ||
           !vector(p.position) || !Number.isFinite(p.rotation) || !Number.isFinite(p.scale) ||
           p.scale <= 0 || typeof p.mirror !== 'boolean') {
@@ -62,6 +69,7 @@ function snapshot(scene: SavedScene, known?: Set<IDBValidKey>): SavedScene {
       }
       ids.add(p.id)
       return {
+        ...(reference && p.locked ? {locked:true} : {}),
         id: p.id, hash: p.hash, ...(p.group?{group:p.group}:{}), ...(p.label === undefined ? {} : {label: p.label}), position: [...p.position] as Vec3,
         rotation: p.rotation, scale: p.scale, mirror: p.mirror,
       }
@@ -134,7 +142,52 @@ async function transaction<T>(
   }
 }
 
-export type ShelfAsset = Omit<AssetData, 'bytes'> & { byteLength: number }
+export type ShelfAsset = Omit<AssetData, 'bytes'> & { byteLength: number; previewPending?: boolean; visualSketch?: Uint8Array }
+
+// One small materialized index per immutable hash. No new DB version: older
+// builds can still read sources and projects; rows they import are backfilled
+// on the next cold open. Keep per-asset settings separate from scene undo.
+const indexPrefix = 'toybox-v1:'
+type ShelfIndex = Omit<ShelfAsset, 'preview'> & { previewPending: boolean }
+
+function oldTags(hash: string): ToyboxMeta {
+  try {
+    const raw = localStorage.getItem('ifs:shelf-tags:1:' + hash)
+    if (raw?.trim()) return {tags:raw.slice(0,240).split(/[,;\n]/).map(t=>t.trim()).filter(Boolean)}
+  } catch { /* localStorage may be disabled while IndexedDB is available */ }
+  return {}
+}
+
+function metadata(value: ToyboxMeta): ToyboxMeta {
+  const meta: ToyboxMeta = {}
+  for (const key of ['lastUsedAt','importedAt'] as const) {
+    const n = value[key]
+    if (n !== undefined && Number.isSafeInteger(n) && n > 0 && n <= 8640000000000000) meta[key] = n
+  }
+  const copies = value.duplicateCount
+  if (copies !== undefined && Number.isSafeInteger(copies) && copies >= 0) meta.duplicateCount = copies
+  if (typeof value.sourcePath === 'string') meta.sourcePath = value.sourcePath.trim().slice(0,4096)
+  if (typeof value.category === 'string' && value.category.trim()) meta.category = value.category.trim().slice(0,160)
+  if (Array.isArray(value.tags)) {
+    const tags = value.tags.filter(t => typeof t === 'string').map(t => t.trim().slice(0,240)).filter(Boolean)
+    meta.tags = [...new Set(tags)].slice(0,128)
+  }
+  return meta
+}
+
+function header(row: ShelfAsset, meta: ToyboxMeta, available: boolean): ShelfIndex {
+  const {hash,name,byteLength,bounds,triangles,creator,sourceUrl,catalog,edit} = row
+  return { hash,name,byteLength,bounds,triangles,creator,sourceUrl,catalog,edit,
+    previewPending: available, visualSketch:available?buildVisualSketch(row.preview,bounds):undefined, toybox: metadata(meta) }
+}
+
+async function indexAsset(tx: IDBTransaction, row: ShelfAsset, initial?: ToyboxMeta): Promise<ShelfAsset> {
+  const revisions = tx.objectStore('revisions'), key = indexPrefix + row.hash
+  const prior: ShelfIndex | undefined = initial ? undefined : await request(revisions.get(key))
+  const index = header(row, initial ?? prior?.toybox ?? oldTags(row.hash), row.preview.length > 0)
+  await request(revisions.put(index, key))
+  return {...row, toybox:index.toybox}
+}
 
 function checkAssetMetadata(a: ShelfAsset) {
   if (!a || !sourceHash(a.hash) || typeof a.name !== 'string' || !a.name ||
@@ -247,6 +300,7 @@ export async function openStore() {
         const shelf = tx.objectStore('shelf'), sources = tx.objectStore('sources')
         // Keys only: neither preview nor original buffers are fetched while saving.
         for (const hash of new Set(row.pieces.map(p => p.hash))) {
+          if (isReference(hash)) continue
           if (await request(shelf.getKey(hash)) !== hash || await request(sources.getKey(hash)) !== hash)
             throw Error('A project source is missing.')
         }
@@ -309,6 +363,8 @@ export async function openStore() {
       return rec?.source instanceof Blob?rec.source:null;
     },
     async putAsset(asset: AssetData) {
+      const local = metadata(asset.toybox ?? {})
+      local.importedAt ??= Date.now()
       // The import worker already hashed these bytes. Blob captures an immutable
       // copy without converting the full source into a JS string or a mesh.
       const { name, hash, bytes, preview, triangles, bounds, creator, sourceUrl, edit, catalog } = asset
@@ -317,11 +373,12 @@ export async function openStore() {
         triangles, bounds: structuredClone(bounds), creator, sourceUrl, edit, catalog }
       checkAsset(entry)
       const source = new Blob([bytes])
-      await transaction(db, ['shelf', 'sources'], 'readwrite', async tx => {
+      await transaction(db, ['shelf', 'sources', 'revisions'], 'readwrite', async tx => {
         const store = tx.objectStore('sources')
         if (await request(store.getKey(hash)) !== undefined) return
         await request(store.add({ hash, source }))
         await request(tx.objectStore('shelf').add(entry))
+        await indexAsset(tx,entry,local)
       })
     },
     // Caller re-inspected an explicitly reimported dense STL in the asset worker.
@@ -350,7 +407,7 @@ export async function openStore() {
     // Fill gaps left by older versions and standalone imports; never touch the
     // original blob, replace attribution or pair a known creator with a rival URL.
     async enrichShelf(hash: string, meta: Pick<AssetData, 'creator'|'sourceUrl'|'catalog'>) {
-      return transaction(db, ['shelf'], 'readwrite', async tx => {
+      return transaction(db, ['shelf','revisions'], 'readwrite', async tx => {
         const rows = tx.objectStore('shelf')
         const a: ShelfAsset | undefined = await request(rows.get(hash))
         if (!a || a.edit || (a.creator && meta.creator && a.creator !== meta.creator) ||
@@ -366,37 +423,96 @@ export async function openStore() {
             JSON.stringify(catalog) === JSON.stringify(b)) return
         const enriched = { ...a, creator, sourceUrl, catalog }
         await request(rows.put(enriched))
-        return enriched
+        return indexAsset(tx,enriched)
       })
     },
     // Called only with the inspection of the local source Blob, after its
     // computed digest matches the requested Shelf key. Never write sources or
-    // revisions, and do not replace a healthy preview (including another
+    // project revisions, and do not replace a healthy preview (including another
     // window's just-rebuilt preview).
     async rebuildPreview(asset: AssetData): Promise<ShelfAsset> {
       const {hash, triangles, bounds, preview, bytes} = asset
       const replacement = {hash, name:asset.name, triangles, bounds, preview:preview.slice(), byteLength:bytes.byteLength}
       checkAsset(replacement)
-      return transaction(db, ['shelf'], 'readwrite', async tx => {
+      return transaction(db, ['shelf','revisions'], 'readwrite', async tx => {
         const shelf = tx.objectStore('shelf')
         const old: ShelfAsset = await request(shelf.get(hash))
         checkAssetMetadata(old)
         if (old.hash !== hash || old.byteLength !== replacement.byteLength || old.triangles !== triangles ||
             old.bounds.min.some((v,i) => v !== bounds.min[i] || old.bounds.max[i] !== bounds.max[i]))
           throw new Error('Saved dimensions no longer match the original STL.')
-        if (validPreview(old)) return old
+        if (validPreview(old)) return indexAsset(tx,old)
         const next = {...old, preview:replacement.preview}
         await request(shelf.put(next))
+        return indexAsset(tx,next)
+      })
+    },
+    async updateToybox(hash:string, patch:ToyboxMeta & {incrementDuplicate?:boolean}):Promise<ToyboxMeta> {
+      if (!sourceHash(hash)) throw Error('Invalid Shelf identity.')
+      const changes = structuredClone(patch)
+      // Read, merge, commit in a single write transaction. A simultaneous
+      // placement or re-import must not roll back a tag edit in another window.
+      return transaction(db, ['shelf','revisions'], 'readwrite', async tx => {
+        const rows = tx.objectStore('shelf'), revisions = tx.objectStore('revisions')
+        if (await request(rows.getKey(hash)) !== hash) throw Error('Model is not on the Shelf.')
+        const key = indexPrefix + hash
+        let index: ShelfIndex | undefined = await request(revisions.get(key))
+        if (!index || index.hash !== hash) {
+          const row = displayAsset(await request(rows.get(hash)))
+          index = header(row, oldTags(hash), !!row.preview.length)
+        }
+        const old = index.toybox ?? {}
+        const next = metadata({...old,...changes})
+        if (old.importedAt) next.importedAt = old.importedAt
+        if (old.lastUsedAt) next.lastUsedAt = Math.max(old.lastUsedAt,next.lastUsedAt ?? 0)
+        if (changes.incrementDuplicate) next.duplicateCount = (old.duplicateCount ?? 0) + 1
+        await request(revisions.put({...index,toybox:next},key))
         return next
       })
     },
+    async getShelfIndex(hotHashes:ReadonlySet<string> = new Set()):Promise<ShelfAsset[]> {
+      const {keys,index} = await transaction(db,['shelf','revisions'],'readonly',async tx => {
+        const keys = await request(tx.objectStore('shelf').getAllKeys())
+        const range = IDBKeyRange.bound(indexPrefix,indexPrefix+'\uffff')
+        const entries: ShelfIndex[] = await request(tx.objectStore('revisions').getAll(range))
+        return {keys,index:new Map(entries.map(row=>[row.hash,row]))}
+      })
+      const result: ShelfAsset[] = []
+      for (const key of keys) {
+        const hash = String(key), entry = index.get(hash)
+        if (entry && !hotHashes.has(hash)) {
+          const cold = {...entry, preview:new Float32Array(0)}
+          checkAssetMetadata(cold)
+          result.push(cold)
+          continue
+        }
+        // One legacy preview at a time, never an entire collection. A second
+        // connection can finish this migration first; preserve its settings.
+        const asset = await transaction(db,['shelf','revisions'],entry?'readonly':'readwrite',async tx=>{
+          const row = displayAsset(await request(tx.objectStore('shelf').get(hash)))
+          return entry ? {...row,toybox:entry.toybox,visualSketch:entry.visualSketch} : indexAsset(tx,row)
+        })
+        result.push(hotHashes.has(hash) ? asset :
+          {...asset,previewPending:!!asset.preview.length,preview:new Float32Array(0)})
+      }
+      return result
+    },
+    async getPreview(hash:string):Promise<Float32Array> {
+      if (!sourceHash(hash)) throw Error('Invalid Shelf identity.')
+      return transaction(db,['shelf'],'readonly',async tx=>{
+        const row: ShelfAsset | undefined = await request(tx.objectStore('shelf').get(hash))
+        if (!row || row.hash !== hash) throw Error('Model is not on the Shelf.')
+        return displayAsset(row).preview
+      })
+    },
+    // Legacy preview-only contract. Call getShelfIndex() for local metadata.
     async getShelf(): Promise<ShelfAsset[]> {
       const rows: ShelfAsset[] = await transaction(db, ['shelf'], 'readonly',
         tx => request(tx.objectStore('shelf').getAll()))
       return rows.map(displayAsset)
     },
     getAsset,
-    // Compatibility for bulk tasks only. Startup should use getShelf().
+    // Compatibility for bulk tasks only. Startup should use getShelfIndex().
     async getAssets(): Promise<AssetData[]> {
       const keys = await transaction(db, ['shelf'], 'readonly',
         tx => request(tx.objectStore('shelf').getAllKeys()))

@@ -1,0 +1,11 @@
+.shelf[data-import], #table[data-import] { position: relative; }
+.shelf[data-import]::before, #table[data-import]::before {
+  position:absolute; inset:6px; z-index:120; display:grid; place-items:center;
+  background:#161b1ed9; color:#ece4d6; text-align:center; border:2px dashed #cba15e;
+  border-radius:10px; font:600 16px/1.5 system-ui; pointer-events:none; padding:12px;
+}
+.shelf[data-import]::before { content:'Add to library only'; }
+#table[data-import]::before { content:'Add to library and place on Table'; }
+.shelf[data-import="active"]::before, #table[data-import="active"]::before {
+  background:#362818de; color:#ffdf91; border-style:solid;
+}

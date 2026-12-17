@@ -3,6 +3,8 @@ import { readFileSync, existsSync } from 'node:fs'
 import { createRequire, stripTypeScriptTypes } from 'node:module'
 const { chromium } = createRequire(import.meta.url)('playwright')
 const code = stripTypeScriptTypes(readFileSync(process.argv[2] ?? 'storage.ts', 'utf8'))
+const toyboxSketch = stripTypeScriptTypes(readFileSync(new URL('../toyboxSketch.ts',import.meta.url),'utf8'))
+const referenceData = stripTypeScriptTypes(readFileSync(new URL('../referenceData.ts',import.meta.url),'utf8'))
 const executablePath = process.env.CHROMIUM_PATH ||
   (existsSync('/usr/bin/chromium') ? '/usr/bin/chromium' : undefined)
 const browser = await chromium.launch({ executablePath })
@@ -10,6 +12,8 @@ try {
   const page = await browser.newPage()
   await page.route('**/*', route => route.fulfill(route.request().url().endsWith('storage.js')
     ? { contentType: 'application/javascript', body: code }
+    : route.request().url().endsWith('/toyboxSketch') ? {contentType:'application/javascript',body:toyboxSketch}
+    : route.request().url().endsWith('/referenceData') ? {contentType:'application/javascript',body:referenceData}
     : { contentType: 'text/html', body: '<!doctype html><title>Storage tests</title>' }))
   await page.goto('https://storage-test.invalid/')
   await page.evaluate(async () => {

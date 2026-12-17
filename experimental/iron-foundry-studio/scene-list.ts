@@ -1,4 +1,5 @@
 import './scene-list.css'
+import {referenceAsset} from './references'
 
 type Piece = {
   id: string
@@ -193,7 +194,7 @@ export function mountSceneList(root: HTMLElement, pick: (id: string) => void,
       // focused button on the first click also drops the second half of a double-click.
       const rebuild = rows.length !== pieces.length || rows.some((row, i) => row.piece.id !== pieces[i].id)
       rows = pieces.map((piece, index) => {
-        const asset = assets.get(piece.hash)
+        const asset = referenceAsset(piece.hash) ?? assets.get(piece.hash)
         const source = asset?.name ?? 'Missing original'
         const title = (index + 1) + '. ' + (piece.label ?? source)
         const controls = rebuild ? card(piece.id) : rows[index]

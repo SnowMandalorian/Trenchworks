@@ -94,7 +94,7 @@ def package(dist, runtime, out):
             if vendor_zip.is_file():
                 write(result, APP + "vendor/Resin2FDM-Advanced-v1.6.1.zip", vendor_zip.read_bytes())
             write(result, APP + "package.json", json.dumps({
-                "name": "iron-foundry-studio", "productName": NAME, "version": "0.2.1",
+                "name": "iron-foundry-studio", "productName": NAME, "version": "0.3.0",
                 "private": True, "main": "main.cjs",
             }).encode())
             write(result, APP + "manifest.json", json.dumps(manifest, sort_keys=True).encode())

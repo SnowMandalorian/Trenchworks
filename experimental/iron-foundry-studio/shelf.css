@@ -1,16 +1,72 @@
-.shelf { min-width: 0; }
-.shelf #assets { max-height: clamp(220px, calc(100vh - 334px), 74vh); grid-template-columns: minmax(0,1fr); }
-.shelf .asset { min-width: 0; overflow-wrap: anywhere; }
-.shelf .asset canvas { display:block; margin-bottom:5px; background:radial-gradient(ellipse at 54% 40%, #414433, #1c201a); }
-.shelf .asset .byline { color: var(--gold); margin:2px 0; }
-.shelf .shape-row { display:flex; align-items:center; gap:6px; margin:2px 0 5px; }
-.shelf .shape-row select { flex:1; }
-.shelf .asset details { color:var(--muted); font-size:12px; margin-top:4px; }
-.shelf .asset summary { cursor:pointer; }
-.shelf .asset input { margin:4px 0; }
-.shelf .asset .acts { flex-wrap:wrap; }
-.shelf #shelf-count { margin-left:auto; font-size:12px; color:var(--muted); }
-.shelf .asset .tag-error { color:#ffc1ac; }
-@media (max-width:540px) {
-  .shelf #assets { max-height:210px; grid-template-columns:repeat(2,minmax(0,1fr)); }
+@media(min-width:1040px){
+  body main {grid-template-columns:clamp(336px,24vw,458px) minmax(360px,1fr) clamp(280px,18vw,315px)}
+}
+.shelf {min-width:0}
+.shelf > .heading+p:not(.preview-unavailable){display:none}
+.shelf label[for=stl]{margin-top:10px;width:100%;text-align:center}
+.shelf input#search,.toy-controls select,.toy-options select,.toy-actions button,.toy-options input{background:#211f1c}
+.toy-controls,.toy-options,.toy-banner,.toy-actions,.toy-heading{display:flex;align-items:center;gap:5px;font-size:12px}
+.toy-controls{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(0,1fr)}
+.toy-options,.toy-banner{margin-top:7px;flex-wrap:wrap}
+.toy-options select{width:66px}
+.shelf .toy-options input[type=range]{width:54px;flex:1;accent-color:var(--gold);padding:0}
+.toy-options .check{gap:2px}
+.toy-options input[type=checkbox]{accent-color:var(--gold)}
+.shelf #shelf-count{font-variant-numeric:tabular-nums;color:var(--muted);margin-left:auto}
+.toy-banner,.toy-hint{color:var(--gold);overflow-wrap:anywhere}
+.toy-banner button{padding:3px 7px}
+.toy-banner button:first-of-type{margin-left:auto}
+.toy-empty{padding:28px 14px;margin-top:6px;text-align:center;border:1px dashed #866544;border-radius:10px;background:#1f1c19}
+.toy-empty b{display:block;margin-bottom:10px}
+.shelf #assets{height:clamp(240px,calc(100vh - 366px),80vh);margin:9px -6px 0 -3px;display:block;overflow:auto;overflow-anchor:none;scrollbar-gutter:stable;scrollbar-width:thin;overscroll-behavior:contain}
+.toy-plane{position:relative}
+.toy-plane .asset{position:absolute;width:calc(var(--slot) - 6px);height:calc(var(--pitch) - 6px);margin:3px;display:grid;grid-template-rows:minmax(0,1fr) 53px 29px;grid-template-columns:minmax(0,1fr);padding:4px;cursor:grab;user-select:none;background:linear-gradient(150deg,#363027,#28231e);border:1px solid #584936}
+.toy-plane .asset:hover{border-color:#ae9067}
+.toy-plane .asset[aria-selected=true]{background:#493723;border-color:var(--gold);box-shadow:0 0 0 1px var(--gold)}
+.toy-plane .asset:focus-visible{outline:2px solid #ffe4bc;outline-offset:1px}
+.toy-picture{display:grid;align-content:center;justify-items:center;background:radial-gradient(ellipse at 50% 38%,#524b42,#1c1a18 85%);border-radius:6px;overflow:hidden}
+.toy-picture button,.toy-picture small{padding:2px;font-size:11px;text-align:center}
+.toy-plane .asset canvas{display:block;width:100%;background:none}
+.toy-caption{min-width:0;padding:3px}
+.toy-caption b,.toy-caption small{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;line-height:15px;font-size:11px}
+.toy-caption b{font-size:12px}
+.toy-caption .byline{color:var(--gold)}
+.toy-plane .asset>button{position:absolute;top:5px;right:5px;padding:0;width:25px;height:25px;border-radius:50%;background:#241c13cc;font-size:16px;color:#ffda9d}
+.toy-plane .asset>button[aria-pressed=true]{background:#5a3e22;color:#ffc361}
+.toy-actions{gap:2px;justify-content:space-between}
+.toy-actions button,.toy-actions summary{font:600 11px/23px system-ui,sans-serif;cursor:pointer;text-align:center;padding:0 2px;border:1px solid transparent;border-radius:4px;white-space:nowrap}
+.toy-actions button:first-child{flex:1;background:#443627;color:#f9d6a1;border-color:#685033}
+.toy-actions button:last-child{font-size:15px;width:23px}
+.toy-actions summary:hover{border-color:var(--gold)}
+.toy-list .asset{grid-template-columns:27% minmax(0,1fr);grid-template-rows:52px 28px;column-gap:6px}
+.toy-list .toy-picture{grid-row:1/3}
+.toy-list .toy-caption{padding-right:22px}
+.toy-list .toy-actions{justify-content:start;gap:6px}
+.toy-list .toy-actions button:first-child{flex:0 0 65px}
+.toy-menu,.toy-inspector{border-radius:12px;border:1px solid #93734e;background:linear-gradient(145deg,#332d25,#1c1b19);color:var(--ink);box-shadow:0 12px 60px #0009}
+.toy-menu{position:fixed;margin:0;padding:6px}
+.toy-menu button{display:block;text-align:left;width:100%;background:none;border-color:transparent}
+.toy-menu button:hover{background:#504235}
+.toy-menu::backdrop{background:#0002}
+.toy-inspector{width:min(630px,92vw);padding:20px;overflow-wrap:anywhere;cursor:auto;user-select:text}
+.toy-inspector::backdrop{background:#0c0a08a8}
+.toy-heading{justify-content:space-between}
+.toy-view{height:clamp(145px,34vh,450px);margin:12px 0 4px;border-radius:8px;background:radial-gradient(ellipse at 50% 42%,#5a5043,#1e1c1a 77%);cursor:grab}
+.toy-view canvas{width:100%;height:100%;display:block;background:none}
+.toy-inspector dl{display:grid;grid-template-columns:100px 1fr;gap:6px;font-size:13px}
+.toy-inspector dt{color:var(--gold)}
+.toy-inspector dd{margin:0}
+.toy-inspector form{display:grid;grid-template-columns:1fr 2fr;gap:10px}
+.toy-inspector label{display:flex;flex-direction:column;justify-content:end;gap:4px}
+@media(max-width:540px){.shelf #assets{height:280px}}
+.toy-picture{position:relative}
+.toy-badge{position:absolute;top:2px;left:2px;border-radius:3px;background:#13231ce8;color:#ace2c5;font:600 10px/18px system-ui;padding:0 5px}
+.toy-small .toy-actions button:first-child{font-size:0}
+.toy-small .toy-actions button:first-child::before{content:'+';font-size:16px}
+.toy-small .toy-caption small{font-size:10px}
+@media(max-width:1039px){
+  .toy-list .asset{grid-template-columns:23% minmax(0,1fr)}
+  .toy-list .toy-actions button:first-child{font-size:0;flex:0 0 23px}
+  .toy-list .toy-actions button:first-child::before{content:'+';font-size:16px}
+  .toy-list .toy-actions{gap:1px}
 }

@@ -1,0 +1,29 @@
+{
+  "errors": [],
+  "passed": true,
+  "browser": "158.0.8127.0",
+  "folder_ms": 342,
+  "source_checksums": {
+    "9a3a1f9a8126e657658eaf2613a4f63c84a32aee4aeece3eee9c5d4fa3eaab33": "9a3a1f9a8126e657658eaf2613a4f63c84a32aee4aeece3eee9c5d4fa3eaab33",
+    "bd4ff2de17232cde35b220be109eec8f94d19fb6b279c99737848393127372ca": "bd4ff2de17232cde35b220be109eec8f94d19fb6b279c99737848393127372ca",
+    "f2fd875ba8f81e9ada7d26b9d733472231a1b07e8fa086fd2fa5de659f189c45": "f2fd875ba8f81e9ada7d26b9d733472231a1b07e8fa086fd2fa5de659f189c45"
+  },
+  "rows": 3003,
+  "reload_ms": 563,
+  "live_cards": 24,
+  "search_ms": 55,
+  "terrain_export": {
+    "triangles": 12,
+    "min": [
+      -6.301856994628906,
+      -4.817590236663818,
+      0.0
+    ],
+    "max": [
+      5.698143005371094,
+      5.182409763336182,
+      10.0
+    ],
+    "sha256": "8474c9899edc71ca9ba903218c2d3cb0901b32b520ee732d025c607208b6f85a"
+  }
+}

@@ -9,6 +9,10 @@ import { addFinishControl, makeFinishPalette, type Finish } from './tableFinish'
 type XYZ = [number, number, number]
 export type TablePiece = {
   group?:string
+  hash?:string
+  reference?:boolean
+  locked?:boolean
+  footprint?:boolean
   id: string
   /** Immutable, non-indexed local triangles, XYZ in mm. Reuse between edits. */
   positions: Float32Array
@@ -127,16 +131,24 @@ export function createTable(
   })
   const clay = makeClay(0xcfc8bc)
   const brass = makeClay(0xdfd2bb)
+  const jade = makeClay(0x4fbaa7)
+  const mint = makeClay(0x91ffe0)
+  const ink = new THREE.LineBasicMaterial({color:0x95ffe8, depthTest:false, depthWrite:false, transparent:true})
+  const disc = new THREE.BufferGeometry().setFromPoints(Array.from({length:64},(_,i)=>
+    new THREE.Vector3(.5*Math.cos(i*Math.PI/32),.5*Math.sin(i*Math.PI/32),0)))
+  const rectangle = new THREE.BufferGeometry().setFromPoints([[-1,-1],[1,-1],[1,1],[-1,1]]
+    .map(([x,y])=>new THREE.Vector3(x*.5,y*.5,0)))
   const meshes = new Map<string, THREE.Mesh>()
   const buffers = new Map<Float32Array, THREE.BufferGeometry>()
   const palette = makeFinishPalette()
   let finishMode: Finish = 'clay'
-  function surface(selected: boolean) {
+  function surface(selected: boolean,reference=false) {
+    if(reference)return selected?mint:jade
     return finishMode === 'clay' ? (selected ? brass : clay) : palette[finishMode]
   }
   const finishLabel = addFinishControl(host, mode => {
     finishMode = mode
-    for (const mesh of meshes.values()) mesh.material = surface(mesh === brackets.parent)
+    for (const mesh of meshes.values()) mesh.material = surface(mesh === brackets.parent,placements.get(mesh.name)?.reference)
     draw()
   })
   let disposed = false
@@ -164,7 +176,7 @@ export function createTable(
       bench.update(camera, controls.target)
       const selected = brackets.parent as THREE.Mesh | null
       cut.visible = false
-      if (selected && cutZ !== null) {
+      if (selected && !placements.get(selected.name)?.reference && cutZ !== null) {
         selected.updateMatrixWorld()
         cutBox.copy(selected.geometry.boundingBox!).applyMatrix4(selected.matrixWorld)
         if (!cutBox.isEmpty()) {
@@ -176,7 +188,8 @@ export function createTable(
         }
       }
       renderer.render(scene, camera)
-      nudges.draw(drag?.moved || !nudgesEnabled() ? null : selected, camera, width, height, !!scaling, !selected || !placements.get(selected.name)?.group)
+      const picked = selected ? placements.get(selected.name) : undefined
+      nudges.draw(drag?.moved || picked?.locked || !nudgesEnabled() ? null : selected, camera, width, height, !!scaling, !picked?.group && !picked?.reference)
     })
   }
   controls.addEventListener('change', draw)
@@ -273,10 +286,13 @@ export function createTable(
     ray.setFromCamera(pointer, camera)
   }
 
+  function* surfaces(){
+    for(const [id,mesh] of meshes)if(!placements.get(id)?.reference)yield mesh
+  }
   function dropPosition(e: DragEvent, source: PlacementBounds): XYZ | undefined {
     if (!canvas.clientWidth || !canvas.clientHeight) return
     aim(e)
-    const target = !e.altKey && supportHit(ray, meshes.values())?.point
+    const target = !e.altKey && supportHit(ray, surfaces())?.point
     const location = target || ray.ray.intersectPlane(floor, point)
     if (!location || !location.toArray().every(Number.isFinite)) return
     return positionOnSurface(location.x, location.y, location.z, source)
@@ -293,6 +309,7 @@ export function createTable(
     // Leave the camera free. Reject a pick before capture or any transient move.
     if (!canMove()) return
     const mesh = hit.object as THREE.Mesh
+    if(placements.get(mesh.name)?.locked){onSelect(mesh.name);return}
     drag = { pointerId: e.pointerId, mesh, origin: mesh.position.clone(), start: hit.point, x: e.clientX, y: e.clientY, moved: false }
     plane.constant = -hit.point.z
     controls.enabled = false
@@ -334,7 +351,8 @@ export function createTable(
     const p = drag.mesh.position
     p.copy(drag.origin).add(point).sub(drag.start)
     p.z = drag.origin.z
-    proposal=e.altKey?undefined:suggest?.(drag.mesh.name,p.toArray())
+    const guide=placements.get(drag.mesh.name)?.reference
+    proposal=e.altKey||guide?undefined:suggest?.(drag.mesh.name,p.toArray())
     if(proposal)p.fromArray(proposal.pose.position)
     drag.mesh.rotation.z=(proposal?.pose.rotation??placements.get(drag.mesh.name)!.rotation)*Math.PI/180
     follow(drag.mesh)
@@ -353,11 +371,17 @@ export function createTable(
     if (!moved) return
     const fit=proposal
     proposal=undefined
-    suggest?.(mesh.name)
+    if(!placements.get(mesh.name)?.reference)suggest?.(mesh.name)
     showFit()
     if(!commit)mesh.rotation.z=(placements.get(mesh.name)?.rotation??0)*Math.PI/180
     if (!commit) mesh.position.copy(origin)
     const settle = !fit && !preserveHeight && !placements.get(mesh.name)?.group
+    if(commit && settle && placements.get(mesh.name)?.reference){
+      const p=mesh.position
+      // A scale proxy sits on the surface under its centre, not the closest wall under the cursor.
+      const below=new THREE.Raycaster(new THREE.Vector3(p.x,p.y,camera.far),new THREE.Vector3(0,0,-1))
+      p.z=supportHit(below,surfaces())?.point.z??0
+    }
     follow(mesh)
     relight(bounds())
     draw()
@@ -375,7 +399,7 @@ export function createTable(
   function scaleTarget() {
     const mesh = brackets.parent as THREE.Mesh | null
     const initial = mesh && placements.get(mesh.name)
-    if (!mesh || !initial || initial.group || drag || !nudgesEnabled() || !canMove()) return
+    if (!mesh || !initial || initial.group || initial.reference || drag || !nudgesEnabled() || !canMove()) return
     return {mesh, initial}
   }
   function resizedPosition(p: TablePiece, scale: number): XYZ {
@@ -476,7 +500,20 @@ export function createTable(
         scene.add(mesh)
       }
       mesh.geometry = geometry
-      mesh.material = surface(p.id === selected)
+      mesh.material = surface(p.id === selected,p.reference)
+      let trace=mesh.getObjectByName('reference-footprint') as THREE.LineLoop|undefined
+      if(p.reference && p.footprint){
+        const size=geometry.boundingBox!.getSize(new THREE.Vector3())
+        const shape=Math.abs(size.x-size.y)<.001?disc:rectangle
+        if(!trace){
+          trace=new THREE.LineLoop(shape,ink)
+          trace.name='reference-footprint'
+          trace.renderOrder=4
+          mesh.add(trace)
+        }
+        trace.geometry=shape
+        trace.scale.set(size.x,size.y,1)
+      }else trace?.removeFromParent()
       if (mesh !== drag?.mesh) mesh.position.fromArray(p.position)
       mesh.rotation.z = THREE.MathUtils.degToRad(p.rotation)
       mesh.scale.set(p.mirror ? -p.scale : p.scale, p.scale, p.scale)
@@ -529,6 +566,11 @@ export function createTable(
     key.shadow.dispose()
     clay.dispose()
     brass.dispose()
+    jade.dispose()
+    mint.dispose()
+    ink.dispose()
+    disc.dispose()
+    rectangle.dispose()
     nudges.dispose()
     finishLabel.remove()
     palette.dispose()
