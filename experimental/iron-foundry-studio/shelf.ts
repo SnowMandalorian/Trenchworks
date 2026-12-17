@@ -8,6 +8,7 @@ type Props = {
   tableHashes?: ReadonlySet<string>
   edit: Edit
   favoriteMany:(hashes:string[],mark:boolean)=>void
+  editableCategory:(hash:string)=>string|undefined
   catalogMatch?: (hash:string)=>SourceCatalogMatch|undefined
   getPreview: (hash:string) => Promise<Float32Array>
   assets: ReadonlyMap<string, ShelfAsset>
@@ -279,7 +280,7 @@ function mount(){
     if(a.previewPending&&!a.preview.length) {
       try {item={...a,preview:await latest.getPreview(a.hash)}} catch { /* permit metadata editing */ }
     }
-    inspect(node,withCatalog(item),latest.edit,latest.canMutate,()=>{
+    inspect(node,withCatalog(item),latest.edit,latest.canMutate,latest.editableCategory(a.hash),()=>{
       modal=false
       render(root.scrollTop)
       cards.get(rows.findIndex(x=>x.hash===a.hash))?.focus({preventScroll:true})

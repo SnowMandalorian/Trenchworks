@@ -1,5 +1,5 @@
 """Real Chromium entry point; synthetic STL and synthetic folder bridge only."""
-import argparse, functools, json, struct, threading
+import argparse, functools, hashlib, json, threading
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from playwright.sync_api import expect, sync_playwright
@@ -42,7 +42,7 @@ window.ifsSourceFolders={list:async()=>[grant],scan:async()=>({items,complete:tr
         expect(pane).to_be_visible()
         return pane
     pane=sample(names[0])
-    apply=pane.get_by_role('button',name='Apply temporary category')
+    apply=pane.get_by_role('button',name='Apply and save category')
     expect(apply).to_have_count(0)
     pane.get_by_role('button',name='Confirm suggestion').click()
     expect(apply).to_have_count(0) # no matching Shelf bytes yet
@@ -53,29 +53,82 @@ window.ifsSourceFolders={list:async()=>[grant],scan:async()=>({items,complete:tr
     opt.check()
     pane=sample(names[0])
     expect(apply).to_have_count(0)
+    abstain=sample(names[1])
+    expect(abstain).to_contain_text('No local category suggestion')
+    expect(abstain.get_by_role('button',name='Apply and save category')).to_have_count(0)
+    pane.get_by_role('button',name='Reject suggestion').click()
+    expect(apply).to_have_count(0)
     pane.get_by_role('button',name='Confirm suggestion').click()
     expect(apply).to_be_visible()
     results=dialog.locator('.toy-collection-results')
+    storage='ifs:shelf:saved-categories:1'
     expect(results).to_contain_text('Shelf · Unclassified')
+    assert page.evaluate('(key)=>localStorage.getItem(key)',storage) is None
     apply.click()
     expect(results).to_contain_text('Shelf · Trenches & fortifications')
-    expect(pane).to_contain_text('Session audit: Confirmed filename rule')
     expect(pane.get_by_role('button',name='Reject suggestion')).to_be_disabled()
-    pane.get_by_role('button',name='Undo applied category').click()
-    expect(results).to_contain_text('Shelf · Unclassified')
-    expect(pane).to_contain_text('prior category restored')
-    apply.click()
+    saved=dialog.locator('details').filter(has_text='Saved categories')
+    saved.locator('summary').click()
+    expect(saved).to_contain_text('Applied Unclassified → Trenches & fortifications')
+    record=page.evaluate('(key)=>JSON.parse(localStorage.getItem(key))',storage)
+    assert record['overrides'][0]['hash']==hashlib.sha256(bytes(fixture)).hexdigest()
+    assert len(record['overrides'])==1 and len(record['audit'])==1
     opt.uncheck()
-    expect(results).to_contain_text('Shelf · Unclassified')
+    expect(results).to_contain_text('Shelf · Trenches & fortifications')
     expect(queue).not_to_be_visible()
-    opt.check()
-    pane=sample(names[0])
-    expect(apply).to_have_count(0)
-    pane.get_by_role('button',name='Confirm suggestion').click()
-    apply.click()
+    dialog.get_by_role('button',name='Close').click()
+    page.locator('#browse-collection').click()
+    expect(results).to_contain_text('Shelf · Trenches & fortifications')
     page.reload()
     page.locator('#browse-collection').click()
     expect(opt).not_to_be_checked()
+    expect(results).to_contain_text('Shelf · Trenches & fortifications')
+    assert page.evaluate('reads')==0
+    saved.locator('summary').click()
+    expect(saved).to_contain_text('Applied Unclassified → Trenches & fortifications')
+    saved.get_by_role('button',name='Undo saved category').click()
     expect(results).to_contain_text('Shelf · Unclassified')
+    expect(saved).to_contain_text('Undid Unclassified → Trenches & fortifications')
+    assert page.evaluate('reads')==0
+    page.reload()
+    page.locator('#browse-collection').click()
+    expect(results).to_contain_text('Shelf · Unclassified')
+    saved.locator('summary').click()
+    expect(saved).to_contain_text('Undid Unclassified → Trenches & fortifications')
+    assert page.evaluate('reads')==0
+
+    # Saving tags alone must not promote the saved suggestion into the manual
+    # category. A later explicit manual category must still outrank it.
+    opt.check()
+    pane=sample(names[0])
+    pane.get_by_role('button',name='Confirm suggestion').click()
+    apply.click()
+    def edit_shelf():
+        dialog.get_by_role('button',name='Close').click()
+        page.locator('#assets').get_by_role('button',name='Inspect',exact=True).click()
+        return page.get_by_role('dialog',name='Inspect thing raw.stl')
+    inspector=edit_shelf()
+    editable=inspector.get_by_role('combobox',name='Category',exact=True)
+    expect(editable).to_have_value('')
+    inspector.get_by_role('textbox',name='My tags',exact=False).fill('useful')
+    inspector.get_by_role('button',name='Save tags').click()
+    expect(inspector).not_to_be_visible()
+    page.locator('#browse-collection').click()
+    expect(results).to_contain_text('Shelf · Trenches & fortifications')
+    saved.get_by_role('button',name='Undo saved category').click()
+    expect(results).to_contain_text('Shelf · Unclassified')
+    opt.check()
+    pane=sample(names[0])
+    pane.get_by_role('button',name='Confirm suggestion').click()
+    apply.click()
+    inspector=edit_shelf()
+    inspector.get_by_role('combobox',name='Category',exact=True).select_option('Bases')
+    inspector.get_by_role('button',name='Save tags').click()
+    expect(inspector).not_to_be_visible()
+    page.locator('#browse-collection').click()
+    expect(results).to_contain_text('Shelf · Bases')
+    expect(saved).to_contain_text('current Shelf category takes priority')
+    saved.get_by_role('button',name='Undo saved category').click()
+    expect(results).to_contain_text('Shelf · Bases')
     assert not errors,errors
-    print('PASS explicit, single-item, temporary Shelf category: byte-matched import, confirm/apply separation, undo, opt-out and reload')
+    print('PASS durable single-item Shelf category: byte match; confirm/apply separation; no reject/abstain; reload persistence; offline Undo and audit')

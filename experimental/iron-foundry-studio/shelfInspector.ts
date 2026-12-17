@@ -69,7 +69,7 @@ function orbit(host:HTMLElement, a:ShelfAsset) {
 
 export type Edit = (hash:string, patch:{category?:string;tags?:string[]})=>Promise<void>
 
-export function inspect(article:HTMLElement, a:ShelfAsset, edit:Edit, canMutate:()=>boolean, done:()=>void) {
+export function inspect(article:HTMLElement, a:ShelfAsset, edit:Edit, canMutate:()=>boolean, editableCategory:string|undefined, done:()=>void) {
   const d = element('dialog','','toy-inspector')
   const title = a.catalog?.title || a.name
   d.setAttribute('aria-label','Inspect '+title)
@@ -93,8 +93,9 @@ export function inspect(article:HTMLElement, a:ShelfAsset, edit:Edit, canMutate:
   row(a.toybox?.sourcePath?'Imported from':'Imported filename',a.toybox?.sourcePath || a.name)
   row('Artist',a.creator)
   row('Origin',a.sourceUrl)
-  row('Category',info.category+' · '+(info.manual?'Edited':info.uncertain?'Uncertain':'Automatic suggestion'))
-  row('Evidence',info.reason)
+  const savedSuggestion=info.manual&&!editableCategory
+  row('Category',info.category+' · '+(savedSuggestion?'Saved suggestion':info.manual?'Edited':info.uncertain?'Uncertain':'Automatic suggestion'))
+  row('Evidence',savedSuggestion?'Confirmed filename rule. Undo in Discover → Saved categories.':info.reason)
   const traits=deriveBuildTraits(a)
   const evidence=(values:typeof traits.variants|typeof traits.roles)=>values.map(x=>
     x.id+' ('+(x.source==='user'?'your tag':x.source==='catalog'?'catalog':'inferred from name')+')').join(' · ')
@@ -109,7 +110,8 @@ export function inspect(article:HTMLElement, a:ShelfAsset, edit:Edit, canMutate:
   const category=element('select')
   category.add(new Option('Automatic',''))
   for (const key of TOYBOX_CATEGORIES) category.add(new Option(key,key))
-  category.value=a.toybox?.category??''
+  category.value=editableCategory??''
+  const initialCategory=category.value
   const tags=element('input')
   tags.maxLength=240
   tags.value=a.toybox?.tags?.join(', ')??''
@@ -128,7 +130,7 @@ export function inspect(article:HTMLElement, a:ShelfAsset, edit:Edit, canMutate:
     const list=tags.value.split(',').map(x=>x.trim()).filter(Boolean)
     save.disabled=true
     try {
-      await edit(a.hash,{category:category.value||undefined,tags:list.length?list:undefined})
+      await edit(a.hash,{...(category.value!==initialCategory?{category:category.value||undefined}:{}),tags:list.length?list:undefined})
       d.close()
     } catch {
       error.textContent='Could not save changes. Check local storage.'

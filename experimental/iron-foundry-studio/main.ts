@@ -319,6 +319,7 @@ function renderShelf(){
    assets:collection.displayAssets(),favorites:scene.favoriteHashes,projectHashes,tableHashes:new Set(ordinaryPieces().map(p=>p.hash)),canMutate:()=>loaded&&!active&&!applying&&!warming,
    canRebuild:()=>loaded&&!active&&!applying&&!importAbort,
    rebuild:hash=>void rebuildPreview(hash),
+   editableCategory:hash=>assets.get(hash)?.toybox?.category,
    catalogMatch:hash=>{const a=assets.get(hash);return a?collection.lookup(hash,a.byteLength):undefined},
    getPreview:async hash=>{
      const s=storage;if(!s)throw Error('The Shelf is still opening.');

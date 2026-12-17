@@ -7,6 +7,7 @@ import {sourceIdentity} from './toyboxSourceIdentity'
 import {element} from './shelfInspector'
 import {overallMeasurement,clearOpening} from './toyboxMeasurements'
 import {classifyAsset} from './toyboxIntelligence'
+import {categoryChange,decodeCategoryLedger,SAVED_CATEGORY_KEY,type CategoryLedger,type SavedCategory} from './toyboxSavedCategories'
 import {deriveBuildTraits,matchesBuildQuery,parseBuildQuery} from './toyboxSemantic'
 import type {ShelfAsset} from './storage'
 import {parseSourceCatalog,SOURCE_CATALOG_MAX_CHARS,type SourceCatalog,type SourceCatalogRow} from './toyboxSourceCatalog'
@@ -42,29 +43,42 @@ export function mountCollection(p:Props){
   let inspectLocal=false, sampling:InventoryCandidate|undefined
   const reviewLimit=12
   type Decision='confirmed'|'rejected'
-  type Review={key:string;name:string;hash:string;suggestion:ReturnType<typeof classifyAsset>;decision?:Decision;previous?:Decision;canUndo?:boolean;audit?:string[]}
-  type Override={key:string; asset:ShelfAsset; meta:ShelfAsset['toybox']; category:string; view:ShelfAsset}
-  const sessionCategories=new Map<string,Override>()
-  function appliedFor(hash:string){
-    const active=sessionCategories.get(hash), asset=p.assets().get(hash)
-    return active&&active.asset===asset&&active.meta===asset.toybox?active:undefined
+  type Review={key:string;name:string;hash:string;suggestion:ReturnType<typeof classifyAsset>;decision?:Decision;previous?:Decision;canUndo?:boolean}
+  let categories:CategoryLedger={overrides:[],audit:[]}, categoryStorageError=false
+  function loadCategories(){
+    try {categories=decodeCategoryLedger(localStorage.getItem(SAVED_CATEGORY_KEY));categoryStorageError=false}
+    catch {categories={overrides:[],audit:[]};categoryStorageError=true}
   }
+  loadCategories()
+  function appliedFor(hash:string){return categories.overrides.find(x=>x.hash===hash)}
   function displayAssets():ReadonlyMap<string,ShelfAsset>{
     const base=p.assets()
-    if(!sessionCategories.size)return base
+    if(!categories.overrides.length)return base
     const view=new Map(base)
-    for(const hash of sessionCategories.keys()){
-      const active=appliedFor(hash)
-      if(active)view.set(hash,active.view)
-      else sessionCategories.delete(hash)
+    for(const active of categories.overrides){
+      const asset=base.get(active.hash)
+      // A later explicit Shelf edit outranks a filename-derived suggestion.
+      if(asset&&!asset.toybox?.category?.trim())
+        view.set(active.hash,{...asset,toybox:{...asset.toybox,category:active.category}})
     }
     return view
   }
-  function clearCategories(){
-    if(sessionCategories.size){sessionCategories.clear();p.onSessionCategoriesChanged?.()}
+  function changeCategory(event:'applied'|'undone',item:SavedCategory){
+    try{
+      const current=decodeCategoryLedger(localStorage.getItem(SAVED_CATEGORY_KEY))
+      const next=categoryChange(current,event,item)
+      // The override and audit are committed together; failure changes neither.
+      localStorage.setItem(SAVED_CATEGORY_KEY,JSON.stringify({version:1,...next}))
+      categories=next;categoryStorageError=false
+      status.textContent=event==='applied'?'Category saved on this device.':'Saved category undone. The Shelf’s current category is shown.'
+    }catch{
+      loadCategories()
+      status.textContent='Could not '+(event==='applied'?'save':'undo')+' the category. No change was made by this action.'
+    }
+    renderReviewQueue();p.onSessionCategoriesChanged?.();render()
   }
   const localReviews=new Map<string,Review>()
-  function clearLocalReview(){localReviews.clear();sampleOutput.replaceChildren();clearCategories();renderReviewQueue()}
+  function clearLocalReview(){localReviews.clear();sampleOutput.replaceChildren();renderReviewQueue()}
   const categorizer=bridge&&createLocalCategorizer(bridge,{isCurrent:row=>
     inspectLocal&&sampling===row&&!unready.has(row.grant)&&
     !!discovered.get(row.grant)?.some(item=>item.id===row.id&&item.size===row.size)})
@@ -120,6 +134,7 @@ export function mountCollection(p:Props){
   const reviewQueue=element('section')
   reviewQueue.setAttribute('aria-label','Local suggestion review queue')
   reviewQueue.hidden=true
+  const savedCategories=element('details')
   const sources=element('details')
   sources.append(element('summary','Manage folder access'))
   const folders=element('ul')
@@ -135,10 +150,14 @@ export function mountCollection(p:Props){
   const cancel=button('Cancel file read',()=>controller?.abort());cancel.hidden=true
   const results=element('ul','','toy-collection-results')
   const footer=element('footer')
-  d.append(top,intro,controls,localLabel,element('small','Local only. Sample previews are saved on this device until cleared or evicted. Cloud categorization is off.'),clearSamples,sources,filters,status,progress,cancel,sampleOutput,reviewQueue,results,footer)
+  d.append(top,intro,controls,localLabel,element('small','Local only. Sample previews are saved on this device until cleared or evicted. Cloud categorization is off.'),clearSamples,sources,filters,status,progress,cancel,sampleOutput,reviewQueue,savedCategories,results,footer)
   d.addEventListener('close',()=>{inspectLocal=localOnly.checked=false;clearLocalReview();render()})
   d.addEventListener('cancel',e=>{if(controller){e.preventDefault();controller.abort()}})
   document.body.append(d)
+  window.addEventListener('storage',e=>{
+    if(e.key!==SAVED_CATEGORY_KEY&&e.key!==null)return
+    loadCategories();renderReviewQueue();p.onSessionCategoriesChanged?.();render()
+  })
 
   function rows():Row[]{
     const existing=displayAssets(), items:Row[]=[]
@@ -189,8 +208,32 @@ export function mountCollection(p:Props){
       return (sort.value==='name'?nameOrder.compare(a.title,b.title):sort.value==='date'?b.when-a.when:sort.value==='size'?b.bytes-a.bytes:sort.value==='category'?nameOrder.compare(a.category??'Unclassified',b.category??'Unclassified'):sort.value==='footprint'?(b.extent??-1)-(a.extent??-1):rank(a)-rank(b)) || nameOrder.compare(a.title,b.title)
     })
   }
+  function renderSavedCategories(){
+    const summary=element('summary','Saved categories ('+categories.overrides.length+')')
+    savedCategories.replaceChildren(summary,element('p','Saved only in this app profile. Does not change STL files or travel with exported projects.'))
+    if(categoryStorageError)savedCategories.append(element('p','Saved categories could not be read.'))
+    const active=element('ul')
+    for(const item of categories.overrides){
+      const asset=p.assets().get(item.hash)
+      const row=element('li',(asset?.name??'Model not on Shelf')+' · '+item.from+' → '+item.category+
+        (asset?.toybox?.category?.trim()?' (current Shelf category takes priority)':''))
+      row.append(button('Undo saved category',()=>changeCategory('undone',item)))
+      active.append(row)
+    }
+    savedCategories.append(active)
+    if(categories.audit.length){
+      savedCategories.append(element('h3','Recent category audit'))
+      const audit=element('ul')
+      for(const item of [...categories.audit].reverse()){
+        const name=p.assets().get(item.hash)?.name??'Model not on Shelf'
+        audit.append(element('li',name+': '+(item.event==='applied'?'Applied ':'Undid ')+item.from+' → '+item.category+' · Filename rule ('+item.rule+').'))
+      }
+      savedCategories.append(audit)
+    }
+  }
   function render(){
     if(!d.open)return
+    renderSavedCategories()
     folders.replaceChildren(...grants.map(g=>{
       const li=element('li',g.label+' · '+(discovered.get(g.id)?.length??0)+' STLs '+(unready.has(g.id)?'· Last scan · folder unavailable ':''))
       const forget=button('Forget',()=>void action(async()=>{
@@ -274,52 +317,47 @@ export function mountCollection(p:Props){
           element('p','Filename rule ('+suggestion.reason+'). Not a visual classification. Confirm or reject for this session only; neither changes your Shelf.'))
         const active=appliedFor(item.hash)
         const record=(decision:Decision)=>{
-          if(appliedFor(item.hash)?.key===item.key||item.decision===decision)return
+          if(!!appliedFor(item.hash)||item.decision===decision)return
           item.previous=item.decision
           item.canUndo=true
           item.decision=decision
           renderReviewQueue()
         }
         const undo=button('Undo review',()=>{
-          if(appliedFor(item.hash)?.key===item.key)return
+          if(!!appliedFor(item.hash))return
           item.decision=item.previous
           item.previous=undefined
           item.canUndo=false
           renderReviewQueue()
         })
-        undo.disabled=!item.canUndo||active?.key===item.key
+        undo.disabled=!item.canUndo||!!active
         const confirm=button('Confirm suggestion',()=>record('confirmed')), reject=button('Reject suggestion',()=>record('rejected'))
-        confirm.disabled=reject.disabled=active?.key===item.key
+        confirm.disabled=reject.disabled=!!active
         review.append(confirm,reject,undo)
-        if(item.decision)review.append(element('p','Suggestion '+item.decision+' for this session. '+(active?.key===item.key?'Temporary category applied.':'Shelf unchanged.')))
+        if(item.decision)review.append(element('p','Suggestion '+item.decision+' for this session. '+(!!active?'Category already saved for these bytes.':'Shelf unchanged.')))
         const target=p.assets().get(item.hash)
-        if(target&&item.decision==='confirmed'&&!active){
+        if(target&&item.decision==='confirmed'&&!active&&!target.toybox?.category?.trim()){
           const match=catalog?.lookup(target.hash,target.byteLength)
           const observedMeta=target.toybox
           const from=classifyAsset(match&&!target.catalog?{...target,catalog:match.catalog}:target).category
-          review.append(element('p','This Shelf item only: '+from+' → '+suggestion.category+'. Resets when you leave Discover, opt out, or reload.'),
-            button('Apply temporary category',()=>{
-              if(!inspectLocal||localReviews.get(item.key)!==item||item.decision!=='confirmed'||
-                p.assets().get(item.hash)!==target||target.toybox!==observedMeta||appliedFor(item.hash))return
-              const meta=target.toybox
-              sessionCategories.set(item.hash,{key:item.key,asset:target,meta,category:suggestion.category,
-                view:{...target,toybox:{...meta,category:suggestion.category}}})
-              item.audit=[...(item.audit??[]).slice(-15),'Confirmed filename rule ('+suggestion.reason+'); applied '+from+' → '+suggestion.category+'.']
-              renderReviewQueue();p.onSessionCategoriesChanged?.()
-            }))
+          review.append(element('p','This Shelf item only: '+from+' → '+suggestion.category+'. Saved here until you undo it in Saved categories.'))
+          const apply=button('Apply and save category',()=>{
+            if(!inspectLocal||localReviews.get(item.key)!==item||item.decision!=='confirmed'||suggestion.uncertain||
+              p.assets().get(item.hash)!==target||target.toybox!==observedMeta||appliedFor(item.hash))return
+            changeCategory('applied',{hash:item.hash,from,category:suggestion.category,rule:suggestion.reason})
+          })
+          apply.disabled=categoryStorageError
+          review.append(apply)
         }
-        if(active?.key===item.key)review.append(button('Undo applied category',()=>{
+        if(active)review.append(button('Undo applied category',()=>{
           if(!inspectLocal||appliedFor(item.hash)!==active)return
-          sessionCategories.delete(item.hash)
-          item.audit=[...(item.audit??[]).slice(-15),'Undid applied category; prior category restored.']
-          renderReviewQueue();p.onSessionCategoriesChanged?.()
+          changeCategory('undone',active)
         }))
-        if(item.audit?.length)review.append(element('p','Session audit: '+item.audit.join(' ')))
       }
       items.append(review)
     }
     reviewQueue.append(element('h2','Session review queue'),summary,button('Clear session reviews',()=>{
-      localReviews.clear();clearCategories();renderReviewQueue()
+      localReviews.clear();renderReviewQueue()
     }),items)
   }
   function addLocalSuggestion(name:string,hash:string,key:string){
@@ -425,7 +463,7 @@ export function mountCollection(p:Props){
   function open(){
     init()
     if(!d.open)d.showModal()
-    render();query.focus();void action(refresh)
+    renderReviewQueue();render();query.focus();void action(refresh)
   }
   return {open,init,render,displayAssets,
     latestSource:(key:string)=>sourceIdentity(p.assets().values()).latest.get(key),
