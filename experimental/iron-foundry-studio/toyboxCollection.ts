@@ -44,7 +44,7 @@ export function mountCollection(p:Props){
   }
   const close=button('Close',()=>d.close())
   top.append(element('h1','Discover models'),close)
-  const intro=element('p','Find Shelf models, STLs in folders you choose, and catalog entries together. Folder scans list files without opening their meshes.')
+  const intro=element('p','Search your Shelf, selected folders, and catalog in one place. Add folder lets Studio list STL filenames and basic file details in that folder and its subfolders. Studio opens a model from those folders only when you click Import.')
   const controls=element('div','','toy-collection-tools')
   const add=button('Add folder',()=>void action(async()=>{await bridge?.choose();await refresh()}))
   const update=button('Refresh folders',()=>void action(refresh))
@@ -62,7 +62,7 @@ export function mountCollection(p:Props){
   })
   controls.append(add,update,button('Load catalog CSV',()=>upload.click()),upload)
   const sources=element('details')
-  sources.append(element('summary','Manage watched folders'))
+  sources.append(element('summary','Manage folder access'))
   const folders=element('ul')
   sources.append(folders)
   const query=element('input')
@@ -111,7 +111,7 @@ export function mountCollection(p:Props){
       const csv=hints.get(suggestKey(local.name,local.size))??undefined
       const traits=deriveBuildTraits({name:local.relativePath,bounds:{min:[0,0,0],max:[0,0,0]},catalog:csv?.catalog})
       items.push({title:local.name,traits,category:csv?.catalog.category,search:[local.name,local.relativePath,csv?.catalog.title,csv?.creator,csv?.catalog.category].join(' '),
-        source:'Local · '+grant.label+'/'+local.relativePath+(csv?' · Possible catalog match (unverified)':'')+(csv?.catalog.category?' · Suggested category: '+csv.catalog.category:''),
+        source:(unready.has(grant.id)?'Last scan · folder unavailable · ':'Local · ')+grant.label+'/'+local.relativePath+(csv?' · Possible catalog match (unverified)':'')+(csv?.catalog.category?' · Suggested category: '+csv.catalog.category:''),
         when:local.mtimeMs,bytes:local.size,local,grant,csv})
     }
     for(const csv of catalog?.rows??[]){
@@ -125,21 +125,21 @@ export function mountCollection(p:Props){
     const intent=parseBuildQuery(query.value)
     const terms=normalize(intent.text).split(' ').filter(Boolean)
     return items.filter(r=>matchesBuildQuery(r.traits,intent)&&(!terms.length||terms.every(t=>normalize(r.search).includes(t)))).sort((a,b)=>{
-      const rank=(r:Row)=>r.hash?0:r.local?1:2
+      const rank=(r:Row)=>r.hash?0:r.local&&r.grant&&!unready.has(r.grant.id)?1:2
       return (sort.value==='name'?nameOrder.compare(a.title,b.title):sort.value==='date'?b.when-a.when:sort.value==='size'?b.bytes-a.bytes:sort.value==='category'?nameOrder.compare(a.category??'Unclassified',b.category??'Unclassified'):sort.value==='footprint'?(b.extent??-1)-(a.extent??-1):rank(a)-rank(b)) || nameOrder.compare(a.title,b.title)
     })
   }
   function render(){
     if(!d.open)return
     folders.replaceChildren(...grants.map(g=>{
-      const li=element('li',g.label+' · '+(discovered.get(g.id)?.length??0)+' STLs ')
+      const li=element('li',g.label+' · '+(discovered.get(g.id)?.length??0)+' STLs '+(unready.has(g.id)?'· Last scan · folder unavailable ':''))
       const forget=button('Forget',()=>void action(async()=>{
         await bridge?.forget(g.id);discovered.delete(g.id);await refresh()
       }))
       forget.disabled=!!controller
       li.append(forget);return li
     }))
-    if(!grants.length)folders.append(element('li',bridge?'No folders added.':'Folder discovery is available in the Windows app.'))
+    if(!grants.length)folders.append(element('li',bridge?'No folders selected. Use Add folder to choose where Studio may look. Forget removes access without affecting files you have already imported.':'Folder discovery is available in the Windows app.'))
     const list=rows(), total=Math.max(1,Math.ceil(list.length/limit))
     page=Math.min(page,total-1)
     results.replaceChildren(...list.slice(page*limit,(page+1)*limit).map(r=>{
