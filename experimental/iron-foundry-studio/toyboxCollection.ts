@@ -39,9 +39,11 @@ export function mountCollection(p:Props){
   const discovered=new Map<string,Local[]>()
   const unready=new Set<string>()
   let inspectLocal=false, sampling:InventoryCandidate|undefined
-  // Feedback is review-only, scoped to this dialog session and exact sample+rule.
-  const localReviews=new Map<string,'confirmed'|'rejected'>()
-  function clearLocalReview(){localReviews.clear();sampleOutput.replaceChildren()}
+  const reviewLimit=12
+  type Decision='confirmed'|'rejected'
+  type Review={key:string;name:string;hash:string;suggestion:ReturnType<typeof classifyAsset>;decision?:Decision;previous?:Decision;canUndo?:boolean}
+  const localReviews=new Map<string,Review>()
+  function clearLocalReview(){localReviews.clear();sampleOutput.replaceChildren();renderReviewQueue()}
   const categorizer=bridge&&createLocalCategorizer(bridge,{isCurrent:row=>
     inspectLocal&&sampling===row&&!unready.has(row.grant)&&
     !!discovered.get(row.grant)?.some(item=>item.id===row.id&&item.size===row.size)})
@@ -94,6 +96,9 @@ export function mountCollection(p:Props){
     status.textContent=await sampleCache.clear()?'Saved local previews cleared.':'Could not clear saved previews. Try again.'
   }))
   const sampleOutput=element('div')
+  const reviewQueue=element('section')
+  reviewQueue.setAttribute('aria-label','Local suggestion review queue')
+  reviewQueue.hidden=true
   const sources=element('details')
   sources.append(element('summary','Manage folder access'))
   const folders=element('ul')
@@ -109,7 +114,7 @@ export function mountCollection(p:Props){
   const cancel=button('Cancel file read',()=>controller?.abort());cancel.hidden=true
   const results=element('ul','','toy-collection-results')
   const footer=element('footer')
-  d.append(top,intro,controls,localLabel,element('small','Local only. Sample previews are saved on this device until cleared or evicted. Cloud categorization is off.'),clearSamples,sources,filters,status,progress,cancel,sampleOutput,results,footer)
+  d.append(top,intro,controls,localLabel,element('small','Local only. Sample previews are saved on this device until cleared or evicted. Cloud categorization is off.'),clearSamples,sources,filters,status,progress,cancel,sampleOutput,reviewQueue,results,footer)
   d.addEventListener('close',()=>{inspectLocal=localOnly.checked=false;clearLocalReview();render()})
   d.addEventListener('cancel',e=>{if(controller){e.preventDefault();controller.abort()}})
   document.body.append(d)
@@ -169,7 +174,7 @@ export function mountCollection(p:Props){
       const li=element('li',g.label+' · '+(discovered.get(g.id)?.length??0)+' STLs '+(unready.has(g.id)?'· Last scan · folder unavailable ':''))
       const forget=button('Forget',()=>void action(async()=>{
         await bridge?.forget(g.id);discovered.delete(g.id)
-        cacheEpoch++;sampleOutput.replaceChildren()
+        cacheEpoch++;clearLocalReview()
         const cleared=await sampleCache?.clear()
         await refresh()
         if(cleared===false)status.textContent='Folder forgotten. Saved previews could not be cleared.'
@@ -225,38 +230,64 @@ export function mountCollection(p:Props){
       render()
     })().finally(()=>{pending=undefined})
   }
-  function renderLocalSuggestion(name:string,hash:string){
-    // Zero (unknown) bounds explicitly disable geometry signals. Catalog guesses
-    // and rendered pixels are not inputs to this name-only rule.
+  function renderReviewQueue(){
+    reviewQueue.hidden=!inspectLocal||!localReviews.size
+    reviewQueue.replaceChildren()
+    if(reviewQueue.hidden)return
+    const entries=[...localReviews.values()]
+    const count=(predicate:(item:Review)=>boolean)=>entries.filter(predicate).length
+    const confirmed=count(i=>i.decision==='confirmed'), rejected=count(i=>i.decision==='rejected')
+    const abstained=count(i=>i.suggestion.uncertain)
+    const summary=element('p',entries.length+' / '+reviewLimit+' sampled · '+confirmed+' confirmed · '+rejected+' rejected · '+abstained+' abstained · '+(entries.length-confirmed-rejected-abstained)+' pending')
+    summary.setAttribute('role','status')
+    const items=element('ul')
+    for(const item of entries){
+      const {suggestion}=item
+      const review=element('li')
+      review.setAttribute('aria-label','Local category suggestion')
+      review.append(element('h3',item.name))
+      if(suggestion.uncertain){
+        review.append(element('p','No local category suggestion. '+suggestion.reason+'. Not a visual classification.'))
+      }else{
+        review.append(element('strong','Local suggestion: '+suggestion.category),
+          element('p','Filename rule ('+suggestion.reason+'). Not a visual classification. Confirm or reject for this session only; neither changes your Shelf.'))
+        const record=(decision:Decision)=>{
+          if(item.decision===decision)return
+          item.previous=item.decision
+          item.canUndo=true
+          item.decision=decision
+          renderReviewQueue()
+        }
+        const undo=button('Undo review',()=>{
+          item.decision=item.previous
+          item.previous=undefined
+          item.canUndo=false
+          renderReviewQueue()
+        })
+        undo.disabled=!item.canUndo
+        review.append(button('Confirm suggestion',()=>record('confirmed')),button('Reject suggestion',()=>record('rejected')),undo)
+        if(item.decision)review.append(element('p','Suggestion '+item.decision+' for this session. Shelf unchanged.'))
+      }
+      items.append(review)
+    }
+    reviewQueue.append(element('h2','Session review queue'),summary,button('Clear session reviews',()=>{
+      localReviews.clear();renderReviewQueue()
+    }),items)
+  }
+  function addLocalSuggestion(name:string,hash:string,key:string){
+    if(!inspectLocal)return
+    if(!localReviews.has(key)&&localReviews.size>=reviewLimit)return
+    const existing=localReviews.get(key)
+    if(existing?.hash===hash)return
+    // Filename evidence only; display pixels are never fed into this rule.
     const suggestion=classifyAsset({name,hash,triangles:0,
       bounds:{min:[0,0,0],max:[0,0,0]}})
-    const review=element('div')
-    review.setAttribute('aria-label','Local category suggestion')
-    sampleOutput.append(review)
-    if(suggestion.uncertain){
-      review.append(element('p','No local category suggestion. '+suggestion.reason+'.'))
-    }else{
-      const key=JSON.stringify([hash,suggestion.category,suggestion.reason])
-      review.append(element('strong','Local suggestion: '+suggestion.category),
-        element('p','Filename rule ('+suggestion.reason+'). Not a visual classification. Confirm or reject for this session only; neither changes your Shelf.'))
-      const controls=element('div')
-      const feedback=element('output')
-      feedback.setAttribute('aria-live','polite')
-      function record(decision:'confirmed'|'rejected'){
-        localReviews.delete(key)
-        localReviews.set(key,decision)
-        if(localReviews.size>128)localReviews.delete(localReviews.keys().next().value!)
-        feedback.textContent='Suggestion '+decision+' for this session. Shelf unchanged.'
-      }
-      controls.append(button('Confirm suggestion',()=>record('confirmed')),
-        button('Reject suggestion',()=>record('rejected')),feedback)
-      review.append(controls)
-      const previous=localReviews.get(key)
-      if(previous)feedback.textContent='Suggestion '+previous+' for this session. Shelf unchanged.'
-    }
+    localReviews.set(key,{key,name,hash,suggestion})
+    renderReviewQueue()
   }
   async function sampleRow(g:Grant,r:Local,category?:string,forceFresh=false){
     if(!categorizer||!inspectLocal||controller)return
+    const reviewKey=JSON.stringify([g.id,r.id,r.size,r.mtimeMs])
     const c=controller=new AbortController(), row=sampling={...r,grant:g.id}
     sampleOutput.replaceChildren()
     cancel.hidden=false
@@ -299,10 +330,12 @@ export function mountCollection(p:Props){
       sampleOutput.append(element('strong',r.name),canvas,element('small',category?
         'Existing metadata suggestion: '+category+'. The thumbnail is not a visual classification.':
         'No category verified. The thumbnail is for local review.'))
-      if('sha256' in receipt&&typeof receipt.sha256==='string')renderLocalSuggestion(r.name,receipt.sha256)
+      if('sha256' in receipt&&typeof receipt.sha256==='string')addLocalSuggestion(r.name,receipt.sha256,reviewKey)
       if(cached)sampleOutput.append(element('small','Cached preview: source bytes not rechecked.'),
         button('Refresh this preview',()=>void sampleRow(g,r,category,true)))
-      status.textContent=cached?'Cached local preview ready. No model bytes read.':'Local sample ready. Nothing uploaded or imported.'
+      const queueFull=!cached&&!localReviews.has(reviewKey)&&localReviews.size>=reviewLimit
+      status.textContent=cached?'Cached local preview ready. No model bytes read.':
+        'Local sample ready. Nothing uploaded or imported.'+(queueFull?' Review queue is full; this preview was not added.':'')
     }catch(e){status.textContent=c.signal.aborted?'Local sample cancelled.':e instanceof Error?e.message:'Could not sample this model.'}
     finally{sampling=undefined;controller=undefined;cancel.hidden=true;render()}
   }

@@ -27,9 +27,10 @@ window.ifsSourceFolders={list:async()=>[grant],scan:async()=>({items,complete:tr
     expect(opt).not_to_be_checked()
     opt.check()
     assert page.evaluate('reads')==0
+    queue=dialog.get_by_role('region',name='Local suggestion review queue')
     def sample(name):
         dialog.locator('.toy-collection-results li').filter(has_text=name).get_by_role('button',name='Sample locally').click()
-        pane=dialog.get_by_label('Local category suggestion')
+        pane=queue.get_by_label('Local category suggestion').filter(has_text=name)
         refresh=dialog.get_by_role('button',name='Refresh this preview')
         expect(pane.or_(refresh).first).to_be_visible()
         if refresh.is_visible():
@@ -51,15 +52,20 @@ window.ifsSourceFolders={list:async()=>[grant],scan:async()=>({items,complete:tr
     expect(pane).to_contain_text('confirmed for this session. Shelf unchanged')
     pane.get_by_role('button',name='Reject suggestion').click()
     expect(pane).to_contain_text('rejected for this session. Shelf unchanged')
+    pane.get_by_role('button',name='Undo review').click()
+    expect(pane).to_contain_text('confirmed for this session. Shelf unchanged')
     expect(dialog.locator('.toy-collection-results')).not_to_contain_text('Shelf ·')
     pane=sample(names[1])
     expect(pane).to_contain_text('No local category suggestion')
     expect(pane.get_by_role('button',name='Confirm suggestion')).to_have_count(0)
+    expect(queue.get_by_role('status')).to_have_text('2 / 12 sampled · 1 confirmed · 0 rejected · 1 abstained · 0 pending')
     opt.uncheck()
+    expect(queue).not_to_be_visible()
     opt.check()
     expect(sample(names[0])).not_to_contain_text('rejected for this session')
     page.reload()
     page.locator('#browse-collection').click()
     expect(opt).not_to_be_checked()
+    expect(queue).not_to_be_visible()
     assert page.evaluate('reads')==0 and not errors, errors
     print('PASS synthetic Shelf suggestion: explicit opt-in; name-rule reason; confirm/reject; abstention; no Shelf mutation; reset')
