@@ -58,6 +58,41 @@ with ThreadingHTTPServer(('127.0.0.1',0),functools.partial(SimpleHTTPRequestHand
  optin.uncheck()
  expect(sample).to_have_count(0)
  expect(r.get_by_role('button',name='Sample locally')).to_have_count(0)
+ p.reload()
+ d,r,q=openpane()
+ optin=d.get_by_role('checkbox',name='Enable local categorizer samples for this session')
+ expect(optin).not_to_be_checked()
+ assert p.evaluate('reads')==0
+ optin.check()
+ assert p.evaluate('reads')==0
+ corner=r.locator('li').filter(has_text='Local · Fixtures/Catalogue/Trench 90 corner.stl')
+ corner.get_by_role('button',name='Sample locally').click()
+ expect(d.get_by_label('Local model sample')).to_be_visible()
+ expect(d).to_contain_text('Cached preview: source bytes not rechecked.')
+ assert p.evaluate('reads')==0
+ p.evaluate('''() => new Promise((resolve,reject)=>{
+   const open=indexedDB.open('ifs-local-sample-cache-v1',1);
+   open.onerror=()=>reject(open.error);
+   open.onsuccess=()=>{
+     const db=open.result,tx=db.transaction('samples','readwrite'),store=tx.objectStore('samples');
+     tx.oncomplete=()=>{db.close();resolve()};
+     tx.onerror=()=>{db.close();reject(tx.error)};
+     const q=store.getAll();
+     q.onsuccess=()=>{if(q.result.length!==1){reject(Error('expected one cached preview'));return}
+       const row=q.result[0];row.bytes[0]^=255;store.put(row)};
+   };
+ })''')
+ corner.get_by_role('button',name='Sample locally').click()
+ expect(d).to_contain_text('Nothing uploaded or imported')
+ expect(d).not_to_contain_text('Cached preview: source bytes not rechecked.')
+ assert p.evaluate('reads')==1
+ p.evaluate('window.reads=0')
+ d.get_by_role('button',name='Clear saved local previews').click()
+ expect(d).to_contain_text('Saved local previews cleared.')
+ corner.get_by_role('button',name='Sample locally').click()
+ expect(d).to_contain_text('Nothing uploaded or imported')
+ assert p.evaluate('reads')==1
+ optin.uncheck()
  p.evaluate('window.reads=0')
 
  q.fill('trench corner')

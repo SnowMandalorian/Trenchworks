@@ -2,6 +2,19 @@
 
 **Status: not executed.** Use the reviewed source `b4619b63c3266029e35849fa972531d3266cae10` for this plan only. Frozen `6e219fc` and PR #74 are separate. Before qualification Eve must identify one exact build as the target; if it differs, re-pin all evidence and rerun the gates. This packet is not permission to access the owner's PC, distribute or install a package, or print. See [fixture names and earlier rehearsal](TOYBOX-WINDOWS-REENTRY.md).
 
+## Exact installer admission (before opening it)
+
+- **Expected artifact filename:** `Iron-Foundry-Studio-Setup-x64.exe`, from `package/installer/build.py` on `81bff56`. A portable ZIP, extracted executable, hosted ordinary build, old same-name setup, or renamed file does not qualify.
+- **Expected SHA-256: not recorded for the next approved package.** Obtain the exact 64-hex digest, byte size, source commit/tree and provenance from Eve’s approved candidate manifest or trusted build receipt, separately from the candidate bytes. Do not borrow the digest of a prior build or promote an observed digest into the expected record. If an independent record is missing, stop before launching; mark Unknown.
+- In the disposable VM, compare the leaf filename, byte length, and `[string](Get-FileHash -LiteralPath $setup -Algorithm SHA256).Hash` against that record; any mismatch is Fail and quarantines the candidate from the sitting. Record `Get-AuthenticodeSignature -LiteralPath $setup` status and, where applicable, the expected signer. If unsigned and explicitly authorized, note unsigned; do not disable Windows protections. Check installed path/profile isolation before launch, and rehash setup after qualification.
+- On the same admitted installer, record installed payload manifest/digest, exact authorized Blender/provider versions and hashes, shortcut target, and registration/uninstall scope. Do not substitute another candidate mid-sitting.
+
+## Source-only rehearsal on `81bff56` (not Windows acceptance)
+
+- `node --test ./test_toybox_sources.cjs` from `package/` passed 2/2 on Linux: nested metadata, bounded reads, source mutation and revocation, persisted grants, and the trusted top-frame check.
+- A separate unprivileged Linux fixture of the same `toyboxSources.cjs` verified a denied mode-000 child produced an incomplete scan with one skipped directory while its sibling stayed readable; a same-name/same-length replacement with a different recorded timestamp and SHA rejected the stale row and returned a new row; reopening after grant removal refused the new row. This did not exercise renderer project pinning, NTFS, real Explorer, or the installer.
+- Prior Chromium pinning/export evidence on `1857d5c` is separate. Native steps remain Unknown.
+
 **Reserve 75 minutes.** Use an authorized, checkpointed, interactive x64 Windows VM with an isolated user profile and non-elevated Explorer and Studio. The owner desktop may supply separately authorized native-performance evidence only; do not install over its current app. No live collections, synced folders or existing project files. Make one scratch directory with copies of synthetic fixtures: two distinct valid 12-face STLs (12×10×10 and 24×10×10 mm, same length and basename, different SHA-256), one duplicate, one malformed STL, nested folders and a denied child with readable sibling. Keep prior output as a scratch copy; hash inputs and prior output with `Get-FileHash -Algorithm SHA256`. Capture OS, GPU, DPI, app commit/tree, package hash, and approved provider/Blender versions and hashes locally. Use a private evidence ledger with P/F/Unknown. Mark failure on observed wrong behavior; Unknown when not run or evidence is incomplete.
 
 | Order / budget | Perform and expected evidence | Stop / rollback |

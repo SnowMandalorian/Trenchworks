@@ -1,4 +1,5 @@
 import './toyboxCollection.css'
+import {createPersistentSampleCache} from './toyboxPersistentSampleCache'
 import {inspectAsset} from './assets'
 import {raster,width,height} from './shelfRaster'
 import {createLocalCategorizer,type InventoryCandidate} from './toyboxLocalCategorizer'
@@ -38,9 +39,15 @@ export function mountCollection(p:Props){
   const discovered=new Map<string,Local[]>()
   const unready=new Set<string>()
   let inspectLocal=false, sampling:InventoryCandidate|undefined
+  // Feedback is review-only, scoped to this dialog session and exact sample+rule.
+  const localReviews=new Map<string,'confirmed'|'rejected'>()
+  function clearLocalReview(){localReviews.clear();sampleOutput.replaceChildren()}
   const categorizer=bridge&&createLocalCategorizer(bridge,{isCurrent:row=>
     inspectLocal&&sampling===row&&!unready.has(row.grant)&&
     !!discovered.get(row.grant)?.some(item=>item.id===row.id&&item.size===row.size)})
+  const sampleCache=bridge&&createPersistentSampleCache()
+  const recipe='shelf-shaded-v1'
+  let cacheEpoch=0
   let page=0, started=false
   let catalogTask=Promise.resolve()
   const d=element('dialog','','toy-collection')
@@ -78,9 +85,14 @@ export function mountCollection(p:Props){
   controls.append(add,update,button('Load catalog CSV',()=>upload.click()),upload)
   const localOnly=element('input')
   localOnly.type='checkbox';localOnly.disabled=!bridge
-  localOnly.onchange=()=>{inspectLocal=localOnly.checked;if(!inspectLocal){controller?.abort();sampleOutput.replaceChildren()}render()}
+  localOnly.onchange=()=>{inspectLocal=localOnly.checked;if(!inspectLocal){controller?.abort();clearLocalReview()}render()}
   const localLabel=element('label')
   localLabel.append(localOnly,' Enable local categorizer samples for this session')
+  const clearSamples=button('Clear saved local previews',()=>void action(async()=>{
+    if(!sampleCache||controller)return
+    cacheEpoch++;sampleOutput.replaceChildren()
+    status.textContent=await sampleCache.clear()?'Saved local previews cleared.':'Could not clear saved previews. Try again.'
+  }))
   const sampleOutput=element('div')
   const sources=element('details')
   sources.append(element('summary','Manage folder access'))
@@ -97,8 +109,8 @@ export function mountCollection(p:Props){
   const cancel=button('Cancel file read',()=>controller?.abort());cancel.hidden=true
   const results=element('ul','','toy-collection-results')
   const footer=element('footer')
-  d.append(top,intro,controls,localLabel,element('small','Local only. Cloud categorization is off and is not available here.'),sources,filters,status,progress,cancel,sampleOutput,results,footer)
-  d.addEventListener('close',()=>{inspectLocal=localOnly.checked=false;sampleOutput.replaceChildren();render()})
+  d.append(top,intro,controls,localLabel,element('small','Local only. Sample previews are saved on this device until cleared or evicted. Cloud categorization is off.'),clearSamples,sources,filters,status,progress,cancel,sampleOutput,results,footer)
+  d.addEventListener('close',()=>{inspectLocal=localOnly.checked=false;clearLocalReview();render()})
   d.addEventListener('cancel',e=>{if(controller){e.preventDefault();controller.abort()}})
   document.body.append(d)
 
@@ -156,7 +168,11 @@ export function mountCollection(p:Props){
     folders.replaceChildren(...grants.map(g=>{
       const li=element('li',g.label+' · '+(discovered.get(g.id)?.length??0)+' STLs '+(unready.has(g.id)?'· Last scan · folder unavailable ':''))
       const forget=button('Forget',()=>void action(async()=>{
-        await bridge?.forget(g.id);discovered.delete(g.id);await refresh()
+        await bridge?.forget(g.id);discovered.delete(g.id)
+        cacheEpoch++;sampleOutput.replaceChildren()
+        const cleared=await sampleCache?.clear()
+        await refresh()
+        if(cleared===false)status.textContent='Folder forgotten. Saved previews could not be cleared.'
       }))
       forget.disabled=!!controller
       li.append(forget);return li
@@ -189,6 +205,7 @@ export function mountCollection(p:Props){
     add.disabled=update.disabled=!bridge||!!controller
     close.disabled=!!controller
     localOnly.disabled=!bridge||!!controller
+    clearSamples.disabled=!sampleCache||!!controller
     footer.replaceChildren(prev,element('span',list.length+' results · Page '+(page+1)+' / '+total),next)
   }
   async function action(run:()=>Promise<void>){
@@ -208,7 +225,37 @@ export function mountCollection(p:Props){
       render()
     })().finally(()=>{pending=undefined})
   }
-  async function sampleRow(g:Grant,r:Local,category?:string){
+  function renderLocalSuggestion(name:string,hash:string){
+    // Zero (unknown) bounds explicitly disable geometry signals. Catalog guesses
+    // and rendered pixels are not inputs to this name-only rule.
+    const suggestion=classifyAsset({name,hash,triangles:0,
+      bounds:{min:[0,0,0],max:[0,0,0]}})
+    const review=element('div')
+    review.setAttribute('aria-label','Local category suggestion')
+    sampleOutput.append(review)
+    if(suggestion.uncertain){
+      review.append(element('p','No local category suggestion. '+suggestion.reason+'.'))
+    }else{
+      const key=JSON.stringify([hash,suggestion.category,suggestion.reason])
+      review.append(element('strong','Local suggestion: '+suggestion.category),
+        element('p','Filename rule ('+suggestion.reason+'). Not a visual classification. Confirm or reject for this session only; neither changes your Shelf.'))
+      const controls=element('div')
+      const feedback=element('output')
+      feedback.setAttribute('aria-live','polite')
+      function record(decision:'confirmed'|'rejected'){
+        localReviews.delete(key)
+        localReviews.set(key,decision)
+        if(localReviews.size>128)localReviews.delete(localReviews.keys().next().value!)
+        feedback.textContent='Suggestion '+decision+' for this session. Shelf unchanged.'
+      }
+      controls.append(button('Confirm suggestion',()=>record('confirmed')),
+        button('Reject suggestion',()=>record('rejected')),feedback)
+      review.append(controls)
+      const previous=localReviews.get(key)
+      if(previous)feedback.textContent='Suggestion '+previous+' for this session. Shelf unchanged.'
+    }
+  }
+  async function sampleRow(g:Grant,r:Local,category?:string,forceFresh=false){
     if(!categorizer||!inspectLocal||controller)return
     const c=controller=new AbortController(), row=sampling={...r,grant:g.id}
     sampleOutput.replaceChildren()
@@ -216,7 +263,22 @@ export function mountCollection(p:Props){
     status.textContent='Preparing local sample…';render()
     try {
       await pending
-      const receipt=await categorizer.inspect(row,'shelf-shaded-v1',async (bytes,signal)=>{
+      const key={grant:g.id,id:r.id,size:r.size,mtimeMs:r.mtimeMs,recipe}
+      const sampleEpoch=cacheEpoch
+      const currentGrants=await bridge!.list()
+      if(!currentGrants.some(item=>item.id===g.id))throw Error('Folder access changed. Refresh folders.')
+      const cached=forceFresh?undefined:await sampleCache?.get(key)
+      c.signal.throwIfAborted()
+      if(cached){
+        // A stale grant or source revision may never surface persisted pixels.
+        // Metadata is enough to locate a cached image, not attest source bytes.
+        const currentScan=await bridge!.scan(g.id)
+        if(!(await bridge!.list()).some(item=>item.id===g.id))throw Error('Folder access changed. Refresh folders.')
+        if(!currentScan.items.some(item=>item.id===r.id&&item.size===r.size&&item.mtimeMs===r.mtimeMs))
+          throw Error('The file changed or is unavailable. Refresh folders.')
+        c.signal.throwIfAborted()
+      }
+      const receipt=cached??await categorizer.inspect(row,recipe,async (bytes,signal)=>{
         const asset=await inspectAsset(new File([Uint8Array.from(bytes).buffer],'sample.stl'),undefined,signal)
         // Bound the synchronous raster step independently of the STL size.
         const sample=asset.preview, count=Math.min(sample.length/9,2000)
@@ -228,6 +290,8 @@ export function mountCollection(p:Props){
         return {bytes:Uint8Array.from(raster({bounds:asset.bounds,preview})),width,height}
       },c.signal)
       c.signal.throwIfAborted()
+      if(!cached&&sampleEpoch===cacheEpoch)await sampleCache?.put(key,receipt)
+      c.signal.throwIfAborted()
       const canvas=element('canvas')
       canvas.width=receipt.width;canvas.height=receipt.height
       canvas.setAttribute('aria-label','Local model sample')
@@ -235,7 +299,10 @@ export function mountCollection(p:Props){
       sampleOutput.append(element('strong',r.name),canvas,element('small',category?
         'Existing metadata suggestion: '+category+'. The thumbnail is not a visual classification.':
         'No category verified. The thumbnail is for local review.'))
-      status.textContent='Local sample ready. Nothing uploaded or imported.'
+      if('sha256' in receipt&&typeof receipt.sha256==='string')renderLocalSuggestion(r.name,receipt.sha256)
+      if(cached)sampleOutput.append(element('small','Cached preview: source bytes not rechecked.'),
+        button('Refresh this preview',()=>void sampleRow(g,r,category,true)))
+      status.textContent=cached?'Cached local preview ready. No model bytes read.':'Local sample ready. Nothing uploaded or imported.'
     }catch(e){status.textContent=c.signal.aborted?'Local sample cancelled.':e instanceof Error?e.message:'Could not sample this model.'}
     finally{sampling=undefined;controller=undefined;cancel.hidden=true;render()}
   }
