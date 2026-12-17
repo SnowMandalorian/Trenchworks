@@ -1,0 +1,136 @@
+'use strict'
+const assert=require('node:assert/strict')
+const fs=require('node:fs/promises')
+const path=require('node:path')
+const test=require('node:test')
+const {performance}=require('node:perf_hooks')
+const {createSourceFolders,mountSourceFolders}=require('./toyboxSources.cjs')
+const {fixture}=require('./toyboxSyntheticResume.cjs')
+const newProfile=f=>path.join(path.dirname(f.root),'ordinary-profile')
+async function shell(f,name){
+  const p=path.join(f.root,name);await fs.mkdir(p);return p
+}
+async function build(f,groups,files){
+  const expected=[]
+  for(let j=0;j<groups;j++){
+    const name='group-'+String(j).padStart(2,'0'), dir=await shell(f,name)
+    for(let i=0;i<files;i+=50)await Promise.all(Array.from({length:Math.min(50,files-i)},(_,k)=>{
+      const n=i+k, ext=n%20===19?'.txt':n%3===0?'.STL':'.stl'
+      const file='item-'+String(n).padStart(4,'0')+ext
+      if(ext!=='.txt')expected.push(name+'/'+file)
+      return fs.writeFile(path.join(dir,file),'synthetic')
+    }))
+  }
+  return expected.sort()
+}
+async function finish(f,r,limit=100){
+  for(let i=0;r.resumable&&i<limit;i++)r=await createSourceFolders(newProfile(f),f.cap).scan(f.id)
+  assert.equal(r.resumable,false,'fixture traversal did not terminate')
+  return r
+}
+test('real source scan entry holds and resumes 27,000 synthetic files after two killed checkpoint writers',async t=>{
+  let kill=false
+  const f=await fixture(()=>{const value=kill;kill=false;return value})
+  t.after(f.close)
+  const expected=await build(f,27,1000)
+  assert.equal(expected.length,25650)
+  const ordinary=createSourceFolders(newProfile(f))
+  await assert.rejects(ordinary.scan(f.id),/access was removed/)
+  assert.throws(()=>createSourceFolders(newProfile(f),{id:f.id,root:f.root}),/requires a generated fixture/)
+  const calls=new Map()
+  const webContents={mainFrame:{url:'app://test/index.html'}}
+  mountSourceFolders({ipcMain:{handle:(name,fn)=>calls.set(name,fn)},
+    app:{getPath:()=>newProfile(f)},dialog:{},
+    entry:'app://test/index.html',getWindow:()=>({isDestroyed:()=>false,webContents})})
+  await assert.rejects(calls.get('ifs-source:scan')({sender:webContents,senderFrame:webContents.mainFrame},f.id),/access was removed/)
+  assert.deepEqual(await ordinary.list(),[])
+  const start=performance.now()
+  let scans=0, readOpens=0, checkpoints=[]
+  const originals={open:fs.open,readFile:fs.readFile}
+  for(const k of Object.keys(originals))fs[k]=function(file,...args){
+    if(typeof file==='string'&&file.startsWith(f.root+path.sep)&&/\.stl$/i.test(file))readOpens++
+    return originals[k](file,...args)
+  }
+  try{
+    const page=async()=>{scans++;return createSourceFolders(newProfile(f),f.cap).scan(f.id)}
+    let r=await page()
+    for(const boundary of [10000,18000]){
+      while(r.items.length<boundary&&r.resumable)r=await page()
+      assert(r.items.length>=boundary)
+      assert.equal(r.complete,false)
+      const bytes=await fs.readFile(f.checkpoint)
+      checkpoints.push(r.items.length)
+      kill=true
+      await assert.rejects(page(),/interrupted before commit/)
+      assert.deepEqual(await fs.readFile(f.checkpoint),bytes)
+      const next=await page()
+      assert(next.items.length>=r.items.length)
+      assert.equal(next.complete,false)
+      r=next
+    }
+    while(r.resumable&&scans<100)r=await page()
+    assert.equal(r.complete,true)
+    assert.equal(r.skipped,0)
+    const paths=r.items.map(x=>x.relativePath).sort()
+    assert.deepEqual(paths,expected)
+    assert.equal(new Set(r.items.map(x=>x.id)).size,expected.length)
+    await assert.rejects(createSourceFolders(newProfile(f),f.cap).read(f.id,r.items[0].id,0,1),/access was removed/)
+    assert.equal(readOpens,0)
+    t.diagnostic(JSON.stringify({found:paths.length,interruptedAt:checkpoints,calls:scans,payloadOpensOrReadFiles:readOpens,
+      elapsedMs:Math.round(performance.now()-start),processPeakRSSMiB:+(process.resourceUsage().maxRSS/1024).toFixed(1)}))
+  }finally{for(const [key,value] of Object.entries(originals))fs[key]=value}
+})
+test('changed, denied and linked subtrees leave partial with readable sibling retained',async t=>{
+  const f=await fixture();t.after(f.close)
+  const a=await shell(f,'a-active')
+  const b=await shell(f,'b-denied')
+  const c=await shell(f,'c-readable')
+  for(let i=0;i<800;i+=50)await Promise.all(Array.from({length:50},(_,j)=>
+    fs.writeFile(path.join(a,'sample-'+String(i+j).padStart(4,'0')+'.stl'),'fixture')))
+  await fs.writeFile(path.join(b,'unreadable.stl'),'fixture')
+  await fs.writeFile(path.join(c,'readable.stl'),'fixture')
+  await fs.symlink(c,path.join(f.root,'d-link'))
+  assert.notEqual(process.getuid(),0,'permission control requires an ordinary user')
+  await fs.chmod(b,0)
+  try {
+    let r=await createSourceFolders(newProfile(f),f.cap).scan(f.id)
+    assert(r.items.length>0&&r.items.length<800)
+    assert.equal(r.complete,false)
+    await fs.writeFile(path.join(a,'changed.stl'),'fixture')
+    r=await finish(f,r)
+    assert.equal(r.complete,false)
+    assert(r.skipped>=3)
+    assert(r.items.some(x=>x.relativePath==='c-readable/readable.stl'))
+    assert(!r.items.some(x=>x.relativePath==='b-denied/unreadable.stl'||x.relativePath.startsWith('d-link/')))
+  } finally {await fs.chmod(b,0o700)}
+})
+test('missing and replaced generated roots cannot reuse an old completion receipt',async t=>{
+  const f=await fixture();t.after(f.close)
+  await fs.writeFile(path.join(f.root,'test.stl'),'fixture')
+  const scan=()=>createSourceFolders(newProfile(f),f.cap).scan(f.id)
+  const first=await scan()
+  assert.equal(first.complete,true)
+  await fs.rename(f.root,f.root+'-moved')
+  let r=await scan()
+  assert.equal(r.complete,false);assert.equal(r.resumable,false);assert(r.skipped>0)
+  await fs.mkdir(f.root)
+  await fs.writeFile(path.join(f.root,'wrong.stl'),'fixture')
+  r=await scan()
+  assert.equal(r.complete,false)
+  assert(!r.items.some(x=>x.relativePath==='wrong.stl'))
+})
+test('explicit skips cannot collapse into complete, malformed checkpoints do not silently restart',async t=>{
+  const f=await fixture();t.after(f.close)
+  await fs.writeFile(path.join(f.root,'one.stl'),'fixture')
+  await fs.writeFile(path.join(f.root,'empty.stl'),'')
+  const sparse=await fs.open(path.join(f.root,'too-big.stl'),'wx')
+  try {await sparse.truncate(268_435_457)} finally {await sparse.close()}
+  const scan=()=>createSourceFolders(newProfile(f),f.cap).scan(f.id)
+  const r=await scan()
+  assert.equal(r.complete,false)
+  assert.equal(r.resumable,false)
+  assert.equal(r.skipped,2)
+  assert.deepEqual(r.items.map(x=>x.name),['one.stl'])
+  await fs.writeFile(f.checkpoint,'{"version":999}')
+  await assert.rejects(scan(),/Invalid fixture checkpoint/)
+})

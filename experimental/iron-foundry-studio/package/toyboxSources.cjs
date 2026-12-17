@@ -20,7 +20,11 @@ async function directory(p){
   return s
 }
 
-function createSourceFolders(profile) {
+function createSourceFolders(profile, syntheticFixture) {
+  // Only the synthetic test factory can mint a capability. Mount/IPC neither
+  // pass one nor expose it; regular grants retain the existing scan path.
+  const synthetic = syntheticFixture === undefined ? null :
+    require('./toyboxSyntheticResume.cjs').makeBranch(syntheticFixture)
   const config = path.join(profile,'toybox-sources-v1.json')
   const grants=new Map(), caches=new Map()
   let state, mutation=Promise.resolve()
@@ -82,6 +86,7 @@ function createSourceFolders(profile) {
     if(scanning)throw Error('Another source folder scan is running.')
     scanning=true
     try {
+      if(synthetic?.grant.id===id)return await synthetic.scan()
       const grant=await get(id)
       await validateRoot(grant)
       const rows=new Map()

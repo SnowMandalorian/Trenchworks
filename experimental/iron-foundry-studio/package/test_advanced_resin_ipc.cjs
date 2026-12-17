@@ -140,14 +140,20 @@ test('ifs-advanced:save writes atomically and preserves existing file on cancel'
    const sender={},frame={url:'ifs://studio/index.html'}
    sender.mainFrame=frame
    let dialogBehavior='cancel'
-   m.mountAdvancedResin({
-     ipcMain:{handle:(k,f)=>{handles[k]=f}},
-     app:{on:()=>{}},
-     entry:frame.url,
-     getWindow:()=>({isDestroyed:()=>false,webContents:sender}),
-     dialog:{showSaveDialog:async()=>dialogBehavior==='cancel'?{canceled:true}:{canceled:false,filePath:dialogBehavior==='save'?target:dialogBehavior}},
-     qualifiedWindowsRunner:{available:()=>true,choose:async()=>true,inspect:async()=>{throw Error('unused')},convert:async()=>{throw Error('unused')}}
-   })
+   // Exercise the Windows IPC registration with a synthetic runner. Restore
+   // the platform before using the real host filesystem or invoking handlers.
+   const platform=Object.getOwnPropertyDescriptor(process,'platform')
+   try{
+     Object.defineProperty(process,'platform',{value:'win32',configurable:true})
+     m.mountAdvancedResin({
+       ipcMain:{handle:(k,f)=>{handles[k]=f}},
+       app:{on:()=>{}},
+       entry:frame.url,
+       getWindow:()=>({isDestroyed:()=>false,webContents:sender}),
+       dialog:{showSaveDialog:async()=>dialogBehavior==='cancel'?{canceled:true}:{canceled:false,filePath:dialogBehavior==='save'?target:dialogBehavior}},
+       qualifiedWindowsRunner:{available:()=>true,choose:async()=>true,inspect:async()=>{throw Error('unused')},convert:async()=>{throw Error('unused')}}
+     })
+   }finally{Object.defineProperty(process,'platform',platform)}
    const ev={sender,senderFrame:frame}
    const {zipSync,strToU8}=require('fflate')
    const buf=zipSync({
