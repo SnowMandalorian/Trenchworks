@@ -2,6 +2,14 @@
 import argparse, hashlib, json, pathlib, struct, tempfile
 from playwright.sync_api import sync_playwright, expect
 
+def tray_control(locate, selector, section):
+    # Follow the public UI path without changing state in JavaScript.
+    details = locate(f'#{section}')
+    if details.get_attribute('open') is None:
+        locate(f'#{section} > summary').click()
+    return locate(selector)
+
+
 def box(x=0):
     p=[(x+u,v,w) for u,v,w in [(0,0,0),(12,0,0),(12,10,0),(0,10,0),(0,0,10),(12,0,10),(12,10,10),(0,10,10)]]
     faces=[(0,2,1),(0,3,2),(4,5,6),(4,6,7),(0,1,5),(0,5,4),(1,2,6),(1,6,5),(2,3,7),(2,7,6),(3,0,4),(3,4,7)]
@@ -24,9 +32,9 @@ def run(url,chromium,out):
         expect(page.locator('#status')).to_contain_text('1 new model')
         page.get_by_role('button',name='Place on Table').click()
         expect(page.locator('#selection')).to_have_text('Test Block.stl')
-        page.locator('#height').fill('2')
-        page.locator('#keep').select_option('below')
-        page.locator('#preview').click()
+        tray_control(page.locator, '#height', 'mesh-tools').fill('2')
+        tray_control(page.locator, '#keep', 'mesh-tools').select_option('below')
+        tray_control(page.locator, '#preview', 'mesh-tools').click()
         expect(page.locator('#status')).to_contain_text('Preview ready',timeout=30_000)
         expect(page.locator('#pieces')).to_contain_text('Test Block.stl')
         page.screenshot(path=str(out/'preview.png'))
@@ -49,9 +57,11 @@ def run(url,chromium,out):
         page.set_input_files('#stl',{'name':'Second Block.stl','mimeType':'model/stl','buffer':box(2)})
         expect(page.locator('#status')).to_contain_text('1 new model')
         page.locator('.asset').filter(has_text='Second Block.stl').get_by_role('button',name='Place on Table').click()
+        if page.locator('#exact-placement').get_attribute('open') is None:
+            page.locator('#exact-placement > summary').click()
         page.locator('#x').fill('2');page.locator('#x').press('Tab')
-        page.locator('#kind').select_option('join')
-        page.locator('#preview').click()
+        tray_control(page.locator, '#kind', 'mesh-tools').select_option('join')
+        tray_control(page.locator, '#preview', 'mesh-tools').click()
         expect(page.locator('#status')).to_contain_text('Preview ready',timeout=30_000)
         page.locator('#apply').click()
         expect(page.locator('#pieces button')).to_have_count(1)

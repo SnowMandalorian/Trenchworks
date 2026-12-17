@@ -46,3 +46,25 @@ header .edition {border-color:#63513a;background:#34281d;color:#edd1a6}
   #table {margin-inline:6px}
   .workbar,.tablefoot {padding-inline:10px}
 }
+
+/* Keep first-use choices visible and specialist controls in the active context. */
+.panel-hint {margin:5px 0 10px; color:var(--muted); font-size:12px}
+.shelf-start {display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:6px}
+.shelf-start button {min-height:36px; padding-inline:6px}
+.shelf-drop-hint {margin:8px 0 0}
+#tray-empty {padding:10px 12px; border:1px dashed var(--line); border-radius:8px}
+#pose > .acts {margin:6px 0 9px}
+#pose > .acts #remove {margin-inline-start:auto}
+#exact-placement {margin-block-start:6px}
+#exact-placement summary,.table-help summary {cursor:pointer}
+.table-help {position:relative; margin-inline-start:auto}
+.table-help p {max-width:32ch; margin:5px 0 0}
+.table-help summary:focus-visible,#exact-placement summary:focus-visible {outline:2px solid var(--gold);outline-offset:3px}
+.toybox-presentation .table-help {display:none}
+.tray-section {margin-block:8px; border:1px solid var(--line); border-radius:8px; background:#ffffff04}
+.tray-section > summary {padding:9px 11px; cursor:pointer; font-weight:600; color:var(--ink)}
+.tray-section > summary:focus-visible {outline:2px solid var(--gold);outline-offset:2px}
+.tray .tray-section > fieldset {margin:0; border:0; border-top:1px solid var(--line); border-radius:0 0 8px 8px}
+#resin-launch {margin-top:10px}
+#pose > .acts #remove {margin-inline-start:0}
+#exact-placement > .acts {margin-bottom:7px}

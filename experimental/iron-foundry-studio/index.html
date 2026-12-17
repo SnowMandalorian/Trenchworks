@@ -4,16 +4,16 @@
 <header><div class="mark" aria-hidden="true">IF</div><div><strong>IRON FOUNDRY</strong><small>STUDIO</small></div><span class="edition">Studio 0.3 · Toybox</span><output id="save" role="status">Opening local workspace.</output>
 <button id="retry-save" hidden>Retry save</button></header>
 <main>
-<aside class="shelf"><div class="heading"><span>01</span><h1>Shelf</h1></div><button id="browse-collection" type="button">Browse full collection</button>
+<aside class="shelf" aria-labelledby="shelf-title"><div class="heading"><h1 id="shelf-title">Shelf</h1></div><p class="panel-hint">Find a model or add your own.</p>
 <p id="preview-warning" class="preview-unavailable" role="status" hidden></p>
-<label class="button gold" for="stl">Import STL or collection</label><input id="stl" type="file" accept=".stl,.bin" multiple hidden><progress id="progress" hidden max="1"></progress><button id="cancel-import" hidden>Cancel import</button>
+<div class="shelf-start"><button class="gold" id="import-files" type="button">Add STL files</button><button id="browse-collection" type="button">Browse collection</button></div><input id="stl" type="file" accept=".stl,.bin" multiple hidden><p class="panel-hint shelf-drop-hint">Drop files or folders here to add them without placing them.</p><progress id="progress" hidden max="1"></progress><button id="cancel-import" hidden>Cancel import</button>
 <label for="search" class="sr">Find models</label><input id="search" type="search" placeholder="Find a model"><label class="check"><input id="favorites" type="checkbox"> Favorites only</label><div id="assets"></div></aside>
-<section class="work"><div class="workbar"><div class="heading"><span>02</span><h1>Table</h1></div><div><button id="undo" title="Undo the last change">Undo</button> <button id="redo">Redo</button> <button id="fit">Fit view</button> <button id="flip-view" title="Switch between looking from above and below">Flip view</button> <button id="present">Presentation</button> <button id="leave-presentation" hidden>Back to workshop</button></div></div>
-<div id="table" aria-label="Three-dimensional model viewport"><output id="fit-banner" hidden></output></div><div class="tablefoot"><span id="table-guidance">Drop a piece onto a surface � Alt-drag to keep height � Drag empty space to orbit � Scroll to zoom</span> <span id="count"></span></div><div id="pieces" aria-label="Placed pieces"></div></section>
-<aside class="tray"><div class="heading"><span>03</span><h1>Tray</h1></div><p id="selection">Select a piece on the table.</p><p id="source-revision-warning" class="ps-source-warning" hidden></p>
-<fieldset id="pose" disabled><legend>Placement (mm)</legend>
+<section class="work" aria-labelledby="table-title"><div class="workbar"><div class="heading"><h1 id="table-title">Table</h1></div><div class="table-controls"><button id="undo" title="Undo the last change">Undo</button> <button id="redo">Redo</button> <button id="fit">Fit view</button> <button id="flip-view" title="Switch between looking from above and below">Top / underside</button> <button id="present" title="Hide the Shelf and Tray">Scene view</button> <button id="leave-presentation" hidden>Back to workshop</button></div></div>
+<div id="table" aria-label="Three-dimensional model viewport"><output id="fit-banner" hidden></output></div><div class="tablefoot"><span id="table-guidance">Drop files here to add and place them.</span><details class="table-help"><summary>Controls</summary><p>Drag a piece to move it. Alt-drag to keep its height. Drag empty space to orbit. Scroll to zoom. Pull the gold handle to resize.</p></details> <span id="count"></span></div><div id="pieces" aria-label="Placed pieces"></div></section>
+<aside class="tray" aria-labelledby="tray-title"><div class="heading"><h1 id="tray-title">Tray</h1></div><p id="selection">No piece selected</p><p id="tray-empty" class="panel-hint">Select a piece on the Table to resize, turn, duplicate, or edit it.</p><p id="source-revision-warning" class="ps-source-warning" hidden></p>
+<fieldset id="pose" disabled hidden><legend>Move &amp; resize</legend>
 <section id="resize-panel" hidden aria-label="Resize selected piece">
-  <div class="resize-head"><strong>Resize � mm</strong><button id="resize-reset">Original size</button></div>
+  <div class="resize-head"><strong>Resize in mm</strong><button id="resize-reset">Original size</button></div>
   <dl><dt>Original</dt><dd id="resize-source"></dd><dt>On Table</dt><dd id="resize-current"></dd></dl>
   <div class="resize-row">
     <select id="resize-axis" aria-label="Dimension to set"><option>Width</option><option>Depth</option><option>Height</option></select>
@@ -23,10 +23,10 @@
   <small>Width x depth x height before turning. Keeps proportions and base in place.</small>
   <output id="resize-note"></output><output id="resize-message"></output>
 </section>
-<details open><summary>Exact position &amp; angle</summary><div class="coords"><label>X<input id="x" type="number" step="0.1"></label><label>Y<input id="y" type="number" step="0.1"></label><label>Z<input id="z" type="number" step="0.1"></label></div>
-<div class="coords"><label>Turn �<input id="angle" type="number" step="15"></label><label title="Scales around the original STL origin. Use Resize above to hold the base in place.">Scale x (origin)<input id="scale" type="number" step="0.05" min="0.01" max="100"></label></div>
-</details><div class="acts"><button id="turn">Turn 15�</button><button id="mirror">Mirror</button><button id="snap" title="Round X and Y to the nearest 10 mm. Use Find a fit for trench edges.">10 mm grid</button><button id="duplicate">Duplicate</button><button id="remove">Remove</button></div></fieldset>
-<fieldset id="align" disabled><legend>Fit separate pieces</legend>
+<div class="acts"><button id="turn">Turn 15°</button><button id="duplicate">Duplicate</button><button id="remove" title="Remove this copy from the Table; keep the Shelf original">Remove from Table</button></div><details id="exact-placement"><summary>Exact position &amp; more</summary><div class="coords"><label>X<input id="x" type="number" step="0.1"></label><label>Y<input id="y" type="number" step="0.1"></label><label>Z<input id="z" type="number" step="0.1"></label></div>
+<div class="coords"><label>Angle (°)<input id="angle" type="number" step="15"></label><label title="Scales around the original STL origin. Use Resize above to hold the base in place.">Scale x (origin)<input id="scale" type="number" step="0.05" min="0.01" max="100"></label></div>
+<div class="acts"><button id="mirror">Mirror</button><button id="snap" title="Round X and Y to the nearest 10 mm. Use Find a fit for trench edges.">10 mm grid</button></div></details></fieldset>
+<details id="fit-tools" class="tray-section" hidden><summary>Fit pieces together</summary><fieldset id="align" disabled aria-label="Fit pieces together">
 <label class="check"><input id="assist" type="checkbox" checked> Snap trench floors as I drag</label>
 <label>Match with<select id="mate"></select></label>
 <div class="acts"><button id="match">Find a fit</button><button id="snap-to-touch" hidden>Preview touch</button><button id="cycle" hidden>Next fit</button><button id="accept" class="gold" hidden>Snap</button><button id="hide-fit" hidden>Cancel</button></div>
@@ -34,17 +34,17 @@
 <div class="slide-row"><select id="slide-direction" aria-label="Direction to move the selected piece"><option value="-X">-X</option><option value="+X">+X</option><option value="-Y">-Y</option><option value="+Y">+Y</option><option value="-Z">Down</option><option value="+Z">Up</option></select><button id="slide">Preview slide</button></div>
 <p class="slide-hint">Line up the edges, then slide one way until they touch. Keeps your offset and turn.</p>
 <div class="acts"><button id="check-fit">Check contact</button><button id="group">Group</button><button id="ungroup">Ungroup</button></div>
-</fieldset>
-<fieldset id="tools" disabled><legend>Edit full-resolution original</legend><label>Action<select id="kind"><option value="cut">Cut here</option><option value="crop">Keep between two planes</option><option value="flatten">Make the bottom flat</option><option value="join">Join two pieces</option><option value="mend">Repair a copy</option><option value="repair">Fix face winding</option><option value="export">Prepare selected STL</option></select></label>
+</fieldset></details>
+<details id="mesh-tools" class="tray-section" hidden><summary>Edit or export a copy</summary><fieldset id="tools" disabled aria-label="Edit or export a copy"><label>Action<select id="kind"><option value="cut">Cut here</option><option value="crop">Keep between two planes</option><option value="flatten">Make the bottom flat</option><option value="join">Join two pieces</option><option value="mend">Repair a copy</option><option value="repair">Fix face winding</option><option value="export">Prepare selected STL</option></select></label>
 <p id="dense-hint" hidden></p><div id="plane"><label><span id="height-label">Cut height (mm)</span><input id="height" type="number" step="0.1" value="0"></label><label id="side">Keep<select id="keep"><option value="above">Above the cut</option><option value="below">Below the cut</option></select></label><label id="top" hidden>Top height (mm)<input id="max-z" type="number" step="0.1" value="10"></label><label><input id="show-guide" type="checkbox"> Show cut plane on Table</label></div><label id="other-label" hidden>Join with<select id="other"></select></label>
 <p id="consequence" hidden></p><label id="seam-choice" hidden><input id="embed" type="checkbox"> Overlap the fitted edges by 0.20 mm on the joined copy only</label>
-<button class="button gold" id="preview">Preview edit</button></fieldset>
-<section class="resin-launch" aria-label="Resin to FDM">
+<button class="button gold" id="preview">Preview edit</button></fieldset></details>
+<section id="resin-launch" class="resin-launch" aria-label="Resin to FDM" hidden>
 <button id="adv-open" disabled aria-describedby="adv-help">Make resin model printable</button>
 <p id="adv-help">Support conversion is unavailable in this build. No replacement supports will be generated.</p>
 </section>
 <dialog class="resin-dialog advanced-resin" id="adv-dialog" aria-labelledby="adv-title">
-<div class="resin-header"><div><small>PRE-SUPPORTED STL � BAMBU A1</small><h2 id="adv-title">Make resin model printable</h2></div>
+<div class="resin-header"><div><small>PRE-SUPPORTED STL · BAMBU A1</small><h2 id="adv-title">Make resin model printable</h2></div>
 <button id="adv-close">Close</button></div>
 <p id="adv-source"></p>
 <div class="adv-progress"><progress id="adv-progress" hidden aria-label="Processing locally"></progress>
@@ -54,7 +54,7 @@
 <div>
 <div class="adv-key"><span>Miniature</span><span>Supports &amp; base</span><strong id="adv-view"></strong></div>
 <canvas id="adv-map" aria-label="Drag to orbit, scroll to zoom, tap an eligible shaft to protect or restore it"></canvas>
-<small>Drag to orbit � Scroll to zoom � Tap a shaft to leave it unchanged</small>
+<small>Drag to orbit · Scroll to zoom · Tap a shaft to leave it unchanged</small>
 <p id="adv-picked" aria-live="polite"></p>
 </div>
 <div class="adv-controls">
@@ -82,7 +82,7 @@
 <button id="adv-compare">Show original</button><button id="adv-revert">Undo conversion</button>
 <button id="adv-a1" class="gold">Save A1 3MF again</button><button id="adv-pair">Save aligned STL pair</button>
 </div>
-<small id="adv-profile">One assembly, two editable parts. A1 � 0.2 mm nozzle � 0.06 mm High Quality � Generic PLA � Textured PEI. Support walls: 2 loops at 50 mm/s. Auto-support off. Unsliced; inspect sliced layers in Bambu Studio.</small>
+<small id="adv-profile">One assembly, two editable parts. A1 · 0.2 mm nozzle · 0.06 mm High Quality · Generic PLA · Textured PEI. Support walls: 2 loops at 50 mm/s. Auto-support off. Unsliced; inspect sliced layers in Bambu Studio.</small>
 </div>
 </div>
 </section>

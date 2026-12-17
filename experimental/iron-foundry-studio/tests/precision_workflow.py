@@ -1,7 +1,7 @@
 """Run against the built Studio entry. Synthetic box; inspect the actual downloaded binary."""
 import argparse, json, pathlib
 from playwright.sync_api import sync_playwright, expect
-from workflow import box, metadata
+from workflow import tray_control, box, metadata
 
 def run(url, chromium, out):
     with sync_playwright() as pw:
@@ -14,12 +14,28 @@ def run(url, chromium, out):
         page.goto(url)
         expect(loc('#stl')).to_be_enabled()
         expect(loc('.axis-nudges')).to_be_hidden()
-        page.set_input_files('#stl',{'name':'Plinth.stl','mimeType':'model/stl','buffer':box(10)})
+        expect(loc('#tray-empty')).to_be_visible()
+        expect(loc('#pose')).to_be_hidden()
+        expect(loc('#tools')).to_be_hidden()
+        loc('.tray').screenshot(path=str(out/'tray-empty.png'))
+        with page.expect_file_chooser() as chooser:
+            loc('#import-files').press('Enter')
+        chooser.value.set_files({'name':'Plinth.stl','mimeType':'model/stl','buffer':box(10)})
+        expect(loc('#pieces button')).to_have_count(0)
         expect(loc('#status')).to_contain_text('1 new model')
         page.get_by_role('button',name='Place on Table').click()
         expect(loc('#resize-source')).to_have_text('12 × 10 × 10 mm')
+        expect(loc('#tray-empty')).to_be_hidden()
+        expect(loc('#fit-tools')).to_be_hidden()
+        expect(loc('#mesh-tools')).to_be_visible()
+        expect(loc('#kind')).to_be_hidden()
+        loc('.tray').screenshot(path=str(out/'tray-selected.png'))
+        expect(loc('#x')).to_be_hidden()
+        loc('#exact-placement summary').press('Enter')
+        expect(loc('#x')).to_be_visible()
+        expect(loc('#remove')).to_have_text('Remove from Table')
         expect(loc('.axis-nudges')).to_be_visible()
-        loc('#kind').select_option('export')
+        tray_control(loc, '#kind', 'mesh-tools').select_option('export')
         loc('#resize-mm').fill('-12')
         loc('#resize-apply').click()
         expect(loc('#resize-message')).to_contain_text('positive')
@@ -62,9 +78,9 @@ def run(url, chromium, out):
         expect(loc('#resize-current')).to_have_text('24 × 20 × 20 mm')
         expect(loc('#resize-note')).to_contain_text('200%')
         expect(loc('.axis-nudges')).to_be_visible()
-        loc('#kind').select_option('export')
+        tray_control(loc, '#kind', 'mesh-tools').select_option('export')
         page.screenshot(path=str(out/'precision.png'))
-        loc('#preview').click()
+        tray_control(loc, '#preview', 'mesh-tools').click()
         expect(loc('#status')).to_contain_text('Preview ready',timeout=30000)
         with page.expect_download() as d:
             loc('#export').click()
@@ -78,12 +94,16 @@ def run(url, chromium, out):
         loc('#resize-axis').select_option(label='Width')
         loc('#resize-mm').fill('257')
         loc('#resize-apply').click()
-        loc('#preview').click()
+        tray_control(loc, '#preview', 'mesh-tools').click()
         expect(loc('#status')).to_contain_text('Preview ready',timeout=30000)
         loc('#export').click()
         expect(loc('#status')).to_contain_text('Not exported')
         loc('#remove').click()
         expect(loc('.axis-nudges')).to_be_hidden()
+        expect(loc('#tray-empty')).to_be_visible()
+        expect(loc('#assets')).to_contain_text('Plinth.stl')
+        loc('#undo').click()
+        expect(loc('#pieces button')).to_have_count(2)
         assert not errors, errors
         print(json.dumps({'export':geometry,'file':d.value.suggested_filename,
             'confirmed':['invalid size blocked','anchor preserved','undo/redo','world X/Y/Z','selected only',

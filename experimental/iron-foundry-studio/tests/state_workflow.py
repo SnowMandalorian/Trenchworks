@@ -5,7 +5,7 @@ import unittest
 from contextlib import ExitStack
 from playwright.sync_api import expect, sync_playwright
 from join_public_workflow import serve
-from workflow import box
+from workflow import tray_control, box
 
 
 def stl(x):
@@ -45,6 +45,8 @@ class StudioState(unittest.TestCase):
         expect(self.el('#save')).to_have_text('Saved on this device')
 
     def move(self, x):
+        if self.el('#exact-placement').get_attribute('open') is None:
+            self.el('#exact-placement > summary').click()
         self.el('#x').fill(str(x))
         self.el('#x').press('Tab')
 
@@ -59,21 +61,21 @@ class StudioState(unittest.TestCase):
         }""", key)
 
     def preview(self):
-        self.el('#height').fill('2')
-        self.el('#keep').select_option('above')
-        self.el('#preview').click()
+        tray_control(self.el, '#height', 'mesh-tools').fill('2')
+        tray_control(self.el, '#keep', 'mesh-tools').select_option('above')
+        tray_control(self.el, '#preview', 'mesh-tools').click()
         expect(self.el('#apply')).to_be_visible(timeout=30000)
 
     def test_group_version_roundtrip(self):
         self.el('#duplicate').click()
-        self.el('#group').click()
+        tray_control(self.el, '#group', 'fit-tools').click()
         self.saved()
         self.el('#projects').click()
         self.el('#project-name').fill('Paired')
         self.button('Save version').click()
         expect(self.el('.ps-notice')).to_contain_text('Saved')
         self.button('Close').click()
-        self.el('#ungroup').click()
+        tray_control(self.el, '#ungroup', 'fit-tools').click()
         self.saved()
         separate = self.revision()['pieces']
         self.assertTrue(all('group' not in p for p in separate))
@@ -190,7 +192,7 @@ class StudioState(unittest.TestCase):
         self.page.set_input_files('#stl', stl(25))
         expect(self.el('#progress')).to_be_visible()
         expect(self.el('#stl')).to_be_disabled(timeout=1500)
-        expect(self.el('label[for=stl]')).to_have_attribute('aria-disabled', 'true')
+        expect(self.el('#import-files')).to_be_disabled()
         self.el('#cancel-import').click()
         expect(self.el('#stl')).to_be_enabled()
         expect(self.el('.asset')).to_have_count(1)

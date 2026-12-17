@@ -1,6 +1,6 @@
 import argparse, functools, http.server, json, pathlib, threading
 from playwright.sync_api import sync_playwright, expect
-from workflow import box, metadata
+from workflow import tray_control, box, metadata
 parser=argparse.ArgumentParser(description="Test the direct scale handle on the built Studio renderer.")
 parser.add_argument("--chromium", help="Optional Chromium executable; otherwise use Playwright Chromium.")
 args=parser.parse_args()
@@ -44,8 +44,8 @@ with sync_playwright() as pw:
  expect(handle).to_be_hidden()
  loc('#pieces button').first.click()
  expect(loc('#scale')).to_have_value('2')
- loc('#kind').select_option('export')
- loc('#preview').click()
+ tray_control(loc, '#kind', 'mesh-tools').select_option('export')
+ tray_control(loc, '#preview', 'mesh-tools').click()
  expect(loc('#status')).to_contain_text('Preview ready',timeout=30000)
  with page.expect_download() as d: loc('#export').click()
  mesh=metadata(pathlib.Path(d.value.path()).read_bytes())

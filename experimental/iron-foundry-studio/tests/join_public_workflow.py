@@ -16,6 +16,7 @@ import struct
 import threading
 
 from playwright.sync_api import expect, sync_playwright
+from workflow import tray_control
 
 
 def channel(length, height):
@@ -103,7 +104,7 @@ def exercise(browser, url, length, failure=False):
     for i, x in enumerate([0, length-2]):
         loc('.asset').filter(has_text=f'U{i}.stl').get_by_role('button', name='Place on Table').click()
         for axis, val in [('x', x), ('y', 0)]:
-            loc('#' + axis).fill(str(val))
+            tray_control(loc, '#'+axis, 'exact-placement').fill(str(val))
             loc('#' + axis).press('Tab')
     expect(loc('#fit-info')).to_contain_text('Reading the original edges')
     expect(loc('#match')).to_be_disabled(timeout=1000)
@@ -122,6 +123,8 @@ def exercise(browser, url, length, failure=False):
         expect(loc('#match')).to_be_disabled()
         expect(loc('#slide')).to_be_disabled()
         expect(loc('#check-fit')).to_be_enabled()
+        if loc('#exact-placement').get_attribute('open') is None:
+            loc('#exact-placement > summary').click()
         loc('#x').fill('72')
         loc('#x').press('Tab')
         expect(loc('#x')).to_have_value('72')
@@ -133,18 +136,18 @@ def exercise(browser, url, length, failure=False):
     pending[0].continue_()
     expect(loc('#fit-info')).to_contain_text('Possible overlap', timeout=15000)
     expect(loc('#match')).to_be_enabled()
-    loc('#match').click()
+    tray_control(loc, '#match', 'fit-tools').click()
     expect(loc('#fit-banner')).to_contain_text('of 4')
-    loc('#accept').click()
+    tray_control(loc, '#accept', 'fit-tools').click()
     expect(loc('#x')).to_have_value(str(length))
     expect(loc('#fit-info')).to_contain_text('Touching')
     pieces = loc('#pieces button')
 
     def join(overlap, message):
-        loc('#kind').select_option('join')
+        tray_control(loc, '#kind', 'mesh-tools').select_option('join')
         if overlap:
-            loc('#embed').check()
-        loc('#preview').click()
+            tray_control(loc, '#embed', 'mesh-tools').check()
+        tray_control(loc, '#preview', 'mesh-tools').click()
         expect(loc('#status')).to_contain_text(message, timeout=15000)
 
     for i in range(2):

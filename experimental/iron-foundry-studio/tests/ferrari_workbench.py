@@ -6,6 +6,7 @@ from pathlib import Path
 
 from PIL import Image, ImageStat
 from playwright.sync_api import expect, sync_playwright
+from workflow import tray_control
 
 
 def run(url, chromium, out):
@@ -23,7 +24,7 @@ def run(url, chromium, out):
         page.get_by_role('button', name='Place on Table').click()
         page.locator('#duplicate').click()
         expect(page.locator('#pieces button')).to_have_count(2)
-        page.locator('#kind').select_option('export')  # No cut-plane overlay.
+        tray_control(page.locator, '#kind', 'mesh-tools').select_option('export')  # No cut-plane overlay.
 
         def settled():
             page.evaluate('new Promise(r => requestAnimationFrame(() => requestAnimationFrame(() => r())))')

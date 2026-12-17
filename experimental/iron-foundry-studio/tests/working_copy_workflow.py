@@ -5,7 +5,7 @@ from pathlib import Path
 
 from playwright.sync_api import expect, sync_playwright
 from offline_renderer import DIGEST, ORIGIN, ROOT, files, upload
-from workflow import metadata
+from workflow import tray_control, metadata
 
 
 def sphere(folded, flip=False):
@@ -46,14 +46,14 @@ def verify(browser, entries, name, source, jobs):
     expect(loc('#z')).to_have_value('10')
 
     def preview(kind, keep='above'):
-        loc('#kind').select_option(kind)
+        tray_control(loc, '#kind', 'mesh-tools').select_option(kind)
         if kind in ['cut', 'crop', 'flatten']:
-            loc('#height').fill('10.125')
+            tray_control(loc, '#height', 'mesh-tools').fill('10.125')
         if kind == 'crop':
-            loc('#max-z').fill('21')
+            tray_control(loc, '#max-z', 'mesh-tools').fill('21')
         if kind == 'cut':
-            loc('#keep').select_option(keep)
-        loc('#preview').click()
+            tray_control(loc, '#keep', 'mesh-tools').select_option(keep)
+        tray_control(loc, '#preview', 'mesh-tools').click()
         expect(loc('#cancel')).to_be_hidden(timeout=30000)
         print(name, kind, keep, loc('#status').text_content())
 

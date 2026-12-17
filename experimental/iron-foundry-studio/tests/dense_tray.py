@@ -11,6 +11,7 @@ import struct
 import tempfile
 
 from playwright.sync_api import sync_playwright, expect
+from workflow import tray_control
 
 REFUSAL = "Too big for me to check safely — I won't join these two yet. Nothing has changed, and both originals are untouched."
 LOCK = 'Finish or cancel the check first — nothing has changed.'
@@ -82,12 +83,12 @@ def run(url, chromium):
         page.set_input_files('#stl', str(source))
         expect(loc('#status')).to_contain_text('1 new model',timeout=45_000)
         page.get_by_role('button', name='Place on Table').first.click()
-        loc('#height').fill('152.5')
-        loc('#keep').select_option('below')
+        tray_control(loc, '#height', 'mesh-tools').fill('152.5')
+        tray_control(loc, '#keep', 'mesh-tools').select_option('below')
         expect(loc('#save')).to_contain_text('Saved')
         before = [loc('#'+k).input_value() for k in 'xyz']
         table = loc('#table canvas')
-        loc('#preview').click()
+        tray_control(loc, '#preview', 'mesh-tools').click()
         page.wait_for_function('audit.jobs === 1')
         # The dense preview is sampled: there may be no triangle directly
         # under the centre pixel. Find one actual mesh hit, not empty orbit.
@@ -123,7 +124,7 @@ def run(url, chromium):
         assert before == [loc('#'+k).input_value() for k in 'xyz']
         expect(loc('#x')).to_be_enabled()
         # Same source and parameters, this time verified and persisted.
-        loc('#preview').click()
+        tray_control(loc, '#preview', 'mesh-tools').click()
         expect(loc('#dense-copy')).to_be_visible(timeout=120_000)
         expect(loc('#dense-copy strong')).to_have_text(WARNING)
         expect(loc('#pieces button')).to_have_count(1)
@@ -132,14 +133,14 @@ def run(url, chromium):
             expect(loc(selector)).to_be_hidden()
         copy = grab(page)
         assert 0 < copy['facets'] < 12*304*304
-        loc('#preview').click()
+        tray_control(loc, '#preview', 'mesh-tools').click()
         expect(loc('#status')).to_contain_text('Discard the saved')
         assert page.evaluate('audit.jobs') == 2
         assert grab(page) == copy
         # Large pair: no worker dispatched, no active state or override.
         loc('#duplicate').click()
-        loc('#kind').select_option('join')
-        loc('#preview').click()
+        tray_control(loc, '#kind', 'mesh-tools').select_option('join')
+        tray_control(loc, '#preview', 'mesh-tools').click()
         expect(loc('#status')).to_have_text(REFUSAL)
         expect(loc('#last-refusal')).to_contain_text('nothing changed')
         expect(loc('#pieces button')).to_have_count(2)
@@ -159,8 +160,8 @@ def run(url, chromium):
         expect(loc('#dense-unavailable p')).to_have_text('No new working copy will overwrite the saved one.')
         expect(loc('#dense-retry')).to_have_text('Try again')
         loc('#pieces button').first.click()
-        loc('#height').fill('148.5')
-        loc('#preview').click()
+        tray_control(loc, '#height', 'mesh-tools').fill('148.5')
+        tray_control(loc, '#preview', 'mesh-tools').click()
         expect(loc('#status')).to_have_text(UNREADABLE)
         assert page.evaluate('audit.jobs') == 0
         page.evaluate("delete sessionStorage.failRead")

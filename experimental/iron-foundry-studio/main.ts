@@ -125,6 +125,7 @@ const collection=mountCollection({
  saveCatalog:async csv=>{if(!storage)throw Error('Local storage is unavailable.');await storage.saveDiscoveryCatalog(csv);},
 });
 btn('browse-collection').onclick=()=>collection.open();
+btn('import-files').onclick=()=>field('stl').click();
 function applyFit(f:PlacementPreview){
  if(!canChange())return
  pose(f.pose.id,f.pose)
@@ -146,7 +147,7 @@ const align=fitPanel({
  pieces:ordinaryPieces,selected:()=>{const p=selectedPiece();return p&&!isReference(p.hash)?p:undefined},available:canChange,
  name:p=>(scene.pieces.indexOf(p)+1)+'. '+(p.label??assets.get(p.hash)?.name??'Piece'),
  read:async hash=>(await storage?.getSourceBlob(hash))??undefined,
- preview:f=>{view(f);if(f)table.fit()},apply:applyFit,
+ preview:f=>{view(f);if(f){by<HTMLDetailsElement>('fit-tools').open=true;table.fit()}},apply:applyFit,
  group:q=>{
    const p=selectedPiece();if(!p||isReference(p.hash)||(q&&isReference(q.hash)))return
    const group=q?crypto.randomUUID():undefined
@@ -357,7 +358,7 @@ function modes(){
 }
 function render(){
  advancedResin.sync();
- const piece=selectedPiece(),a=currentAsset();by('selection').textContent=piece?.label??a?.name??'Select a piece on the table.';
+ const piece=selectedPiece(),a=currentAsset();by('selection').textContent=piece?.label??a?.name??(piece?referenceAsset(piece.hash)?.name ?? "Piece":'No piece selected');
  const sourceWarning=by('source-revision-warning');
  const changed=Boolean(piece&&collection.sourceChanged?.(piece.hash));
  sourceWarning.hidden=!changed;
@@ -368,9 +369,14 @@ function render(){
  seating.render(reference?undefined:piece, ordinaryPieces(), assets, locked || !loaded || applying || !!importAbort);
  by<HTMLFieldSetElement>('pose').disabled=!piece||locked||Boolean(piece?.locked);
  field('stl').disabled=!loaded||locked||!!importAbort;
- document.querySelector('label[for="stl"]')!.setAttribute('aria-disabled',String(field('stl').disabled));
+ btn('import-files').disabled=field('stl').disabled;
+ by('tray-empty').hidden=!!piece;
+ by('pose').hidden=!piece;
+ by('fit-tools').hidden=!piece||reference||ordinaryPieces().length < 2;
+ by('mesh-tools').hidden=!piece||reference;
+ by('resin-launch').hidden=!piece||reference||!!piece.group;
  by('table-guidance').dataset.locked=String(locked);
- by('table-guidance').textContent=locked?'Checking · Table locked · Drag empty space to orbit · Scroll to zoom':'Drop a piece onto a surface · Alt-drag to keep height · Drag empty space to orbit';
+ by('table-guidance').textContent=locked?'Checking. Editing is paused; you can still orbit and zoom.':scene.pieces.length?'Drop files to place more pieces.':'Drop files here to add and place them.';
  by<HTMLFieldSetElement>('tools').disabled=!piece||locked||Boolean(importAbort)||!!piece.group||reference;
  btn('mirror').disabled=field('scale').disabled=!!piece?.group||reference;
  btn('remove').disabled=!!piece?.group||!!piece?.locked;
@@ -620,7 +626,7 @@ function download(){
 // Native disabled controls reject keyboard activation; explain pointer attempts
 // without blocking empty-space orbit, panning, zooming or Shelf filters.
 document.addEventListener('pointerdown',e=>{
- if(active&&e.target instanceof Element&&e.target.closest('#pieces button,#pose,#tools,#undo,#redo,#assets button:disabled,label[for="stl"]'))canChange();
+ if(active&&e.target instanceof Element&&e.target.closest('#pieces button,#pose,#tools,#undo,#redo,#assets button:disabled,#import-files'))canChange();
 },true);
 async function rebuildPreview(hash:string){
  const entry=assets.get(hash), s=storage;

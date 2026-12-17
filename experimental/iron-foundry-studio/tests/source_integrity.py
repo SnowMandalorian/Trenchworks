@@ -5,7 +5,7 @@ import json
 from pathlib import Path
 
 from playwright.sync_api import expect, sync_playwright
-from workflow import box, metadata
+from workflow import tray_control, box, metadata
 
 
 def replace_blob(page, key, data):
@@ -40,12 +40,12 @@ def check(page, url):
     expect(page.locator('.asset')).to_have_count(1)
     page.get_by_role('button', name='Place on Table').click()
     expect(page.locator('#selection')).to_have_text('Original.stl')
-    page.locator('#height').fill('2')
-    page.locator('#keep').select_option('below')
+    tray_control(page.locator, '#height', 'mesh-tools').fill('2')
+    tray_control(page.locator, '#keep', 'mesh-tools').select_option('below')
     await_job = """() => document.getElementById('cancel').hidden &&
       (!document.getElementById('result').hidden || document.getElementById('status').dataset.error === 'true')"""
     replace_blob(page, key, other)
-    page.locator('#preview').click()
+    tray_control(page.locator, '#preview', 'mesh-tools').click()
     page.wait_for_function(await_job, timeout=30000)
     if page.locator('#result').is_visible():
         with page.expect_download() as d:
@@ -58,7 +58,7 @@ def check(page, url):
     expect(page.locator('.asset')).to_have_count(1)
     refusal = page.locator('#status').inner_text()
     replace_blob(page, key, src)
-    page.locator('#preview').click()
+    tray_control(page.locator, '#preview', 'mesh-tools').click()
     expect(page.locator('#result')).to_be_visible(timeout=30000)
     with page.expect_download() as d:
         page.locator('#export').click()

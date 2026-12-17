@@ -1,6 +1,7 @@
 """Offline Playwright smoke test after a Studio build. No owner assets required."""
 import argparse
 from playwright.sync_api import sync_playwright, expect
+from workflow import tray_control
 from offline_renderer import files, ORIGIN
 from surface_placement import fixture
 
@@ -26,7 +27,7 @@ def run(chromium):
             page.set_input_files('#stl', {'name':name, 'mimeType':'model/stl', 'buffer':data})
             loc('.asset').filter(has_text=name).get_by_role('button',name='Place on Table').click()
         def value(field, n):
-            loc('#' + field).fill(str(n))
+            tray_control(loc, '#'+field, 'exact-placement').fill(str(n))
             loc('#' + field).press('Tab')
         panel = loc('.ferrari-ux-seat')
         action = panel.locator('button')

@@ -5,7 +5,7 @@ import unittest
 from contextlib import ExitStack
 from playwright.sync_api import expect, sync_playwright
 from join_public_workflow import serve
-from workflow import box
+from workflow import tray_control, box
 from surface_placement import fixture
 
 
@@ -99,8 +99,8 @@ class PreviewRecovery(unittest.TestCase):
         self.assertEqual(disk(self.page,key(30)),bad, 'Opening did not write or drop anything')
         expect(self.el('#pieces')).to_contain_text('Block0.stl')
         self.el('#pieces button').first.click()
-        self.el('#kind').select_option('export')
-        self.el('#preview').click()
+        tray_control(self.el, '#kind', 'mesh-tools').select_option('export')
+        tray_control(self.el, '#preview', 'mesh-tools').click()
         expect(self.el('#export')).to_be_visible()
         self.el('#dismiss').click()
         self.page.set_input_files('#stl',upload(50))
@@ -150,7 +150,7 @@ class PreviewRecovery(unittest.TestCase):
         # Block30 shares the visible base's XY footprint, but sits on top.
         self.card(30).get_by_role('button',name='Place on Table').click()
         for axis, value in [('x','-30'),('z','10')]:
-            self.el('#'+axis).fill(value)
+            tray_control(self.el, '#'+axis, 'exact-placement').fill(value)
             self.el('#'+axis).press('Tab')
         self.saved()
         hidden = disk(self.page,key(30),'sample')
@@ -179,16 +179,18 @@ class PreviewRecovery(unittest.TestCase):
         drops = self.page.evaluate('window.dropSources')
         self.assertIn(key(0), drops)
         self.assertIn(key(30), drops)
-        self.el('#mate').select_option(label='2. Block30.stl')
-        self.el('#check-fit').click()
+        tray_control(self.el, '#mate', 'fit-tools').select_option(label='2. Block30.stl')
+        tray_control(self.el, '#check-fit', 'fit-tools').click()
         expect(self.el('#fit-info')).to_contain_text('Touching', timeout=15000)
         expect(self.el('#preview-warning')).to_contain_text('unavailable')
         self.el('#pieces button').filter(has_text='Block30.stl').click()
+        if self.el('#exact-placement').get_attribute('open') is None:
+            self.el('#exact-placement > summary').click()
         self.el('#z').fill('9.5')
         self.el('#z').press('Tab')
-        self.el('#kind').select_option('join')
-        self.el('#other').select_option(label='1. Block0.stl')
-        self.el('#preview').click()
+        tray_control(self.el, '#kind', 'mesh-tools').select_option('join')
+        tray_control(self.el, '#other', 'mesh-tools').select_option(label='1. Block0.stl')
+        tray_control(self.el, '#preview', 'mesh-tools').click()
         expect(self.el('#status')).to_contain_text('One closed solid', timeout=15000)
         expect(self.el('#apply')).to_be_visible()
         # Geometric checks neither mutate nor persist a made-up sample.

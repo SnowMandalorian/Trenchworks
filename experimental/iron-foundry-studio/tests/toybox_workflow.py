@@ -13,7 +13,7 @@ import threading
 import time
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from playwright.sync_api import expect, sync_playwright
-from workflow import box, metadata
+from workflow import tray_control, box, metadata
 
 DB = """
 async arg => {
@@ -158,8 +158,8 @@ def run(page, folder, out, report, n):
     expect(loc('#pieces')).to_contain_text('Leman Russ')
     assert page.evaluate(DB,'scene')['pieces']==snapshot
     loc('#pieces button').filter(has_text=terrain.name).first.click()
-    loc('#kind').select_option('export')
-    loc('#preview').click()
+    tray_control(loc, '#kind', 'mesh-tools').select_option('export')
+    tray_control(loc, '#preview', 'mesh-tools').click()
     expect(loc('#export')).to_be_visible()
     with page.expect_download() as download:
         loc('#export').click()

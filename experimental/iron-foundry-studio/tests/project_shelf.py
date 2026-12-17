@@ -3,7 +3,7 @@ Run against a local Studio server with a fresh, disposable Chromium context.
 """
 import argparse, hashlib, json, pathlib, struct
 from playwright.sync_api import sync_playwright, expect
-from workflow import box
+from workflow import tray_control, box
 
 
 def run(url, chromium, out):
@@ -32,7 +32,7 @@ def run(url, chromium, out):
         def saved():
             expect(page.locator('#save')).to_contain_text("Saved")
         def fill(key, value):
-            page.locator('#'+key).fill(value)
+            tray_control(page.locator, '#'+key, 'exact-placement').fill(value)
             page.locator('#'+key).press("Tab")
         def version(name):
             page.locator('#project-name').fill(name)

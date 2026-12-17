@@ -2,6 +2,7 @@
 import argparse
 import struct
 from playwright.sync_api import expect, sync_playwright
+from workflow import tray_control
 from offline_renderer import ORIGIN, files, upload
 from surface_placement import fixture
 
@@ -75,7 +76,7 @@ def run(chromium):
             expect(pieces).to_have_count(2, timeout=15000)
             x, y, z = [float(loc('#' + key).input_value()) for key in 'xyz']
             assert 35 < x + width/2 < 65 and y > 0 and y + 22 < 100
-            loc('#check-fit').click()
+            tray_control(loc, '#check-fit', 'fit-tools').click()
             expect(loc('#check-fit')).to_have_text('Check contact', timeout=15000)
             note = loc('#fit-info').inner_text()
             print(width, (x, y, z), note, flush=True)
@@ -112,12 +113,14 @@ def run(chromium):
                 assert page.evaluate('drops') == 1
                 loc('#undo').click()
                 assert float(loc('#x').input_value()) == x
+                if loc('#exact-placement').get_attribute('open') is None:
+                    loc('#exact-placement > summary').click()
                 loc('#z').fill('13')
                 loc('#z').press('Tab')
                 drag(alt=True)
                 assert float(loc('#x').input_value()) != x
                 expect(loc('#z')).to_have_value('13')
-                loc('#group').click()
+                tray_control(loc, '#group', 'fit-tools').click()
                 grouped_x = float(loc('#x').input_value())
                 drag()
                 expect(loc('#fit-info')).to_contain_text('Grouped')

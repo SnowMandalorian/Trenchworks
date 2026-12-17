@@ -3,7 +3,7 @@ import argparse
 import struct
 from playwright.sync_api import sync_playwright, expect
 from offline_renderer import files, ORIGIN
-from workflow import box
+from workflow import tray_control, box
 
 
 def run(chromium):
@@ -31,6 +31,8 @@ def run(chromium):
             loc('.asset').filter(has_text=name).get_by_role('button', name='Place on Table').click()
 
         def value(field, v):
+            if loc('#exact-placement').get_attribute('open') is None:
+                loc('#exact-placement summary').click()
             loc('#' + field).fill(str(v))
             loc('#' + field).press('Tab')
 
@@ -38,20 +40,20 @@ def run(chromium):
         loc('#duplicate').click()
         value('x', 13)
         value('y', 0)
-        info, snap = loc('#fit-info'), loc('#snap-to-touch')
+        info, snap = loc('#fit-info'), tray_control(loc, '#snap-to-touch', 'fit-tools')
         expect(info).to_contain_text('Near · 1.00 mm', timeout=15000)
         expect(snap).to_be_enabled()
         old = loc('#x').input_value()
         snap.click()
         expect(info).to_contain_text('Preview only')
         expect(loc('#x')).to_have_value(old)
-        loc('#accept').click()
+        tray_control(loc, '#accept', 'fit-tools').click()
         expect(info).to_contain_text('Touching')
         expect(loc('#x')).to_have_value('12')
         expect(loc('#pieces button')).to_have_count(2)
-        loc('#kind').select_option('join')
-        loc('#embed').check()
-        loc('#preview').click()
+        tray_control(loc, '#kind', 'mesh-tools').select_option('join')
+        tray_control(loc, '#embed', 'mesh-tools').check()
+        tray_control(loc, '#preview', 'mesh-tools').click()
         expect(loc('#status')).to_contain_text('Snap the two openings flush first')
         expect(loc('#result')).to_be_hidden()
         loc('#undo').click()
@@ -62,7 +64,7 @@ def run(chromium):
         snap.click()
         expect(info).to_contain_text('Preview only')
         expect(loc('#x')).to_have_value(old)
-        loc('#accept').click()
+        tray_control(loc, '#accept', 'fit-tools').click()
         expect(loc('#x')).to_have_value('12')
         loc('#resize-mm').fill('26')
         loc('[data-nudge="+X"]').click()
@@ -74,7 +76,7 @@ def run(chromium):
         value('x', .5)
         value('y', 0)
         loc('#pieces button').nth(1).click()
-        loc('#mate').select_option(index=0)
+        tray_control(loc, '#mate', 'fit-tools').select_option(index=0)
         expect(info).to_contain_text('No clear slide')
         expect(snap).to_be_disabled()
         # A deliberate slide must reject an intervening piece even if
@@ -83,22 +85,22 @@ def run(chromium):
         loc('#pieces button').nth(2).click()
         value('x', 20)
         loc('#pieces button').nth(1).click()
-        loc('#mate').select_option(index=0)
-        loc('#slide').click()
+        tray_control(loc, '#mate', 'fit-tools').select_option(index=0)
+        tray_control(loc, '#slide', 'fit-tools').click()
         expect(info).to_contain_text('blocked')
         expect(loc('#x')).to_have_value('40')
         expect(loc('#accept')).to_be_hidden()
         loc('#pieces button').nth(2).click()
         loc('#remove').click()
         loc('#pieces button').last.click()
-        loc('#slide').click()
+        tray_control(loc, '#slide', 'fit-tools').click()
         expect(info).to_contain_text('X -28.0000 mm')
         expect(loc('#x')).to_have_value('40')
         page.keyboard.press('Escape')
         expect(loc('#accept')).to_be_hidden()
         expect(loc('#x')).to_have_value('40')
-        loc('#slide').click()
-        loc('#accept').click()
+        tray_control(loc, '#slide', 'fit-tools').click()
+        tray_control(loc, '#accept', 'fit-tools').click()
         expect(loc('#x')).to_have_value('12')
         loc('#undo').click()
         expect(loc('#x')).to_have_value('40')

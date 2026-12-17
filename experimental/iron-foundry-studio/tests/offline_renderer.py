@@ -14,7 +14,7 @@ import sys
 import zipfile
 
 from playwright.sync_api import expect, sync_playwright
-from workflow import box, metadata
+from workflow import tray_control, box, metadata
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / 'package'))
@@ -157,11 +157,11 @@ def verify(ctx, args):
         page.locator('#search').clear()
     assert not page.evaluate('window.qaSourceStoreOpens'), 'Browsing reopened original bytes'
     for field,value in [('z','1'),('scale','25')]:
-        el = page.locator('#'+field)
+        el = tray_control(page.locator, '#'+field, 'exact-placement')
         el.fill(value)
         el.press('Tab')
-        page.locator('#kind').select_option('export')
-        page.locator('#preview').click()
+        tray_control(page.locator, '#kind', 'mesh-tools').select_option('export')
+        tray_control(page.locator, '#preview', 'mesh-tools').click()
         page.wait_for_function("""() => document.getElementById('cancel').hidden &&
             (!document.getElementById('result').hidden || document.getElementById('status').dataset.error === 'true')""")
         if page.locator('#result').is_visible():
@@ -171,14 +171,14 @@ def verify(ctx, args):
         assert not downloads, 'An ungrounded or oversized part was exported'
         el.fill('0' if field == 'z' else '1')
         el.press('Tab')
-    page.locator('#kind').select_option('cut')
-    page.locator('#height').fill('2')
-    page.locator('#keep').select_option('below')
-    page.locator('#preview').click()
+    tray_control(page.locator, '#kind', 'mesh-tools').select_option('cut')
+    tray_control(page.locator, '#height', 'mesh-tools').fill('2')
+    tray_control(page.locator, '#keep', 'mesh-tools').select_option('below')
+    tray_control(page.locator, '#preview', 'mesh-tools').click()
     expect(page.locator('#result')).to_be_visible()
-    page.locator('#height').fill('3')
+    tray_control(page.locator, '#height', 'mesh-tools').fill('3')
     expect(page.locator('#result')).to_be_hidden()
-    page.locator('#preview').click()
+    tray_control(page.locator, '#preview', 'mesh-tools').click()
     expect(page.locator('#result')).to_be_visible()
     with page.expect_download() as out:
         page.locator('#export').click()
@@ -192,7 +192,7 @@ def verify(ctx, args):
     page.locator('#dismiss').click()
     upload(page, 'known.iron.bin', pack(cut_bytes, DIGEST(cut_bytes), 'known.stl'))
     expect(page.locator('.asset .byline')).to_have_count(2)
-    page.locator('#preview').click()
+    tray_control(page.locator, '#preview', 'mesh-tools').click()
     expect(page.locator('#result')).to_be_visible()
     page.locator('#apply').click()
     expect(page.locator('#status')).to_contain_text('Replaced')

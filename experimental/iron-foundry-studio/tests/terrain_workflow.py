@@ -1,6 +1,7 @@
 """Private exact-asset workflow. Supply TERRAIN_DIR, CHROMIUM_PATH and REPORT_DIR outside Git."""
 from pathlib import Path
 from playwright.sync_api import sync_playwright,expect
+from workflow import tray_control
 from http.server import ThreadingHTTPServer, SimpleHTTPRequestHandler
 from functools import partial
 import os, time, hashlib, threading, json, psutil
@@ -32,16 +33,17 @@ with sync_playwright() as pw:
     page.goto('http://127.0.0.1:'+str(server.server_port))
     loc=page.locator
     def click(id):
-        loc('#'+id).click()
+        section = 'mesh-tools' if id == 'preview' else 'fit-tools' if id in {'check-fit', 'match', 'cycle', 'hide-fit', 'accept', 'group', 'ungroup'} else None
+        (tray_control(loc, '#'+id, section) if section else loc('#'+id)).click()
     def value(id,v):
-        loc('#'+id).fill(str(v))
+        tray_control(loc, '#'+id, 'exact-placement').fill(str(v))
         loc('#'+id).press('Tab')
     def shot(name):
         page.wait_for_timeout(400)
         page.screenshot(path=str(out/(name+'.png')))
     def job(kind,tag,embed=False):
-        loc('#kind').select_option(kind)
-        if embed:loc('#embed').check()
+        tray_control(loc, '#kind', 'mesh-tools').select_option(kind)
+        if embed:tray_control(loc, '#embed', 'mesh-tools').check()
         start=time.perf_counter()
         click('preview')
         expect(loc('#cancel')).to_be_hidden(timeout=125000)
@@ -111,7 +113,7 @@ with sync_playwright() as pw:
     click('ungroup')
     expect(loc('#fit-info')).to_contain_text('Touching',timeout=15000)
     assert 'Crossing' in job('join','unrepaired',True)
-    loc('#kind').select_option('mend')
+    tray_control(loc, '#kind', 'mesh-tools').select_option('mend')
     click('preview')
     click('cancel')
     expect(loc('#status')).to_contain_text('cancelled')

@@ -4,7 +4,7 @@ No geometry or success receipt is mocked. See dense_tray.py for real in-flight A
 import argparse
 import json
 from playwright.sync_api import sync_playwright, expect
-from workflow import box
+from workflow import tray_control, box
 
 LOCK = 'Finish or cancel the check first — nothing has changed.'
 WAIT = 'Checking the joined copy carefully. This can take a minute. Your originals are untouched.'
@@ -44,12 +44,14 @@ def run(url, chromium):
         expect(loc('#status')).to_contain_text('2 new models')
         for name in ('First','Second'):
             loc('.asset').filter(has_text=name).get_by_role('button', name='Place on Table').click()
+        if loc('#exact-placement').get_attribute('open') is None:
+            loc('#exact-placement > summary').click()
         loc('#x').fill('2')
         loc('#x').press('Tab')
         loc('#fit').click()
-        loc('#kind').select_option('join')
+        tray_control(loc, '#kind', 'mesh-tools').select_option('join')
         expect(loc('#save')).to_contain_text('Saved')
-        loc('#preview').click()
+        tray_control(loc, '#preview', 'mesh-tools').click()
         page.wait_for_function('audit.submitted === 1')
         expect(loc('#status')).to_have_text(WAIT)
         assert '%' not in loc('#status').text_content()
@@ -99,7 +101,7 @@ def run(url, chromium):
         # Explicitly simulated recoverable allocation failure, not an OS kill.
         loc('#pieces button').first.click()
         page.evaluate('window.failAllocation = true')
-        loc('#preview').click()
+        tray_control(loc, '#preview', 'mesh-tools').click()
         expect(loc('#status')).to_have_text("Too big for me to check safely — I won't join these two yet. Nothing has changed, and both originals are untouched.")
         expect(loc('#last-refusal')).to_contain_text('Not enough memory')
         expect(loc('#pieces button')).to_have_count(2)

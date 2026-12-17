@@ -7,7 +7,7 @@ from pathlib import Path
 from PIL import Image, ImageChops
 from playwright.sync_api import expect, sync_playwright
 
-from workflow import box, metadata
+from workflow import tray_control, box, metadata
 
 
 def run(url, chromium, out):
@@ -37,7 +37,7 @@ def run(url, chromium, out):
 
         page, control = workspace()
         place(page, models / 'foundry-strict.stl')
-        page.locator('#kind').select_option('export')  # no cut guide over the sample
+        tray_control(page.locator, '#kind', 'mesh-tools').select_option('export')  # no cut guide over the sample
         canvas = page.locator('#table canvas')
 
         def capture(mode):
@@ -80,9 +80,9 @@ def run(url, chromium, out):
             page, control = workspace()
             control.select_option(mode)
             place(page, {'name': 'Test Block.stl', 'mimeType': 'model/stl', 'buffer': box()})
-            page.locator('#height').fill('2')
-            page.locator('#keep').select_option('below')
-            page.locator('#preview').click()
+            tray_control(page.locator, '#height', 'mesh-tools').fill('2')
+            tray_control(page.locator, '#keep', 'mesh-tools').select_option('below')
+            tray_control(page.locator, '#preview', 'mesh-tools').click()
             expect(page.locator('#status')).to_contain_text('Preview ready', timeout=30_000)
             expect(control).to_have_value(mode)
             with page.expect_download() as download:
