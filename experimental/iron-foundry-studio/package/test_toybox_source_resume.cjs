@@ -63,6 +63,7 @@ test('real source scan entry holds and resumes 27,000 synthetic files after two 
       kill=true
       await assert.rejects(page(),/interrupted before commit/)
       assert.deepEqual(await fs.readFile(f.checkpoint),bytes)
+      if(f.dropDecodedCache)f.dropDecodedCache()
       const next=await page()
       assert(next.items.length>=r.items.length)
       assert.equal(next.complete,false)
@@ -76,7 +77,7 @@ test('real source scan entry holds and resumes 27,000 synthetic files after two 
     assert.equal(new Set(r.items.map(x=>x.id)).size,expected.length)
     await assert.rejects(createSourceFolders(newProfile(f),f.cap).read(f.id,r.items[0].id,0,1),/access was removed/)
     assert.equal(readOpens,0)
-    t.diagnostic(JSON.stringify({found:paths.length,interruptedAt:checkpoints,calls:scans,payloadOpensOrReadFiles:readOpens,
+    t.diagnostic(JSON.stringify({receiptBytes:(await Promise.all((await fs.readdir(path.dirname(f.checkpoint))).filter(n=>n==='checkpoint.json'||/^rows-.*\.gz$/.test(n)).map(async n=>(await fs.stat(path.join(path.dirname(f.checkpoint),n))).size))).reduce((a,b)=>a+b,0),found:paths.length,interruptedAt:checkpoints,calls:scans,payloadOpensOrReadFiles:readOpens,
       elapsedMs:Math.round(performance.now()-start),processPeakRSSMiB:+(process.resourceUsage().maxRSS/1024).toFixed(1)}))
   }finally{for(const [key,value] of Object.entries(originals))fs[key]=value}
 })
@@ -133,4 +134,18 @@ test('explicit skips cannot collapse into complete, malformed checkpoints do not
   assert.deepEqual(r.items.map(x=>x.name),['one.stl'])
   await fs.writeFile(f.checkpoint,'{"version":999}')
   await assert.rejects(scan(),/Invalid fixture checkpoint/)
+})
+
+test('a cold reader refuses a corrupt committed row segment',async t=>{
+  const f=await fixture();t.after(f.close)
+  await fs.writeFile(path.join(f.root,'one.stl'),'fixture')
+  const scan=()=>createSourceFolders(newProfile(f),f.cap).scan(f.id)
+  assert.equal((await scan()).complete,true)
+  const [{id}]=JSON.parse(await fs.readFile(f.checkpoint,'utf8')).segments
+  const segment=path.join(path.dirname(f.checkpoint),'rows-'+id+'.gz')
+  const data=await fs.readFile(segment)
+  data[0]^=1
+  await fs.writeFile(segment,data)
+  f.dropDecodedCache()
+  await assert.rejects(scan(),/Invalid fixture checkpoint segment/)
 })

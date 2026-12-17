@@ -6,9 +6,10 @@
 | --- | --- | --- |
 | Frozen release line | `6e219fc0f364a84bbee6735c5e22a503ff8f4f47` | `cc4b1189d568537eed5e5a795fcdf5fb6734e4dc` |
 | Integrated cloud test baseline | `411fab80f0ff39fc6ed797258e4f87792a11558b` | `6268a9fd685b64cd7fa9533c7f11937316eb1dc1` |
-| Candidate source for a future build | `b098011a99444f12354bb60fb44b976f921229e7` | `2998eaf1655a68326780316a6ca7126b095e2f47` |
+| Historical decision packet | `b098011a99444f12354bb60fb44b976f921229e7` | `2998eaf1655a68326780316a6ca7126b095e2f47` |
+| Candidate source for a future build | `233597cf53735634d64661f8d366d47fb1e8793d` | `6c313ad5bd67d602c04fc0bdd51d5df33d7bd92b` |
 
-The sprint integrator matched the staged Git tree to the published tree. Read-only GitHub comparisons independently confirm [frozen → tested](https://github.com/SnowMandalorian/Trenchworks/compare/6e219fc0f364a84bbee6735c5e22a503ff8f4f47...411fab80f0ff39fc6ed797258e4f87792a11558b) is seven commits ahead, zero behind, with 55 changed Studio paths; [tested → pinned](https://github.com/SnowMandalorian/Trenchworks/compare/411fab80f0ff39fc6ed797258e4f87792a11558b...b098011a99444f12354bb60fb44b976f921229e7) is one ahead, zero behind, with four docs and one isolated synthetic inventory harness. The last commit does not wire the sample inventory into the app or change its 10,000-per-root cap. The official adapter already exists in the shared history; no PR #74 merge is required to obtain it.
+The sprint integrator matched the staged Git tree to the published tree. Read-only GitHub comparisons independently confirm [frozen → tested](https://github.com/SnowMandalorian/Trenchworks/compare/6e219fc0f364a84bbee6735c5e22a503ff8f4f47...411fab80f0ff39fc6ed797258e4f87792a11558b) is seven commits ahead, zero behind, with 55 changed Studio paths; [tested → historical packet](https://github.com/SnowMandalorian/Trenchworks/compare/411fab80f0ff39fc6ed797258e4f87792a11558b...b098011a99444f12354bb60fb44b976f921229e7) is one ahead, zero behind, with four docs and one isolated synthetic inventory harness. Direct Git inspection confirmed [historical packet → current source](https://github.com/SnowMandalorian/Trenchworks/compare/b098011a99444f12354bb60fb44b976f921229e7...233597cf53735634d64661f8d366d47fb1e8793d): 11 paths, including four docs, five tests/harness paths and two scan-service paths. `toyboxSources.cjs` adds a generated-capability-only branch; the normal grant path does not provide that capability. Its companion `toyboxSyntheticResume.cjs` is not included in the shipped module list. No production cap, renderer, native Resin2FDM worker, IPC or installer recipe changed. Recheck that the default scan stays unchanged and that the synthetic route is unavailable from the installed app. The official adapter already exists in the shared history; no PR #74 merge is required to obtain it.
 
 ## Delta by risk
 
@@ -29,14 +30,18 @@ Keep two files with exactly these five keys: (1) expected from the independently
   "filename": "Iron-Foundry-Studio-Setup-x64.exe",
   "sha256": null,
   "size": null,
-  "source_commit": "b098011a99444f12354bb60fb44b976f921229e7",
-  "source_tree": "2998eaf1655a68326780316a6ca7126b095e2f47"
+  "source_commit": "233597cf53735634d64661f8d366d47fb1e8793d",
+  "source_tree": "6c313ad5bd67d602c04fc0bdd51d5df33d7bd92b"
 }
 ```
 
 When available, use independently established 64-hex SHA-256, exact integer byte count, and proven source linkage; the EXE's metadata alone cannot establish the commit or tree. Keep Authenticode result, declared signer/certificate identity, timestamp policy when applicable, build/run and toolchain/lock hashes, distribution and full installed-payload hashes, approved Blender/Advanced versions/hashes, slicer version, VM snapshot/Windows/GPU/DPI, and observed exit/output evidence in a separate private ledger. No licensed bytes or private paths in public updates.
 
 **Signing decision when qualification is authorized.** Prefer a trusted, valid Authenticode signature for a releasable candidate, matching the predeclared signer/certificate and verification policy, plus independent SHA-256 and provenance. This requires signing infrastructure; signed bytes are a distinct artifact and require exact receipt and testing. An explicitly authorized **unsigned VM-only qualification** is available if a signed artifact is not ready and policy permits. It can test behavior in isolation, but lacks publisher assurance and does not qualify any later signed distributable. Keep ordinary Windows protections on; if they block execution or policy prohibits unsigned, record the blocker and stop. Wrong signature, signer, hash, or size is **Fail**, insufficient provenance or missing authorization is **Unknown**. Neither allows launching.
+
+## Synthetic replay dry-run
+
+On the exact pinned source, six tests passed using only generated receipts and gate observations (`python -m unittest discover -s experimental/iron-foundry-studio/package -p 'test_windows*s*.py'`). This runs offline receipt checking and ordered rehearsal, not an interactive VM. It does not authenticate an artifact, start Setup, or qualify any Windows or print gate.
 
 ## Disposable Windows VM replay checklist (estimated)
 

@@ -13,13 +13,14 @@ from functools import partial
 from http.server import ThreadingHTTPServer
 from pathlib import Path
 import sys
+import subprocess
 from playwright.sync_api import expect, sync_playwright
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "package"))
 from advanced_resin_renderer_test import box, stl, Quiet
 
 
-def run(dist, chromium):
+def run(dist, chromium, probe=None):
     body = box(0, 0, 9, 8, 3)
     supports = box(0, 0, 1, 0.9, 7) + box(0, 0, 0, 10, 1)
     source = stl(body + supports)
@@ -75,6 +76,17 @@ def run(dist, chromium):
         downloads = []
         page.on("pageerror", lambda e: errors.append(str(e)))
         page.on("download", lambda d: downloads.append(d.suggested_filename))
+        receipts = []
+        if probe is not None:
+            def guard(observed):
+                result = subprocess.run(
+                    ["node", str(Path(__file__).with_name("toybox_renderer_probe.mjs"))],
+                    input=json.dumps(dict(observed=observed, fixture=fixture, mode=probe)),
+                    capture_output=True, text=True, check=True, timeout=10)
+                verdict = json.loads(result.stdout)
+                receipts.append(verdict)
+                return verdict["outcome"]
+            page.expose_function("__toyboxGeneratedFixtureGate", guard)
         page.add_init_script(bridge)
         try:
             page.goto(f"http://127.0.0.1:{server.server_port}")
@@ -82,14 +94,39 @@ def run(dist, chromium):
             path.write_bytes(source)
             page.locator("#stl").set_input_files(path)
             page.locator(".asset").filter(has_text=path.name).get_by_role("button", name="Place on Table").click()
+            expect(page.locator("#pieces")).to_contain_text(path.name)
             table_before = page.locator("#pieces").inner_text()
             page.locator("#adv-open").click()
-            expect(page.locator("#adv-review")).to_be_visible()
-            expect(page.locator("#adv-status")).to_contain_text("Check the two-color preview")
-            run_button = page.get_by_role("button", name="Convert & Save 3MF")
-            expect(run_button).to_be_enabled()
-            assert page.evaluate("[mockStats.inspect,mockStats.convert,mockStats.save,mockStats.legacy]") == [1,0,0,0]
-            run_button.click()
+            if probe is not None:
+                page.wait_for_function("() => mockStats.inspect === 1")
+                page.wait_for_timeout(500)
+                assert len(receipts) == 1, receipts
+                expected = {
+                    "exact": {"outcome":"fixture-saved"},
+                    "source": {"outcome":"review","reason":"source-mismatch"},
+                    "role": {"outcome":"review","reason":"roles-mismatch"},
+                    "stale": {"outcome":"review","reason":"stale-qualification"},
+                    "provider": {"outcome":"review","reason":"provider-mismatch"},
+                    "blender": {"outcome":"review","reason":"provider-mismatch"},
+                    "selection": {"outcome":"review","reason":"selection-changed"},
+                    "sculpture": {"outcome":"review","reason":"output-geometry-mismatch"},
+                    "supports": {"outcome":"review","reason":"missing-authored-supports"},
+                    "cancel": {"outcome":"cancelled"},
+                }[probe]
+                assert receipts[0] == expected, receipts
+                if probe != "exact":
+                    expect(page.locator("#adv-review")).to_be_visible()
+                    assert page.evaluate("[mockStats.inspect,mockStats.convert,mockStats.save,mockStats.legacy]") == [1,0,0,0]
+                    assert not errors and not downloads
+                    print(f"PASS renderer fixture {probe}: no automatic convert or save")
+                    return
+            else:
+                expect(page.locator("#adv-review")).to_be_visible()
+                expect(page.locator("#adv-status")).to_contain_text("Check the two-color preview")
+                run_button = page.get_by_role("button", name="Convert & Save 3MF")
+                expect(run_button).to_be_enabled()
+                assert page.evaluate("[mockStats.inspect,mockStats.convert,mockStats.save,mockStats.legacy]") == [1,0,0,0]
+                run_button.click()
             expect(page.locator("#adv-status")).to_contain_text("Save cancelled")
             assert page.evaluate("[mockStats.inspect,mockStats.convert,mockStats.save,mockStats.legacy]") == [1,1,1,0]
             payload = base64.b64decode(page.evaluate("mockStats.output"))
@@ -102,6 +139,9 @@ def run(dist, chromium):
                 assert float(config["layer_height"]) == 0.06 and config["enable_support"] == "0"
             assert path.read_bytes() == source and page.locator("#pieces").inner_text() == table_before
             assert not errors and not downloads, (errors, downloads)
+            if probe == "exact":
+                print("PASS exact renderer fixture: one mock convert and cancelled mock save without manual second click")
+                return
             print("PASS Chromium default official review: 1 inspect and no convert/save on opening; "
                   "1 convert and mocked Save As only after explicit review action; A1 0.2 nozzle / 0.06 High Quality with auto support off.")
         finally:
@@ -113,5 +153,7 @@ if __name__ == "__main__":
     p = argparse.ArgumentParser()
     p.add_argument("--dist", type=Path, required=True)
     p.add_argument("--chromium", required=True)
+    p.add_argument("--generated-probe", action="store_true")
     args = p.parse_args()
-    run(args.dist, args.chromium)
+    for mode in (["exact","source","role","stale","provider","blender","selection","sculpture","supports","cancel"] if args.generated_probe else [None]):
+        run(args.dist, args.chromium, mode)

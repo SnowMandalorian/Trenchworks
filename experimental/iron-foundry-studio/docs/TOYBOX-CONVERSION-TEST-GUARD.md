@@ -7,3 +7,9 @@
 - The synthetic IPC save regression now registers an explicitly mocked Windows runner on Linux, then restores the real platform before invoking filesystem handlers. This permits the existing save-cancel, existing-file refusal and create-new tests to run without modifying production platform gating.
 
 [One-button design](TOYBOX-ONE-BUTTON-DESIGN.md) lists the remaining real provider, geometry, native cancellation and independent fixture evidence needed before any shortcut can be enabled.
+
+## Renderer test build
+
+A separate Vite configuration under `tests/` inserts a generated-fixture seam immediately after the real panel's mocked official inspection. Only the Playwright fixture supplies the probe, and only its exact qualified result triggers the panel's mocked conversion action without a second click. The regular source, Vite configuration, live adapter and IPC are unchanged. The ordinary production renderer output was compared byte-for-byte to the baseline, and the ordinary Chromium run still requires explicit review.
+
+Run `pnpm exec vite build --config experimental/iron-foundry-studio/tests/toybox_renderer_probe.vite.ts`, then `python experimental/iron-foundry-studio/tests/toybox_official_review_default.py --dist experimental/iron-foundry-studio/dist-test-toybox-review-probe --chromium /path/to/chromium --generated-probe`. The probe exercises exact evidence and nine negative cases: original bytes, roles, expired receipt, provider and Blender drift, stale selection, changed sculpture, missing authored supports, and cancellation. All negative cases keep automatic convert/save calls at zero. The one exact case reaches one mock convert and a cancelled mock Save As, with no download or file written. Neither this build nor its results qualify or enable the real conversion shortcut.
