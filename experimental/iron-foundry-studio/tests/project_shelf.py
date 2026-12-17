@@ -6,6 +6,14 @@ from playwright.sync_api import sync_playwright, expect
 from workflow import tray_control, box
 
 
+# Compare decoded RGBA, not merely the renderer’s data-view label.
+PIXEL_SIGNATURE = """async canvas => {
+        const c = canvas.getContext('2d');
+        const rgba = c.getImageData(0, 0, canvas.width, canvas.height).data;
+        const digest = new Uint8Array(await crypto.subtle.digest('SHA-256',rgba));
+        return {digest: Array.from(digest), colors: new Set(new Uint32Array(rgba.buffer)).size};
+    }"""
+
 def run(url, chromium, out):
     # Array of small boxes with distinct faces; not a geometry qualification.
     source = bytearray(bytes(80)+struct.pack("<I", 12 * 2000) + box()[84:] * 2000)
@@ -17,14 +25,6 @@ def run(url, chromium, out):
                              (face//600)*.26+y*.025,z*.15)
     source = bytes(source)
     digest = hashlib.sha256(source).hexdigest()
-    # Hash decoded RGBA, not just the renderer's data-view label. The same
-    # saved pose must produce the same shaded sample after a cold restart.
-    pixel_signature = """async canvas => {
-        const c = canvas.getContext('2d');
-        const rgba = c.getImageData(0, 0, canvas.width, canvas.height).data;
-        const digest = new Uint8Array(await crypto.subtle.digest('SHA-256',rgba));
-        return {digest: Array.from(digest), colors: new Set(new Uint32Array(rgba.buffer)).size};
-    }"""
     with sync_playwright() as pw:
         browser = pw.chromium.launch(executable_path=chromium, headless=True,
             args=['--no-sandbox','--enable-unsafe-swiftshader','--use-angle=swiftshader'])
@@ -80,7 +80,7 @@ def run(url, chromium, out):
         version('Assembly B')
         expect(page.locator('.ps-card canvas[data-view=sample]')).to_have_count(3)
         hot_card=page.locator('.ps-card').filter(has_text='Version 2').locator('canvas[data-view=sample]')
-        hot_pixels=hot_card.evaluate(pixel_signature)
+        hot_pixels=hot_card.evaluate(PIXEL_SIGNATURE)
         assert hot_pixels["colors"] > 1, hot_pixels
         page.screenshot(path=str(out/'layouts.png'))
         button('New table…').click()
@@ -109,7 +109,7 @@ def run(url, chromium, out):
         page.locator('.ps-card').first.click()
         cold_preview=page.locator('.ps-detail canvas[data-view=sample]')
         expect(cold_preview).to_be_visible()
-        assert cold_preview.evaluate(pixel_signature) == hot_pixels
+        assert cold_preview.evaluate(PIXEL_SIGNATURE) == hot_pixels
         assert page.evaluate("window.reads") == [], "Project previews must not read original STL bytes"
         page.screenshot(path=str(out/'review.png'))
         button('Open this layout').click()
@@ -185,6 +185,77 @@ def run(url, chromium, out):
         browser.close()
 
 
+def larger_layout(url, chromium):
+    # More than one cold preview key: each of eight source meshes is placed twice.
+    assets, copies = 8, 2
+    with sync_playwright() as pw:
+        browser = pw.chromium.launch(executable_path=chromium, headless=True,
+            args=['--no-sandbox','--enable-unsafe-swiftshader','--use-angle=swiftshader'])
+        page = browser.new_page(viewport={'width':1366, 'height':768})
+        errors = []
+        page.on('pageerror', lambda error: errors.append(str(error)))
+        page.goto(url)
+
+        def button(name):
+            return page.get_by_role('button', name=name, exact=True)
+
+        def projects():
+            page.locator('#projects').click()
+            expect(page.locator('#project-name')).to_be_visible()
+
+        expect(page.locator('#stl')).to_be_enabled()
+        page.set_input_files('#stl', [
+            {'name':f'Guard {i}.stl', 'mimeType':'model/stl', 'buffer':box(i * 2)}
+            for i in range(assets)
+        ])
+        expect(page.locator('#status')).to_contain_text(f'{assets} new model')
+        for i in range(assets):
+            card = page.locator('article.asset').filter(has_text=f'Guard {i}')
+            for j in range(copies):
+                card.get_by_role('button', name='Place on Table').click()
+                for field, value in [('x', i * 16), ('y', j * 16)]:
+                    control = tray_control(page.locator, f'#{field}', 'exact-placement')
+                    control.fill(str(value))
+                    control.press('Tab')
+        expect(page.locator('#count')).to_have_text(f'{assets * copies} pieces')
+        projects()
+        page.locator('#project-name').fill('Larger cold layout')
+        button('Save version').click()
+        expect(page.locator('.ps-notice')).to_contain_text('Saved “Larger cold layout”')
+        card = page.locator('.ps-card').filter(has_text='Larger cold layout')
+        card.click()
+        preview = page.locator('.ps-detail canvas[data-view=sample]')
+        expect(preview).to_be_visible()
+        warm = preview.evaluate(PIXEL_SIGNATURE)
+        assert warm['colors'] > 1, warm
+        button('Back').click()
+        button('New table…').click()
+        button('Start empty').click()
+        expect(page.locator('#count')).to_have_text('0 pieces')
+        expect(page.locator('#save')).to_contain_text('Saved')
+        page.add_init_script("""(() => {
+            const read = Blob.prototype.arrayBuffer;
+            window.previewReads = [];
+            Blob.prototype.arrayBuffer = function () {
+                window.previewReads.push(this.size);
+                return read.call(this);
+            };
+        })()""")
+        page.reload()
+        expect(page.locator('#count')).to_have_text('0 pieces')
+        projects()
+        card.click()
+        expect(preview).to_be_visible()
+        cold = preview.evaluate(PIXEL_SIGNATURE)
+        assert cold == warm, (warm, cold)
+        reads = page.evaluate('window.previewReads')
+        assert reads == [], reads
+        assert not errors, errors
+        print(json.dumps(dict(largerLayoutPieces=assets * copies, uniqueOffTableSources=assets,
+            rgbaSha256=bytes(cold['digest']).hex(), distinctPixels=cold['colors'], originalReads=len(reads))))
+        browser.close()
+
+
 if __name__ == '__main__':
     p=argparse.ArgumentParser()
     p.add_argument('--url', default='http://127.0.0.1:4281')
@@ -193,3 +264,4 @@ if __name__ == '__main__':
     args=p.parse_args()
     args.out.mkdir(parents=True,exist_ok=True)
     run(args.url,args.chromium,args.out)
+    larger_layout(args.url,args.chromium)

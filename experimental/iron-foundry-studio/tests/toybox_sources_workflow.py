@@ -39,6 +39,27 @@ with ThreadingHTTPServer(('127.0.0.1',0),functools.partial(SimpleHTTPRequestHand
  expect(r.locator('li')).to_have_count(4)
  expect(r).to_contain_text('Possible catalog match (unverified)')
  assert p.evaluate('reads')==0
+ optin=d.get_by_role('checkbox',name='Enable local categorizer samples for this session')
+ expect(optin).not_to_be_checked()
+ expect(d).to_contain_text('Cloud categorization is off')
+ expect(r.get_by_role('button',name='Sample locally')).to_have_count(0)
+ optin.check()
+ expect(r.get_by_role('button',name='Sample locally')).to_have_count(2)
+ assert p.evaluate('reads')==0
+ corner=r.locator('li').filter(has_text='Local · Fixtures/Catalogue/Trench 90 corner.stl')
+ corner.get_by_role('button',name='Sample locally').click()
+ sample=d.get_by_label('Local model sample')
+ expect(sample).to_be_visible()
+ assert sample.evaluate("(canvas) => new Uint32Array(canvas.getContext('2d').getImageData(0,0,canvas.width,canvas.height).data.buffer).some(pixel => pixel !== 0)")
+ expect(d).to_contain_text('The thumbnail is not a visual classification')
+ expect(d).to_contain_text('Nothing uploaded or imported')
+ assert p.evaluate('reads')==1
+ expect(r.locator('li')).to_have_count(4)
+ optin.uncheck()
+ expect(sample).to_have_count(0)
+ expect(r.get_by_role('button',name='Sample locally')).to_have_count(0)
+ p.evaluate('window.reads=0')
+
  q.fill('trench corner')
  expect(r).to_contain_text('Trench 90 corner.stl')
  expect(r).not_to_contain_text('Trench straight.stl')
@@ -65,6 +86,7 @@ with ThreadingHTTPServer(('127.0.0.1',0),functools.partial(SimpleHTTPRequestHand
  r=p.locator('.toy-collection-results')
  expect(r).to_contain_text('Wrong hash straight')
  expect(r.locator('li')).to_have_count(3)
+ expect(p.get_by_role('checkbox',name='Enable local categorizer samples for this session')).not_to_be_checked()
  assert p.evaluate('reads')==0 and not errors,errors
  if args.out: p.screenshot(path=args.out)
  print('SMART-QA PASS: metadata-only, hash-verified folding/non-folding, role/A1, CSV retention')

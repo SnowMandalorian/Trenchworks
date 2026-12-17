@@ -1,4 +1,7 @@
 import './toyboxCollection.css'
+import {inspectAsset} from './assets'
+import {raster,width,height} from './shelfRaster'
+import {createLocalCategorizer,type InventoryCandidate} from './toyboxLocalCategorizer'
 import {sourceIdentity} from './toyboxSourceIdentity'
 import {element} from './shelfInspector'
 import {overallMeasurement,clearOpening} from './toyboxMeasurements'
@@ -34,6 +37,10 @@ export function mountCollection(p:Props){
   let grants:Grant[]=[]
   const discovered=new Map<string,Local[]>()
   const unready=new Set<string>()
+  let inspectLocal=false, sampling:InventoryCandidate|undefined
+  const categorizer=bridge&&createLocalCategorizer(bridge,{isCurrent:row=>
+    inspectLocal&&sampling===row&&!unready.has(row.grant)&&
+    !!discovered.get(row.grant)?.some(item=>item.id===row.id&&item.size===row.size)})
   let page=0, started=false
   let catalogTask=Promise.resolve()
   const d=element('dialog','','toy-collection')
@@ -45,7 +52,7 @@ export function mountCollection(p:Props){
   }
   const close=button('Close',()=>d.close())
   top.append(element('h1','Discover models'),close)
-  const intro=element('p','Search your Shelf, selected folders, and catalog in one place. Add folder lets Studio list STL filenames and basic file details in that folder and its subfolders. Studio opens a model from those folders only when you click Import.')
+  const intro=element('p','Search your Shelf, selected folders, and catalog in one place. Add folder lets Studio list STL filenames and basic file details in that folder and its subfolders. Studio opens a model from those folders only when you click Import or explicitly run a local sample.')
   const controls=element('div','','toy-collection-tools')
   const add=button('Add folder',()=>void action(async()=>{await bridge?.choose();await refresh()}))
   const update=button('Refresh folders',()=>void action(refresh))
@@ -69,6 +76,12 @@ export function mountCollection(p:Props){
     })
   }
   controls.append(add,update,button('Load catalog CSV',()=>upload.click()),upload)
+  const localOnly=element('input')
+  localOnly.type='checkbox';localOnly.disabled=!bridge
+  localOnly.onchange=()=>{inspectLocal=localOnly.checked;if(!inspectLocal){controller?.abort();sampleOutput.replaceChildren()}render()}
+  const localLabel=element('label')
+  localLabel.append(localOnly,' Enable local categorizer samples for this session')
+  const sampleOutput=element('div')
   const sources=element('details')
   sources.append(element('summary','Manage folder access'))
   const folders=element('ul')
@@ -84,7 +97,8 @@ export function mountCollection(p:Props){
   const cancel=button('Cancel file read',()=>controller?.abort());cancel.hidden=true
   const results=element('ul','','toy-collection-results')
   const footer=element('footer')
-  d.append(top,intro,controls,sources,filters,status,progress,cancel,results,footer)
+  d.append(top,intro,controls,localLabel,element('small','Local only. Cloud categorization is off and is not available here.'),sources,filters,status,progress,cancel,sampleOutput,results,footer)
+  d.addEventListener('close',()=>{inspectLocal=localOnly.checked=false;sampleOutput.replaceChildren();render()})
   d.addEventListener('cancel',e=>{if(controller){e.preventDefault();controller.abort()}})
   document.body.append(d)
 
@@ -162,6 +176,10 @@ export function mountCollection(p:Props){
         const b=button('Import',()=>void importRow(r.grant!,r.local!))
         b.disabled=!!controller||unready.has(r.grant.id);
         if(unready.has(r.grant.id))b.title='Folder offline. Refresh before importing.';li.append(b)
+        if(inspectLocal&&categorizer){
+          const sample=button('Sample locally',()=>void sampleRow(r.grant!,r.local!,r.category))
+          sample.disabled=!!controller||unready.has(r.grant.id);li.append(sample)
+        }
       }else li.append(element('small','File not available here'))
       return li
     }))
@@ -170,6 +188,7 @@ export function mountCollection(p:Props){
     prev.disabled=page<=0;next.disabled=page+1>=total
     add.disabled=update.disabled=!bridge||!!controller
     close.disabled=!!controller
+    localOnly.disabled=!bridge||!!controller
     footer.replaceChildren(prev,element('span',list.length+' results · Page '+(page+1)+' / '+total),next)
   }
   async function action(run:()=>Promise<void>){
@@ -188,6 +207,37 @@ export function mountCollection(p:Props){
       status.textContent=incomplete?incomplete+' folder(s) unavailable or only partially listed.':''
       render()
     })().finally(()=>{pending=undefined})
+  }
+  async function sampleRow(g:Grant,r:Local,category?:string){
+    if(!categorizer||!inspectLocal||controller)return
+    const c=controller=new AbortController(), row=sampling={...r,grant:g.id}
+    sampleOutput.replaceChildren()
+    cancel.hidden=false
+    status.textContent='Preparing local sample…';render()
+    try {
+      await pending
+      const receipt=await categorizer.inspect(row,'shelf-shaded-v1',async (bytes,signal)=>{
+        const asset=await inspectAsset(new File([Uint8Array.from(bytes).buffer],'sample.stl'),undefined,signal)
+        // Bound the synchronous raster step independently of the STL size.
+        const sample=asset.preview, count=Math.min(sample.length/9,2000)
+        const preview=new Float32Array(count*9)
+        for(let i=0;i<count;i++){
+          const at=Math.floor(i*(sample.length/9)/count)*9
+          preview.set(sample.subarray(at,at+9),i*9)
+        }
+        return {bytes:Uint8Array.from(raster({bounds:asset.bounds,preview})),width,height}
+      },c.signal)
+      c.signal.throwIfAborted()
+      const canvas=element('canvas')
+      canvas.width=receipt.width;canvas.height=receipt.height
+      canvas.setAttribute('aria-label','Local model sample')
+      canvas.getContext('2d')?.putImageData(new ImageData(Uint8ClampedArray.from(receipt.bytes),receipt.width,receipt.height),0,0)
+      sampleOutput.append(element('strong',r.name),canvas,element('small',category?
+        'Existing metadata suggestion: '+category+'. The thumbnail is not a visual classification.':
+        'No category verified. The thumbnail is for local review.'))
+      status.textContent='Local sample ready. Nothing uploaded or imported.'
+    }catch(e){status.textContent=c.signal.aborted?'Local sample cancelled.':e instanceof Error?e.message:'Could not sample this model.'}
+    finally{sampling=undefined;controller=undefined;cancel.hidden=true;render()}
   }
   async function importRow(g:Grant,r:Local){
     if(!bridge||controller)return
