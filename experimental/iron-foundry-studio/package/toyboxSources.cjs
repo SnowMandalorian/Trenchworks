@@ -20,11 +20,12 @@ async function directory(p){
   return s
 }
 
-function createSourceFolders(profile, syntheticFixture) {
+function createSourceFolders(profile, syntheticFixture, { fixturePagination = false } = {}) {
   // Only the synthetic test factory can mint a capability. Mount/IPC neither
   // pass one nor expose it; regular grants retain the existing scan path.
   const synthetic = syntheticFixture === undefined ? null :
     require('./toyboxSyntheticResume.cjs').makeBranch(syntheticFixture)
+  if (fixturePagination && !synthetic) throw Error('Pagination requires a generated fixture.')
   const config = path.join(profile,'toybox-sources-v1.json')
   const grants=new Map(), caches=new Map()
   let state, mutation=Promise.resolve()
@@ -158,6 +159,24 @@ function createSourceFolders(profile, syntheticFixture) {
   }
   return {
     add, scan, read,
+    ...(fixturePagination ? {
+      scanPage: async (id, offset = 0, limit = 500) => {
+        if(id !== synthetic.grant.id)throw Error('Pagination requires the generated fixture grant.')
+        if(!Number.isSafeInteger(offset)||offset<0||!Number.isSafeInteger(limit)||limit<1||limit>768)
+          throw Error('Invalid synthetic page.')
+        const result=await scan(id)
+        if(offset>result.items.length && result.skipped===0)throw Error("Invalid synthetic page offset.")
+        const items=result.items.slice(offset,offset+limit)
+        const consumed=offset+items.length
+        const more=consumed<result.items.length
+        return {items, next:more||result.resumable?consumed:null,
+          complete:result.complete&&!more, skipped:result.skipped}
+      },
+      revokeFixtureGrant: id => {
+        if(id !== synthetic.grant.id)throw Error('Unknown generated fixture grant.')
+        synthetic.revoke()
+      },
+    } : {}),
     list:async()=>{await load();return [...grants.values()].map(describe)},
     forget:id=>serialize(async()=>{
       const g=await get(id)

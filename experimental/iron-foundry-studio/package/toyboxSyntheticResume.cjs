@@ -34,10 +34,12 @@ function makeBranch(cap){
   const f=capabilities.get(cap)
   if(!f)throw Error('Synthetic inventory requires a generated fixture capability.')
   const grant=Object.freeze({id:f.id,label:'Generated inventory fixture'})
-  return {grant,scan:async()=>{
+  const denied=()=>({items:[],complete:false,skipped:1,resumable:false})
+  return {grant,revoke:()=>{f.revoked=true},scan:async()=>{
+    if(f.revoked)return denied()
     if(f.running)throw Error('Another generated folder scan is running.')
     f.running=true
-    try {return await scan(f)} finally {f.running=false}
+    try {const result=await scan(f);return f.revoked?denied():result} finally {f.running=false}
   }}
 }
 async function listNames(dir){

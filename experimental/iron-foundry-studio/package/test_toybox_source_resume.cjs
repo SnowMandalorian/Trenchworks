@@ -149,3 +149,36 @@ test('a cold reader refuses a corrupt committed row segment',async t=>{
   f.dropDecodedCache()
   await assert.rejects(scan(),/Invalid fixture checkpoint segment/)
 })
+test('test-only paged grants cross ordinary cap without reporting complete while pages remain',async t=>{
+  const f=await fixture();t.after(f.close)
+  const expected=await build(f,11,1000)
+  const ordinary=createSourceFolders(newProfile(f))
+  assert.equal(ordinary.scanPage,undefined)
+  assert.throws(()=>createSourceFolders(newProfile(f),undefined,{fixturePagination:true}),/requires a generated fixture/)
+  await fs.mkdir(newProfile(f))
+  const grant=await ordinary.add(f.root)
+  const capped=await ordinary.scan(grant.id)
+  assert.equal(capped.items.length,10000)
+  assert.equal(capped.complete,false)
+  const paged=createSourceFolders(newProfile(f),f.cap,{fixturePagination:true})
+  await assert.rejects(paged.scanPage(grant.id),/requires the generated fixture grant/)
+  let next=0,pages=0,paths=[]
+  do {
+    const page=await paged.scanPage(f.id,next)
+    assert(page.items.length<=500)
+    paths.push(...page.items.map(x=>x.relativePath))
+    next=page.next
+    assert.equal(page.complete,next===null)
+    assert(++pages<100)
+  } while(next!==null)
+  assert.deepEqual(paths.sort(),expected)
+})
+test('revoking a generated grant during a checkpoint suppresses page and full-scan completion',async t=>{
+  let paged, f
+  f=await fixture(()=>{paged.revokeFixtureGrant(f.id);return false});t.after(f.close)
+  await fs.writeFile(path.join(f.root,'one.stl'),'fixture')
+  paged=createSourceFolders(newProfile(f),f.cap,{fixturePagination:true})
+  const expected={items:[],next:null,complete:false,skipped:1}
+  assert.deepEqual(await paged.scanPage(f.id),expected)
+  assert.deepEqual(await createSourceFolders(newProfile(f),f.cap,{fixturePagination:true}).scanPage(f.id),expected)
+})

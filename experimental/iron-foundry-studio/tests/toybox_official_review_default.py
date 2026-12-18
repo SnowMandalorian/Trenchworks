@@ -87,6 +87,8 @@ def run(dist, chromium, probe=None):
                 receipts.append(verdict)
                 return verdict["outcome"]
             page.expose_function("__toyboxGeneratedFixtureGate", guard)
+        else:
+            page.add_init_script("window.__toyboxGeneratedFixtureGate=()=>{throw Error('Normal app used fixture hook')}")
         page.add_init_script(bridge)
         try:
             page.goto(f"http://127.0.0.1:{server.server_port}")
