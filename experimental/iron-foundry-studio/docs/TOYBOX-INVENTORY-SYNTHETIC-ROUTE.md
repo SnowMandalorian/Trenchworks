@@ -20,3 +20,40 @@ Same generated 27,000-file fixture and benchmark instrumentation, single runs, e
 ## Generated-only pagination at the scan service
 
 An explicit, in-process fixture capability plus `fixturePagination` exposes a bounded response. Normal mount/IPC still has no fixture capability or page method. In a generated 11,000-file tree, the ordinary scan returned 10,000 and marked the result incomplete; the fixture path returned all 10,450 unique eligible models in pages of at most 500 and marked Complete only at the end. Revocation during a generated checkpoint suppresses completion and rows, including in a fresh service instance using the same revoked capability. This is not proof of interrupting an ongoing filesystem write, migrating real grants, or bounding total working memory: each page presently slices a cumulative list. The earlier interrupted-writer and cold-corrupt-receipt controls still apply. No real-library or Windows activation.
+
+## Isolated IPC composition and scaling
+
+The generated fixture test registers the fixture handlers with a recording
+`ipcMain` double and calls them with controlled sender/main-frame descriptors.
+The normal app and preload import no fixture module; ordinary folder grants and
+the cap remain unchanged. This tests the handler boundary, not native Electron
+IPC transport, an installed renderer, or Windows.
+
+Each response has at most 500 rows. Only one delivery can remain outstanding;
+the exact one-use acknowledgment is required before more rows or completion.
+The tests reject a second pending request, wrong or duplicate acknowledgments,
+and a foreign sender. Cancellation after delivery and revocation from inside
+the checkpoint callback both invalidate completion. This guards observed handler
+state; it does not assert that cancellation interrupts a disk write already in
+progress or retracts a page already returned. Partial rows are not a completed
+scan.
+
+Root integration measurements, one fresh Linux Node process per run. Scan time
+excludes generating fixture entries; peak RSS is the process high-water mark and
+includes generation and harness arrays.
+
+| Generated entries | Exact cumulative eligible rows | Acknowledged pages | Largest page | Scan | Peak RSS |
+| ---: | ---: | ---: | ---: | ---: | ---: |
+| 27,000 | 25,650 | 52 | 500 rows / 124,590 JSON bytes | 1,543 ms | 99 MiB |
+| 54,000 | 27,000 | 71 | 384 rows / 95,706 JSON bytes | 2,890 ms | 119.4 MiB |
+
+The wider run is deliberately half non-model entries and below the 32,768-row
+fixture safeguard. It increases the traversal, not the eligible count by 2×.
+The service still accumulates rows; peak memory is measured, not bounded by a
+page-size proof. No real folder was read.
+
+From the repo root:
+```sh
+node --test --test-name-pattern='isolated IPC delivers' experimental/iron-foundry-studio/package/test_toybox_source_resume.cjs
+IFS_TEST_WIDE_INVENTORY=1 node --test --test-name-pattern='isolated IPC delivers' experimental/iron-foundry-studio/package/test_toybox_source_resume.cjs
+```

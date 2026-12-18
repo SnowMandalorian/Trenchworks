@@ -68,8 +68,9 @@ type GeneratedFixture = Readonly<{
 }>
 export function mountAdvancedResin(p:Props,fixture?:GeneratedFixture){
  const ambient=(window as Window&{ifsAdvancedResin?:Bridge}).ifsAdvancedResin
- const synthetic=location.protocol==='http:'&&location.hostname==='127.0.0.1'&&fixture&&fixture.bridge!==ambient?fixture:undefined
- const bridge=synthetic?.bridge??ambient
+ const synthetic=import.meta.env.MODE==='toybox-generated-fixture'&&location.protocol==='http:'&&location.hostname==='127.0.0.1'&&fixture&&fixture.bridge!==ambient?fixture:undefined
+ const bridge=import.meta.env.MODE==='toybox-generated-fixture'?(synthetic?.bridge??ambient):ambient
+ let fixtureConsumed=false
  const d=<T extends HTMLElement=HTMLElement>(id:string)=>document.getElementById('adv-'+id) as T
  const button=(id:string)=>d<HTMLButtonElement>(id)
  const dialog=d<HTMLDialogElement>('dialog'), target=d<HTMLInputElement>('target'),isolate=d<HTMLInputElement>('isolate')
@@ -280,13 +281,15 @@ export function mountAdvancedResin(p:Props,fixture?:GeneratedFixture){
        }finally{unsub?.()}
        if(!valid(ctl))return
        loadOfficial(info,original)
-       if(!synthetic)return
-       const selection=source?.key
-       const verdict=await synthetic.prove({bytes:Array.from(original),
-         roles:info.parts.map(p=>({id:p.id,role:p.role==='supports'?'support':'miniature'})),selection})
-       if(verdict==='fixture-saved'&&valid(ctl)){
-         setTimeout(()=>{if(!ctl.signal.aborted&&ready()&&source?.key===selection&&
-           officialInfo===info&&officialBytes===original&&!task)button('run').click()},0)
+       if(import.meta.env.MODE==='toybox-generated-fixture'&&synthetic&&!fixtureConsumed){
+         const selection=source?.key
+         const verdict=await synthetic.prove({bytes:Array.from(original),
+           roles:info.parts.map(p=>({id:p.id,role:p.role==='supports'?'support':'miniature'})),selection})
+         if(verdict==='fixture-saved'&&valid(ctl)){
+           fixtureConsumed=true
+           setTimeout(()=>{if(!ctl.signal.aborted&&ready()&&source?.key===selection&&
+             officialInfo===info&&officialBytes===original&&!task)button('run').click()},0)
+         }
        }
        return
      }

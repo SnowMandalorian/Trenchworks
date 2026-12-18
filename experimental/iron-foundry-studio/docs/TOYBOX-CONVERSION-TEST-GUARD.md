@@ -17,3 +17,22 @@ Run `pnpm exec vite build --config experimental/iron-foundry-studio/tests/toybox
 ## Explicit fixture capability in the panel
 
 The actual panel now accepts an optional capability passed at composition, with its own mock bridge and generated proof callback. It is accepted only on loopback HTTP with a bridge distinct from the ambient native interface. The ordinary app entry supplies neither, cannot use a page-global probe, and still requires review. The test-only Vite composition supplies the fixture; it no longer rewrites the panel's conversion behavior. Exact generated proof can trigger the mocked action. Nine mismatch or cancellation controls must never make automatic convert/save calls. This module-level seam changes the ordinary bundle's bytes; behavior was compared separately. It does not qualify a real provider or enable a production shortcut.
+
+## Production exclusion and fixture replay
+
+The ordinary Vite build now compiles the fixture branch out of the real panel.
+Only the separate fixture config with `--mode toybox-generated-fixture` injects
+the mock capability. In the ordinary built JavaScript, the mode name, fixture
+global and fixture action markers are absent; Chromium with the forged ambient
+global still requires review. The integrated ordinary entry bundle is 720,172 B
+vs. 720,430 B at `6c37392` (-258 B), or +44 B vs. the older `0ca0ce8` baseline
+(720,128 B). Bytes are not identical. No ordinary entry flag, installer, or
+provider activation was added.
+
+In the fixture build a qualified result is consumed once; reopening the same
+fixture returns to review. The ambient global alone, wrong hostname, stale
+receipt, changed selection or sculpture, source or role mismatch, provider or
+Blender drift, missing supports and cancellation must not trigger a mock
+conversion. The exact fixture reaches one mock conversion and a cancelled
+mock save. This does not qualify native IPC, official conversion or physical
+printing.

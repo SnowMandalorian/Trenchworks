@@ -10,12 +10,12 @@ const newProfile=f=>path.join(path.dirname(f.root),'ordinary-profile')
 async function shell(f,name){
   const p=path.join(f.root,name);await fs.mkdir(p);return p
 }
-async function build(f,groups,files){
+async function build(f,groups,files,excludedEvery=20){
   const expected=[]
   for(let j=0;j<groups;j++){
     const name='group-'+String(j).padStart(2,'0'), dir=await shell(f,name)
     for(let i=0;i<files;i+=50)await Promise.all(Array.from({length:Math.min(50,files-i)},(_,k)=>{
-      const n=i+k, ext=n%20===19?'.txt':n%3===0?'.STL':'.stl'
+      const n=i+k, ext=n%excludedEvery===excludedEvery-1?'.txt':n%3===0?'.STL':'.stl'
       const file='item-'+String(n).padStart(4,'0')+ext
       if(ext!=='.txt')expected.push(name+'/'+file)
       return fs.writeFile(path.join(dir,file),'synthetic')
@@ -181,4 +181,64 @@ test('revoking a generated grant during a checkpoint suppresses page and full-sc
   const expected={items:[],next:null,complete:false,skipped:1}
   assert.deepEqual(await paged.scanPage(f.id),expected)
   assert.deepEqual(await createSourceFolders(newProfile(f),f.cap,{fixturePagination:true}).scanPage(f.id),expected)
+})
+
+function testPaging(f){
+  const {mountFixturePaging}=require('../tests/toybox_fixture_paging_ipc.cjs')
+  const calls=new Map()
+  const entry='app://fixture/index.html'
+  const webContents={mainFrame:{url:entry}}
+  mountFixturePaging({ipcMain:{handle:(name,fn)=>calls.set(name,fn)},
+    window:{isDestroyed:()=>false,webContents},entry,profile:newProfile(f),cap:f.cap,id:f.id})
+  const event={sender:webContents,senderFrame:webContents.mainFrame}
+  return {call:(name,...args)=>calls.get('ifs-fixture-inventory:'+name)(event,...args),
+    foreign:()=>calls.get('ifs-fixture-inventory:next')({sender:{}},f.id)}
+}
+test('isolated IPC delivers fixture metadata in bounded acknowledged pages',async t=>{
+  const f=await fixture();t.after(f.close)
+  // Opt-in for a wider directory traversal without exceeding the existing
+  // 32,768 eligible-model fixture safeguard. No runtime setting is changed.
+  const wide=process.env.IFS_TEST_WIDE_INVENTORY==='1'
+  const entries=wide?54_000:27_000
+  const expected=await build(f,wide?54:27,1000,wide?2:20)
+  assert.equal(expected.length,wide?27_000:25_650)
+  const h=testPaging(f)
+  assert.throws(h.foreign,/fixture window/)
+  let result,maxPage=0,maxPageBytes=0,pages=0
+  const paths=[]
+  const start=performance.now()
+  do{
+    const page=await h.call('next')
+    assert.equal(page.complete,false)
+    assert(page.items.length<=500)
+    if(!pages){
+      await assert.rejects(h.call('next'),/Acknowledge/)
+      assert.throws(()=>h.call('ack','wrong'),/Unknown/)
+    }
+    paths.push(...page.items.map(x=>x.relativePath))
+    maxPage=Math.max(maxPage,page.items.length)
+    maxPageBytes=Math.max(maxPageBytes,Buffer.byteLength(JSON.stringify(page)))
+    result=h.call('ack',page.delivery)
+    assert.throws(()=>h.call('ack',page.delivery),/Unknown/)
+    assert(++pages<100)
+    if(!result.done)assert.equal(result.complete,false)
+  }while(!result.done)
+  assert.equal(result.complete,true)
+  assert.deepEqual(paths.sort(),expected)
+  t.diagnostic(JSON.stringify({entries,cumulativeRows:paths.length,pages,maxPage,maxPageBytes,elapsedMs:Math.round(performance.now()-start),processPeakRSSMiB:+(process.resourceUsage().maxRSS/1024).toFixed(1)}))
+})
+test('cancellation during delivery and revocation during checkpoint cannot acknowledge completion',async t=>{
+  const f=await fixture();t.after(f.close)
+  await fs.writeFile(path.join(f.root,'one.stl'),'fixture')
+  const h=testPaging(f)
+  const page=await h.call('next')
+  assert.equal(h.call('cancel').complete,false)
+  assert.equal(h.call('ack',page.delivery).complete,false)
+  assert.equal((await h.call('next')).complete,false)
+  let r
+  const f2=await fixture(()=>{r.call('revoke');return false});t.after(f2.close)
+  await fs.writeFile(path.join(f2.root,'two.stl'),'fixture')
+  r=testPaging(f2)
+  const stopped=await r.call('next')
+  assert.deepEqual(stopped,{items:[],delivery:null,complete:false,stopped:true})
 })

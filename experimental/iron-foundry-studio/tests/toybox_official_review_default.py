@@ -81,7 +81,7 @@ def run(dist, chromium, probe=None):
             def guard(observed):
                 result = subprocess.run(
                     ["node", str(Path(__file__).with_name("toybox_renderer_probe.mjs"))],
-                    input=json.dumps(dict(observed=observed, fixture=fixture, mode=probe)),
+                    input=json.dumps(dict(observed=observed, fixture=fixture, mode="exact" if probe=="replay" else probe)),
                     capture_output=True, text=True, check=True, timeout=10)
                 verdict = json.loads(result.stdout)
                 receipts.append(verdict)
@@ -91,7 +91,8 @@ def run(dist, chromium, probe=None):
             page.add_init_script("window.__toyboxGeneratedFixtureGate=()=>{throw Error('Normal app used fixture hook')}")
         page.add_init_script(bridge)
         try:
-            page.goto(f"http://127.0.0.1:{server.server_port}")
+            host="localhost" if probe=="origin" else "127.0.0.1"
+            page.goto(f"http://{host}:{server.server_port}")
             path = Path(folder) / "Generated supported model.stl"
             path.write_bytes(source)
             page.locator("#stl").set_input_files(path)
@@ -99,12 +100,18 @@ def run(dist, chromium, probe=None):
             expect(page.locator("#pieces")).to_contain_text(path.name)
             table_before = page.locator("#pieces").inner_text()
             page.locator("#adv-open").click()
+            if probe=="origin":
+                expect(page.locator("#adv-review")).to_be_visible()
+                assert receipts==[] and page.evaluate("[mockStats.inspect,mockStats.convert,mockStats.save]")==[1,0,0]
+                print("PASS wrong-origin fixture never enters the hook or auto converts/saves")
+                return
             if probe is not None:
                 page.wait_for_function("() => mockStats.inspect === 1")
                 page.wait_for_timeout(500)
                 assert len(receipts) == 1, receipts
                 expected = {
                     "exact": {"outcome":"fixture-saved"},
+                    "replay": {"outcome":"fixture-saved"},
                     "source": {"outcome":"review","reason":"source-mismatch"},
                     "role": {"outcome":"review","reason":"roles-mismatch"},
                     "stale": {"outcome":"review","reason":"stale-qualification"},
@@ -116,7 +123,7 @@ def run(dist, chromium, probe=None):
                     "cancel": {"outcome":"cancelled"},
                 }[probe]
                 assert receipts[0] == expected, receipts
-                if probe != "exact":
+                if probe not in ("exact","replay"):
                     expect(page.locator("#adv-review")).to_be_visible()
                     assert page.evaluate("[mockStats.inspect,mockStats.convert,mockStats.save,mockStats.legacy]") == [1,0,0,0]
                     assert not errors and not downloads
@@ -141,6 +148,14 @@ def run(dist, chromium, probe=None):
                 assert float(config["layer_height"]) == 0.06 and config["enable_support"] == "0"
             assert path.read_bytes() == source and page.locator("#pieces").inner_text() == table_before
             assert not errors and not downloads, (errors, downloads)
+            if probe=="replay":
+                page.keyboard.press("Escape")
+                expect(page.locator("#adv-dialog")).not_to_be_visible()
+                page.locator("#adv-open").click()
+                expect(page.locator("#adv-review")).to_be_visible()
+                assert len(receipts)==1 and page.evaluate("[mockStats.inspect,mockStats.convert,mockStats.save]")==[2,1,1]
+                print("PASS one-shot capability rejects replay after reopening the same model")
+                return
             if probe == "exact":
                 print("PASS exact renderer fixture: one mock convert and cancelled mock save without manual second click")
                 return
@@ -157,5 +172,5 @@ if __name__ == "__main__":
     p.add_argument("--chromium", required=True)
     p.add_argument("--generated-probe", action="store_true")
     args = p.parse_args()
-    for mode in (["exact","source","role","stale","provider","blender","selection","sculpture","supports","cancel"] if args.generated_probe else [None]):
+    for mode in (["exact","source","role","stale","provider","blender","selection","sculpture","supports","cancel","replay","origin"] if args.generated_probe else [None]):
         run(args.dist, args.chromium, mode)
