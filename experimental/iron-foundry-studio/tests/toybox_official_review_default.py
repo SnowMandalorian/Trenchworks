@@ -134,9 +134,15 @@ def run(dist, chromium, probe=None):
                 expect(page.locator("#adv-status")).to_contain_text("Check the two-color preview")
                 run_button = page.get_by_role("button", name="Convert & Save 3MF")
                 expect(run_button).to_be_enabled()
+                warning=page.locator("#adv-slice-warning")
+                expect(warning).to_be_visible()
+                expect(warning).to_contain_text("This app has not checked the sliced layers for floating regions.")
+                expect(warning).to_contain_text("If Bambu Studio flags any floating regions, do not print.")
+                expect(run_button).to_have_attribute("aria-describedby", "adv-slice-warning")
                 assert page.evaluate("[mockStats.inspect,mockStats.convert,mockStats.save,mockStats.legacy]") == [1,0,0,0]
                 run_button.click()
             expect(page.locator("#adv-status")).to_contain_text("Save cancelled")
+            expect(page.locator("#adv-slice-warning")).to_be_visible()
             assert page.evaluate("[mockStats.inspect,mockStats.convert,mockStats.save,mockStats.legacy]") == [1,1,1,0]
             payload = base64.b64decode(page.evaluate("mockStats.output"))
             with zipfile.ZipFile(io.BytesIO(payload)) as z:

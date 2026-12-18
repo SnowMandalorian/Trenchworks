@@ -68,7 +68,7 @@
 <p>Only eligible sections grow. Keep the original tips, base and miniature.</p>
 <div class="acts"><button id="adv-undo">Undo</button><button id="adv-reset">Reset</button></div>
 <button id="adv-wrong">A part has the wrong color</button>
-<button class="gold" id="adv-run">Confirm &amp; save A1 3MF</button>
+<button class="gold" id="adv-run" aria-describedby="adv-slice-warning">Confirm &amp; save A1 3MF</button>
 <details id="adv-list"><summary>Inspect individual parts</summary>
 <label class="check"><input type="checkbox" id="adv-isolate"> Isolate selected part</label>
 <div id="adv-parts"></div></details>
@@ -80,9 +80,10 @@
 <div id="adv-preview" hidden>
 <h3>Checked copy</h3><p id="adv-measures"></p>
 <button id="adv-compare">Show original</button><button id="adv-revert">Undo conversion</button>
-<button id="adv-a1" class="gold">Save A1 3MF again</button><button id="adv-pair">Save aligned STL pair</button>
+<button id="adv-a1" class="gold" aria-describedby="adv-slice-warning">Save A1 3MF again</button><button id="adv-pair">Save aligned STL pair</button>
 </div>
-<small id="adv-profile">One assembly, two editable parts. A1 · 0.2 mm nozzle · 0.06 mm High Quality · Generic PLA · Textured PEI. Support walls: 2 loops at 50 mm/s. Auto-support off. Unsliced; inspect sliced layers in Bambu Studio.</small>
+<small id="adv-profile">One assembly, two editable parts. A1 · 0.2 mm nozzle · 0.06 mm High Quality · Generic PLA · Textured PEI. Support walls: 2 loops at 50 mm/s. Auto-support off.</small>
+<p id="adv-slice-warning"><strong>Before printing:</strong> This app has not checked the sliced layers for floating regions. Slice in Bambu Studio and review the layers. If Bambu Studio flags any floating regions, do not print.</p>
 </div>
 </div>
 </section>
